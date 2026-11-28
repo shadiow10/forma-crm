@@ -13,6 +13,7 @@ const SIGNUP_PATH = "/creer-un-compte";
 const TRIAL_PATH = "/essai"; // the 15-day free trial (0033)
 const Legal = lazy(() => import("./Legal").then((m) => ({ default: m.Legal })));
 import Login, { AuthShell, SetPassword } from "./Login";
+import { AppSkeleton } from "./Skeleton";
 // The signed-in app is a separate download: visitors on the landing page never fetch it.
 const AppShell = lazy(() => import("./AppShell"));
 // Someone with a session will need it in a second: fetch it while the membership check runs,
@@ -31,7 +32,13 @@ const Message = ({ title, text, action }: { title: string; text: string; action?
     </AuthShell>
   );
 };
-const Loading = () => <AuthShell><p className="auth-muted">{useT().access.loading}</p></AuthShell>;
+// Someone with a saved session is almost surely on the way into the app: show its outline (skeleton)
+// rather than a card that would be swapped for it a moment later. Visitors keep the small card.
+const hasSavedSession = () => { try { return Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key)); } catch { return false; } };
+const Loading = () => {
+  const t = useT().access;
+  return hasSavedSession() ? <AppSkeleton label={t.loading} /> : <AuthShell><p className="auth-muted">{t.loading}</p></AuthShell>;
+};
 // The boundary catches render errors, so it cannot use a hook to translate its own message.
 const Crash = ({ onReload }: { onReload: () => void }) => {
   const t = useT().access;

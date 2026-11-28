@@ -31,13 +31,23 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   }, [groupId, date, notify, t]);
   useEffect(() => { setMarks({}); void loadMarks(); }, [loadMarks]);
 
+  // Optimistic: the roll call is the most repeated action, so the choice shows at once (well under
+  // the 400 ms Doherty threshold) and is undone only if the server refuses it.
   const mark = async (studentIds: number[], status: AttendanceStatus) => {
     if (!groupId || blocked()) return;
-    setSaving(studentIds.length > 1 ? "all" : studentIds[0]);
-    const { error } = await supabase.from("attendance").upsert(studentIds.map((student_id) => ({ school_id: school.id, group_id: groupId, student_id, session_date: date, status })));
-    setSaving(null);
-    if (error) return notify(friendlyError(error, t.errors));
+    const previous = Object.fromEntries(studentIds.map((id) => [id, marks[id]]));
     setMarks((prev) => ({ ...prev, ...Object.fromEntries(studentIds.map((id) => [id, status])) }));
+    if (studentIds.length > 1) setSaving("all");
+    const { error } = await supabase.from("attendance").upsert(studentIds.map((student_id) => ({ school_id: school.id, group_id: groupId, student_id, session_date: date, status })));
+    if (studentIds.length > 1) setSaving(null);
+    if (error) {
+      setMarks((prev) => {
+        const next = { ...prev };
+        for (const id of studentIds) if (next[id] === status) { if (previous[id]) next[id] = previous[id]; else delete next[id]; }
+        return next;
+      });
+      return notify(friendlyError(error, t.errors));
+    }
     void reload(); // refresh attendance rates
   };
 
@@ -88,7 +98,7 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
             <span>{marks[student.id] ? LABELS[marks[student.id]] : a.unmarked} · {a.colRate} : <b className={rate !== null && rate < 75 ? "text-danger" : ""}>{rate === null ? "—" : `${rate}%`}</b></span></div></div>
           <div className="roll-choices" role="group" aria-label={student.full_name}>{(Object.keys(LABELS) as AttendanceStatus[]).map((status) => <button type="button" key={status}
             className={`roll-choice ${CLASSES[status]} ${marks[student.id] === status ? "selected" : ""}`} aria-pressed={marks[student.id] === status}
-            aria-label={`${student.full_name} : ${LABELS[status]}`} disabled={saving !== null}
+            aria-label={`${student.full_name} : ${LABELS[status]}`} disabled={saving === "all"}
             onClick={() => mark([student.id], status)}><span className="roll-symbol" aria-hidden="true">{SYMBOLS[status]}</span>{LABELS[status]}</button>)}</div>
         </div>;
       })}</div> : <EmptyState title={a.emptyRoster} text={a.emptyRosterText} />}
