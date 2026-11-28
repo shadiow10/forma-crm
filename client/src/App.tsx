@@ -190,6 +190,6 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
     </nav>
     {studentId !== null && <StudentDrawer key={studentId} studentId={studentId} onClose={() => setStudentId(null)} />}
     {groupId !== null && <GroupDrawer key={groupId} groupId={groupId} onClose={() => setGroupId(null)} goTo={goTo} />}
-    {notice && <div className="toast" role="status"><span className="toast-check"><Icon name="check" size={14} /></span><span>{notice}</span><button onClick={clearNotice} aria-label={t.common.close}><Icon name="close" size={14} /></button></div>}
+    {notice && <div key={notice} className="toast" role="status"><span className="toast-check"><Icon name="check" size={14} /></span><span>{notice}</span><button onClick={clearNotice} aria-label={t.common.close}><Icon name="close" size={14} /></button></div>}
   </div>;
 }

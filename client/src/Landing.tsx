@@ -155,7 +155,7 @@ export function Landing() {
       <div className="cl-end">
         <Prefs />
         <a className="cl-btn outline" href="/connexion">{t.signIn}</a>
-        <button className="cl-burger" type="button" aria-label={t.menu} aria-expanded={menuOpen} aria-controls="lp-menu" onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? "close" : "menu"} size={20} /></button>
+        <button className="cl-burger" type="button" aria-label={t.menu} aria-expanded={menuOpen} aria-controls="lp-menu" onClick={() => setMenuOpen(!menuOpen)}><Icon key={menuOpen ? "close" : "menu"} name={menuOpen ? "close" : "menu"} size={20} className="icon-swap" /></button>
       </div>
       {menuOpen && <nav id="lp-menu" className="cl-menu" aria-label={t.menu}>
         {NAV.map((id, index) => <a key={id} href={`#${id}`} onClick={() => setMenuOpen(false)}>{navLabels[index]}</a>)}
