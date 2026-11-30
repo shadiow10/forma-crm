@@ -6669,7 +6669,7 @@ a.auth-submit {
   max-width: 30em;
 }
 .cl .cl-offer {
-  margin: 34px 0 32px;
+  margin: 44px 0 44px;
   padding-inline-start: 16px;
   border-inline-start: 5px solid var(--sun);
   font-size: 16px;
@@ -11110,7 +11110,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 /* ── Landing: what the product is (director feedback, 2026-12) ──────────────────────
    Eyebrow over the hero title, tools and "Pour qui" cards, buying steps under pricing. */
 .cl .cl-hero-text .cl-eyebrow {
-  margin: 0 0 24px;
+  margin: 0 0 32px;
   color: var(--palm);
   font-size: 0.82rem;
   font-weight: 800;
