@@ -22,6 +22,8 @@ const cheaperPerMonth = (plan: (typeof PLANS)[number]) => plan.months > 1 && mon
 
 const PROBLEM_ICONS: IconName[] = ["clock", "wallet", "lock"];
 const PROOF_ICONS: IconName[] = ["checkCircle", "shield", "download", "wallet"];
+const TOOL_ICONS: IconName[] = ["graduation", "roll", "wallet", "calendar", "award", "chart"];
+const ROLE_ICONS: IconName[] = ["building", "enrol", "teacher"];
 
 export function Footer() {
   const t = useT();
@@ -109,7 +111,7 @@ function HeroVisual() {
 }
 
 // Nav underline follows the section in the middle of the screen.
-const NAV = ["fonctionnalites", "tarifs", "faq"] as const;
+const NAV = ["fonctionnalites", "pour-qui", "tarifs", "faq"] as const;
 function useActiveSection() {
   const [active, setActive] = useState("");
   useEffect(() => {
@@ -146,7 +148,7 @@ export function Landing() {
   const dark = useTheme() === "dark";
   const [planIndex, setPlanIndex] = useState(() => Math.max(0, PLANS.findIndex((plan) => plan.featured)));
   const plan = PLANS[planIndex];
-  const navLabels = [t.nav.features, t.nav.pricing, t.nav.faq];
+  const navLabels = [t.nav.features, t.nav.roles, t.nav.pricing, t.nav.faq];
   return <div className="lp cl" {...page}>
     <Bg dark={dark} />
     <header className="cl-nav">
@@ -165,24 +167,19 @@ export function Landing() {
 
     <main>
       <section className="cl-wrap cl-hero">
-        <div>
-          <h1>{t.hero.titleA}<br />{t.hero.titleB}</h1>
-          <p className="cl-lead">{t.hero.lead}</p>
-          <p className="cl-offer"><b>{t.hero.offerLead(money(PLANS[0].price, t))}</b>{t.hero.offerRest}</p>
+        <div className="cl-hero-text">
+          <p className="cl-eyebrow">{t.hero.eyebrow}</p>
+          <h1><span>{t.hero.titleA}</span><br /><span>{t.hero.titleB}</span></h1>
+          <p className="cl-offer">{t.hero.lead}</p>
           <div className="cl-actions">
             <a className="cl-btn primary" href="/essai">{t.trial.cta}<Icon name="arrow" size={18} /></a>
             <DemoButton className="cl-btn outline" />
           </div>
-          <p className="cl-micro">{t.trial.ctaNote}</p>
         </div>
         <HeroVisual />
       </section>
 
-      <ul className="cl-wrap cl-proof" aria-label={t.problem.proofLabel}>
-        {t.problem.proof.map((item, index) => <li key={item}><Icon name={PROOF_ICONS[index]} size={28} />{item}</li>)}
-      </ul>
-
-      <section id="fonctionnalites" className="cl-wrap cl-sec">
+      <section id="problemes" className="cl-wrap cl-sec">
         <h2>{t.problem.title}</h2>
         <div className="cl-rows">
           {t.problem.items.map((item, index) => <Row key={item.title} icon={PROBLEM_ICONS[index]} problem={item.title}
@@ -191,12 +188,35 @@ export function Landing() {
         <p className="cl-plus"><Icon name="userplus" size={22} />{t.problem.more}</p>
       </section>
 
+      <section id="fonctionnalites" className="cl-wrap cl-sec">
+        <h2>{t.tools.title}</h2>
+        <p className="cl-sub">{t.tools.text}</p>
+        <div className="cl-cards">
+          {t.tools.items.map((item, index) => <article key={item.title} className="cl-tile"><Icon name={TOOL_ICONS[index]} size={32} /><h3>{item.title}</h3><p>{item.text}</p></article>)}
+        </div>
+      </section>
+
       <section className="cl-wrap cl-sec">
         <h2>{t.steps.title}</h2>
         <ol className="cl-steps">
           {t.steps.items.map((step, index) => <li key={step.title}><b>{index + 1}</b><h3>{step.title}</h3><p>{step.text}</p></li>)}
         </ol>
       </section>
+
+      <section id="pour-qui" className="cl-wrap cl-sec">
+        <h2>{t.roles.section}</h2>
+        <p className="cl-aud"><span>{t.audience.label}</span>{t.audience.items.map((item) => <span key={item}><Icon name="check" size={18} />{item}</span>)}</p>
+        <h3 className="cl-h3">{t.roles.title}</h3>
+        <p className="cl-sub">{t.roles.lead}</p>
+        <div className="cl-cards">
+          {t.roles.items.map((item, index) => <article key={item.role} className="cl-tile"><Icon name={ROLE_ICONS[index]} size={34} /><h3>{item.role}</h3><p>{item.text}</p>
+            <ul>{item.can.map((line) => <li key={line}><Icon name="check" size={18} />{line}</li>)}</ul></article>)}
+        </div>
+      </section>
+
+      <ul className="cl-wrap cl-proof" aria-label={t.problem.proofLabel}>
+        {t.problem.proof.map((item, index) => <li key={item}><Icon name={PROOF_ICONS[index]} size={28} />{item}</li>)}
+      </ul>
 
       <section id="tarifs" className="cl-band">
         <div className="cl-wrap cl-offer-grid">
@@ -213,6 +233,7 @@ export function Landing() {
               <a className="cl-btn primary" href="/essai">{t.trial.cta}<Icon name="arrow" size={18} /></a>
               <a className="cl-btn outline" href={`/commander?plan=${plan.id}`} aria-label={t.pricing.chooseAria(t.plans[plan.id].name)}>{t.pricing.choose}<Icon name="arrow" size={16} /></a>
             </div>
+            <ol className="cl-buy">{t.pricing.buySteps.map((step, index) => <li key={step}><b>{index + 1}</b>{step}</li>)}</ol>
           </div>
           <div>
             <p className="cl-incl-title">{t.pricing.includedTitle}</p>
@@ -225,8 +246,8 @@ export function Landing() {
 
       <section id="faq" className="cl-wrap cl-sec cl-faq">
         <h2>{t.faq.title}</h2>
-        {/* Four questions (charte): paying, separate data, nothing to install, leaving with your data. */}
-        <div>{[3, 5, 7, 2].map((index) => t.faq.items[index]).map((item) => <details key={item.q}><summary>{item.q}<Icon name="plus" size={22} /></summary><p>{item.a}</p></details>)}</div>
+        {/* What Classtra is (open) and what it replaces, then paying, separate data, nothing to install, leaving with your data. */}
+        <div>{[0, 1, 5, 7, 9, 4].map((index) => t.faq.items[index]).map((item, index) => <details key={item.q} open={index === 0}><summary>{item.q}<Icon name="plus" size={22} /></summary><p>{item.a}</p></details>)}</div>
       </section>
 
       <section id="contact" className="cl-wrap cl-sec cl-contact">

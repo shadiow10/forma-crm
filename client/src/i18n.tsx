@@ -15,10 +15,10 @@ const fr = {
   theme: { dark: "Passer au thème sombre", light: "Passer au thème clair" },
   signIn: "Se connecter",
   hero: {
-    eyebrow: "Logiciel de gestion scolaire · Algérie",
-    titleA: "L'école tourne.",
-    titleB: "Les papiers, non.",
-    lead: "Inscriptions, présences, paiements et certificats au même endroit, pour le directeur, le secrétariat et les formateurs.",
+    eyebrow: "Logiciel de gestion · centres de formation, soutien scolaire, langues",
+    titleA: "Toute la gestion",
+    titleB: "de votre école, en ligne.",
+    lead: "Classtra remplace les cahiers d'appel, les carnets de versements et les fichiers Excel par un seul espace en ligne, partagé par le directeur, le secrétariat et les formateurs.",
     plans: "Voir les formules",
     how: "Comment ça marche",
     // Charte: the offer line under the lead, and the note under the product still.
@@ -27,7 +27,7 @@ const fr = {
     sample: "Données d'exemple",
   },
   demo: { start: "Essayer la démo", busy: "Ouverture de la démo…", error: "La démo est indisponible pour le moment." },
-  audience: { label: "Conçu pour", items: ["Écoles privées", "Centres de formation", "Écoles de soutien", "Écoles de langues", "Préscolaire"] },
+  audience: { label: "Conçu pour", items: ["Centres de formation", "Écoles de soutien scolaire", "Écoles de langues"] },
   problem: {
     title: "La gestion de l'école se perd dans les cahiers.",
     text: "Un tableur pour les inscriptions, un cahier pour l'appel, un carnet pour les versements. Chaque information existe en trois versions, dont deux sont fausses.",
@@ -54,7 +54,21 @@ const fr = {
       { title: "Certificats", text: "Prêts à imprimer dès qu'une formation est terminée et réglée." },
     ],
   },
+  tools: {
+    title: "Ce que vous pouvez faire avec Classtra",
+    text: "Six outils, un seul espace.",
+    items: [
+      { title: "Inscriptions et dossiers", text: "Inscrire un étudiant en une minute et garder tout son dossier : coordonnées, CNI, photo, diplômes, notes de suivi." },
+      { title: "L'appel sur téléphone", text: "Le formateur marque présent, retard ou absent. Le taux de présence se met à jour pour toute l'équipe." },
+      { title: "Paiements et reste à payer", text: "Chaque versement est enregistré avec son reçu. Vous voyez d'un coup d'œil qui doit combien." },
+      { title: "Planning, groupes et salles", text: "Les groupes, les salles et les horaires de la semaine, au même endroit, pour chaque formateur." },
+      { title: "Certificats et cartes", text: "Certificats de fin de formation et cartes d'étudiant, prêts à imprimer." },
+      { title: "Statistiques et exports", text: "Les chiffres du mois (encaissements, présence, inscriptions) et l'export Excel à tout moment." },
+    ],
+  },
   roles: {
+    section: "Pour qui ?",
+    lead: "Chacun voit ce dont il a besoin, et rien d'autre.",
     title: "Chaque rôle a son espace.",
     text: "Chacun voit ce dont il a besoin, et rien d'autre. Les règles sont appliquées par la base de données, pas seulement par l'écran.",
     items: [
@@ -64,14 +78,15 @@ const fr = {
     ],
   },
   steps: {
-    title: "En ligne dès aujourd'hui.",
+    title: "Comment ça marche",
     items: [
-      { title: "Choisissez votre formule", text: "Selon le nombre d'étudiants." },
-      { title: "Payez en ligne", text: "Edahabia, CIB, ou virement / CCP." },
-      { title: "Recevez votre accès", text: "Le directeur invite son équipe." },
+      { title: "Créez votre espace", text: "Essai gratuit de 15 jours, sans paiement." },
+      { title: "Ajoutez vos données", text: "Formations, groupes et étudiants, ou importez votre fichier Excel." },
+      { title: "Travaillez au quotidien", text: "Votre équipe fait l'appel, encaisse et imprime, chacun avec son accès." },
     ],
   },
   pricing: {
+    buySteps: ["Choisissez la durée", "Payez : Edahabia, CIB ou CCP", "Recevez votre accès"],
     eyebrow: "Tarifs",
     title: "Une seule offre. Choisissez la durée.",
     text: "Toutes les fonctionnalités, 500 étudiants et des utilisateurs illimités, quelle que soit la durée.",
@@ -95,6 +110,8 @@ const fr = {
   faq: {
     title: "Ce que les directeurs nous demandent.",
     items: [
+      { q: "Qu'est-ce que Classtra, concrètement ?", a: "Un logiciel en ligne pour gérer votre école ou votre centre de formation : inscriptions et dossiers des étudiants, appel, paiements et reste à payer, planning des groupes et des salles, certificats. Le directeur, le secrétariat et les formateurs y travaillent ensemble, chacun avec son accès." },
+      { q: "Qu'est-ce que ça remplace ?", a: "Le cahier d'appel, le carnet de versements, les reçus papier et les fichiers Excel d'inscriptions. Tout est au même endroit, et à jour pour toute l'équipe." },
       { q: "Combien de temps pour démarrer ?", a: "Le jour même. Vous ajoutez vos formations, vos groupes et vos étudiants, puis vous invitez votre équipe. Avec la formule Pro, notre équipe importe vos listes Excel pour vous." },
       { q: "Faut-il former l'équipe ?", a: "Une courte prise en main suffit. Les écrans reprennent les gestes du quotidien : inscrire, encaisser, faire l'appel. La formule Pro inclut une séance de formation pour votre secrétariat." },
       { q: "Que deviennent nos données si nous partons ?", a: "Elles restent les vôtres. Les listes d'étudiants, les paiements, les présences et le catalogue s'exportent à tout moment en fichiers lisibles dans Excel." },
@@ -272,10 +289,10 @@ const en: Copy = {
   theme: { dark: "Switch to the dark theme", light: "Switch to the light theme" },
   signIn: "Sign in",
   hero: {
-    eyebrow: "School management software · Algeria",
-    titleA: "The school runs.",
-    titleB: "The paperwork doesn't.",
-    lead: "Enrolments, attendance, payments and certificates in one place, for the director, the office and the teachers.",
+    eyebrow: "Management software · training centres, tutoring, language schools",
+    titleA: "Your whole school,",
+    titleB: "managed online.",
+    lead: "Classtra replaces roll-call notebooks, payment ledgers and Excel files with a single online space, shared by the director, the office and the teachers.",
     plans: "See the plans",
     how: "How it works",
     offerLead: (amount: string) => `From ${amount} a month`,
@@ -283,7 +300,7 @@ const en: Copy = {
     sample: "Sample data",
   },
   demo: { start: "Try the demo", busy: "Opening the demo…", error: "The demo is unavailable right now." },
-  audience: { label: "Built for", items: ["Private schools", "Training centres", "Tutoring schools", "Language schools", "Preschools"] },
+  audience: { label: "Built for", items: ["Training centres", "Tutoring schools", "Language schools"] },
   problem: {
     title: "School management gets lost in notebooks.",
     text: "A spreadsheet for enrolments, a notebook for the roll call, a ledger for payments. Every fact exists in three versions, two of them wrong.",
@@ -308,7 +325,21 @@ const en: Copy = {
       { title: "Certificates", text: "Ready to print as soon as a course is finished and paid." },
     ],
   },
+  tools: {
+    title: "What you can do with Classtra",
+    text: "Six tools, one space.",
+    items: [
+      { title: "Enrolments and records", text: "Enrol a student in a minute and keep their whole file: contact details, ID card, photo, diplomas, follow-up notes." },
+      { title: "Roll call on a phone", text: "The teacher marks present, late or absent. Attendance rates update for the whole team." },
+      { title: "Payments and balances", text: "Every payment is recorded with its receipt. You see at a glance who owes how much." },
+      { title: "Timetable, groups and rooms", text: "The week's groups, rooms and times in one place, for each teacher." },
+      { title: "Certificates and cards", text: "End-of-course certificates and student cards, ready to print." },
+      { title: "Statistics and exports", text: "The month's figures (payments, attendance, enrolments) and Excel export at any time." },
+    ],
+  },
   roles: {
+    section: "Who is it for?",
+    lead: "Everyone sees what they need and nothing else.",
     title: "Every role has its own space.",
     text: "Everyone sees what they need and nothing else. The rules are enforced by the database, not just by the screen.",
     items: [
@@ -318,14 +349,15 @@ const en: Copy = {
     ],
   },
   steps: {
-    title: "Online today.",
+    title: "How it works",
     items: [
-      { title: "Choose your plan", text: "Based on how many students you have." },
-      { title: "Pay online", text: "Edahabia, CIB, or bank / CCP transfer." },
-      { title: "Get your access", text: "The director invites the team." },
+      { title: "Create your space", text: "15-day free trial, no payment." },
+      { title: "Add your data", text: "Courses, groups and students, or import your Excel file." },
+      { title: "Work day to day", text: "Your team takes the roll, collects payments and prints, each with their own access." },
     ],
   },
   pricing: {
+    buySteps: ["Choose the length", "Pay: Edahabia, CIB or CCP", "Get your access"],
     eyebrow: "Pricing",
     title: "One offer. Choose how long.",
     text: "Every feature, 500 students and unlimited users, whatever the length.",
@@ -349,6 +381,8 @@ const en: Copy = {
   faq: {
     title: "What directors ask us.",
     items: [
+      { q: "What is Classtra, exactly?", a: "Online software to run your school or training centre: student enrolments and records, roll call, payments and balances, group and room timetables, certificates. The director, the office and the teachers work in it together, each with their own access." },
+      { q: "What does it replace?", a: "The roll-call notebook, the payment ledger, paper receipts and enrolment Excel files. Everything is in one place, and up to date for the whole team." },
       { q: "How long does it take to start?", a: "The same day. You add your courses, groups and students, then invite your team. On the Pro plan, we import your Excel lists for you." },
       { q: "Does the team need training?", a: "A short walkthrough is enough. The screens follow the everyday gestures: enrol, take payment, call the roll. The Pro plan includes a training session for your office." },
       { q: "What happens to our data if we leave?", a: "It stays yours. Student lists, payments, attendance and the course catalogue export at any time as files that open in Excel." },
@@ -524,10 +558,10 @@ const ar: Copy = {
   theme: { dark: "التبديل إلى الوضع الداكن", light: "التبديل إلى الوضع الفاتح" },
   signIn: "تسجيل الدخول",
   hero: {
-    eyebrow: "برنامج إدارة المدارس · الجزائر",
-    titleA: "المدرسة تعمل.",
-    titleB: "والأوراق لا تُرهقك.",
-    lead: "التسجيلات والحضور والمدفوعات والشهادات في مكان واحد، للمدير والأمانة والمكوّنين.",
+    eyebrow: "برنامج تسيير · مراكز التكوين، الدعم المدرسي، اللغات",
+    titleA: "تسيير مدرستك كاملًا،",
+    titleB: "على الإنترنت.",
+    lead: "يعوّض Classtra دفاتر المناداة وكراريس الدفعات وملفات إكسل بفضاء واحد على الإنترنت، يتقاسمه المدير والأمانة والمكوّنون.",
     plans: "اطّلع على الصيغ",
     how: "كيف يعمل",
     offerLead: (amount: string) => `ابتداءً من ${amount} شهريًا`,
@@ -535,7 +569,7 @@ const ar: Copy = {
     sample: "بيانات توضيحية",
   },
   demo: { start: "جرّب النسخة التجريبية", busy: "جارٍ فتح النسخة التجريبية…", error: "النسخة التجريبية غير متاحة حاليًا." },
-  audience: { label: "مصمَّم لـ", items: ["المدارس الخاصة", "مراكز التكوين", "مدارس الدعم", "مدارس اللغات", "التعليم التحضيري"] },
+  audience: { label: "مصمَّم لـ", items: ["مراكز التكوين", "مدارس الدعم المدرسي", "مدارس اللغات"] },
   problem: {
     title: "إدارة المدرسة تضيع بين الدفاتر.",
     text: "جدول للتسجيلات، دفتر للمناداة، كرّاس للدفعات. كل معلومة موجودة في ثلاث نسخ، اثنتان منها خاطئتان.",
@@ -560,7 +594,21 @@ const ar: Copy = {
       { title: "الشهادات", text: "جاهزة للطباعة بمجرد انتهاء التكوين وتسديده." },
     ],
   },
+  tools: {
+    title: "ما يمكنك فعله مع Classtra",
+    text: "ست أدوات، فضاء واحد.",
+    items: [
+      { title: "التسجيلات والملفات", text: "سجّل طالبًا في دقيقة واحتفظ بملفه كاملًا: معلومات الاتصال، بطاقة التعريف، الصورة، الشهادات، ملاحظات المتابعة." },
+      { title: "المناداة من الهاتف", text: "المكوّن يسجّل الحضور أو التأخر أو الغياب، ونسبة الحضور تتحدّث للفريق كله." },
+      { title: "المدفوعات والمتبقّي", text: "كل دفعة تُسجَّل مع وصلها، وترى بنظرة واحدة من عليه كم." },
+      { title: "البرنامج والأفواج والقاعات", text: "أفواج الأسبوع وقاعاته ومواقيته في مكان واحد، لكل مكوّن." },
+      { title: "الشهادات والبطاقات", text: "شهادات نهاية التكوين وبطاقات الطلبة، جاهزة للطباعة." },
+      { title: "الإحصائيات والتصدير", text: "أرقام الشهر (المداخيل، الحضور، التسجيلات) والتصدير إلى إكسل في أي وقت." },
+    ],
+  },
   roles: {
+    section: "لمن؟",
+    lead: "كل واحد يرى ما يحتاجه فقط.",
     title: "لكل دور مساحته.",
     text: "كل واحد يرى ما يحتاجه فقط. القواعد تطبّقها قاعدة البيانات نفسها، لا الشاشة وحدها.",
     items: [
@@ -570,14 +618,15 @@ const ar: Copy = {
     ],
   },
   steps: {
-    title: "على الإنترنت اليوم.",
+    title: "كيف يعمل",
     items: [
-      { title: "اختر صيغتك", text: "حسب عدد الطلبة." },
-      { title: "ادفع عبر الإنترنت", text: "الذهبية، CIB، أو تحويل / CCP." },
-      { title: "استلم حسابك", text: "المدير يدعو فريقه." },
+      { title: "أنشئ فضاءك", text: "تجربة مجانية لمدة 15 يومًا، دون دفع." },
+      { title: "أضف بياناتك", text: "التكوينات والأفواج والطلبة، أو استورد ملف إكسل." },
+      { title: "اعمل يوميًا", text: "فريقك ينادي ويقبض ويطبع، كلٌّ بصلاحياته." },
     ],
   },
   pricing: {
+    buySteps: ["اختر المدة", "ادفع: الذهبية أو CIB أو CCP", "استلم حسابك"],
     eyebrow: "الأسعار",
     title: "عرض واحد. اختر المدة.",
     text: "كل الميزات، 500 طالب ومستخدمون بلا حدّ، مهما كانت المدة.",
@@ -601,6 +650,8 @@ const ar: Copy = {
   faq: {
     title: "ما يسألنا عنه المديرون.",
     items: [
+      { q: "ما هو Classtra بالضبط؟", a: "برنامج على الإنترنت لتسيير مدرستك أو مركز تكوينك: تسجيلات الطلبة وملفاتهم، المناداة، المدفوعات والمتبقّي، برنامج الأفواج والقاعات، الشهادات. يعمل فيه المدير والأمانة والمكوّنون معًا، كلٌّ بصلاحياته." },
+      { q: "ماذا يعوّض؟", a: "دفتر المناداة، كرّاس الدفعات، الوصولات الورقية وملفات إكسل للتسجيلات. كل شيء في مكان واحد ومحدَّث للفريق كله." },
       { q: "كم يستغرق الانطلاق؟", a: "في اليوم نفسه. تضيف تكويناتك وأفواجك وطلبتك، ثم تدعو فريقك. مع الصيغة المحترفة، يستورد فريقنا قوائم إكسل عنك." },
       { q: "هل يحتاج الفريق إلى تكوين؟", a: "جولة قصيرة تكفي. الشاشات تتبع حركات العمل اليومي: التسجيل، القبض، المناداة. الصيغة المحترفة تتضمّن حصة تكوين لأمانتكم." },
       { q: "ماذا يحدث لبياناتنا إذا غادرنا؟", a: "تبقى ملككم. قوائم الطلبة والمدفوعات والحضور والبرنامج تُصدَّر في أي وقت في ملفات تُفتح بإكسل." },

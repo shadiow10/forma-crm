@@ -6656,11 +6656,11 @@ a.auth-submit {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: clamp(32px, 3.5vw, 60px);
   align-items: center;
-  padding-top: 90px;
+  padding-top: 48px;
 }
 .cl-hero h1 {
-  font-size: clamp(40px, 5.3vw, 76px);
-  line-height: 1.02;
+  font-size: clamp(2.2rem, 3.6vw, 4.4rem);
+  line-height: 1.04;
 }
 .cl .cl-lead {
   font-size: 1.25rem;
@@ -6669,11 +6669,12 @@ a.auth-submit {
   max-width: 30em;
 }
 .cl .cl-offer {
-  margin: 26px 0 32px;
+  margin: 34px 0 32px;
   padding-inline-start: 16px;
   border-inline-start: 5px solid var(--sun);
-  font-size: 1.15rem;
-  max-width: 30em;
+  font-size: 16px;
+  line-height: 1.5;
+  max-width: 520px;
 }
 .cl-offer b {
   font-weight: 700;
@@ -11103,5 +11104,134 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   .cx-icon.icon-swap,
   .app-skeleton .sk {
     animation: none;
+  }
+}
+
+/* ── Landing: what the product is (director feedback, 2026-12) ──────────────────────
+   Eyebrow over the hero title, tools and "Pour qui" cards, buying steps under pricing. */
+.cl .cl-hero-text .cl-eyebrow {
+  margin: 0 0 24px;
+  color: var(--palm);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.cl-hero > .cl-hero-text {
+  align-self: start;
+  margin-top: 40px;
+}
+@media (min-width: 1200px) {
+  /* Two lines exactly: each half of the title stays whole beside the dashboard */
+  .cl-hero h1 > span {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 1000px) {
+  .cl-hero > .cl-hero-text {
+    margin-top: 0;
+  }
+}
+#fonctionnalites > h2,
+#pour-qui > h2 {
+  margin-bottom: 22px;
+}
+.cl .cl-sub {
+  margin: 0 0 26px;
+  max-width: 680px;
+  color: var(--c-soft);
+}
+.cl .cl-h3 {
+  margin: 0 0 6px;
+  font-size: 1.6rem;
+}
+.cl-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.cl-tile {
+  min-width: 0;
+  padding: 22px;
+  border: 1.5px solid rgba(42, 27, 18, 0.18);
+  border-radius: 18px;
+  background: rgba(255, 248, 234, 0.65);
+}
+.cl-tile > svg {
+  color: var(--palm);
+}
+.cl .cl-tile h3 {
+  margin: 10px 0 6px;
+  font-size: 1.35rem;
+}
+.cl .cl-tile p {
+  margin: 0 0 12px;
+  color: var(--c-soft);
+}
+.cl-tile ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-tile li {
+  display: flex;
+  gap: 8px;
+}
+.cl-tile li svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--palm);
+}
+/* "Conçu pour": a plain list with ticks, not buttons */
+.cl .cl-aud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  margin: 0 0 34px;
+}
+.cl-aud > span:first-child {
+  margin-inline-end: 4px;
+  color: var(--c-soft);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.cl-aud > span + span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.cl-aud svg {
+  flex: none;
+  color: var(--palm);
+}
+.cl-buy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+}
+.cl-buy b {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--sun);
+  color: var(--umber);
+  font-size: 0.8rem;
+}
+@media (max-width: 900px) {
+  .cl-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
