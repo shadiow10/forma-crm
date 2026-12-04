@@ -87,7 +87,7 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
     fetchAll<Enrollment>(from("enrollments", "id, student_id, course_id, group_id, enrolled_on, status, total, notes, monthly_fee, ends_on"), ["enrolled_on", "id"]),
     fetchAll<Balance>(from("enrollment_balances", "enrollment_id, total, paid, balance, months_due"), ["enrollment_id"]),
     fetchAll<Payment>(from("payments", "id, enrollment_id, amount, paid_on, method, created_at, month_no"), ["paid_on", "id"]),
-    fetchAll<AttendanceStat>(from("attendance_stats", "group_id, student_id, sessions, present, late, absent"), ["group_id", "student_id"]),
+    fetchAll<AttendanceStat>(from("attendance_stats", "group_id, student_id, sessions, present, late, absent, excused"), ["group_id", "student_id"]),
     fetchAll<GroupSession>(from("group_sessions", "group_id, session_date"), ["group_id", "session_date"]),
     fetchAll<MemberRow>(from("school_members", "user_id, role, full_name, email, teacher_id"), ["created_at", "user_id"]),
     fetchAll<Room>(from("rooms", "id, name, capacity"), ["name", "id"]),
