@@ -19,7 +19,7 @@ export function AuthShell({ children, tabs }: { children: ReactNode; tabs?: Reac
         <div className="auth-brand">
           <BrandMark size={36} />
           <div>
-            <strong className="wm" dir="ltr">Classtra</strong>
+            <strong className="wm" dir="ltr">Clastra</strong>
             <small>{t.auth.tagline}</small>
           </div>
         </div>

@@ -14,7 +14,7 @@ export const COLORS = {
   navy2: "var(--umber)",
   teal: "var(--accent)",
   tealLight: "var(--accent-soft)",
-  coral: "var(--sun)",          // charte: saffron = alert (full group, low attendance)
+  coral: "var(--p-amber)",      // warning state (full group, low attendance)
   coralLight: "var(--warn-bg)",
   sand: "var(--sand)",
   paper: "var(--paper)",
@@ -22,7 +22,7 @@ export const COLORS = {
   muted: "var(--muted)",
   green: "var(--ok-fg)",
   yellow: "var(--warn-fg)",
-  red: "var(--sun)",            // charte: alerts are saffron fills; text stays umber (--bad-fg)
+  red: "var(--p-red)",          // error state
 };
 
 // Icons live in ./icons (one family, drawn to the charte). Re-exported here so existing imports keep working.
@@ -30,15 +30,17 @@ export { Icon, ICONS, ICON_SIZES } from "./icons";
 export type { IconName, IconSize } from "./icons";
 
 export const PALETTE = ["#5B8DEF", "#E4A853", "#B56FCE", "#2A9D8F", "#E57865", "#6A63B8"];
-// Charte Classtra: four colours only. The colour a group, course or teacher was given (stored as
-// one of PALETTE above) is shown as one of the charte's three accents; the stored value is untouched.
-const TINTS = ["#1F6B4F", "#F2A104", "#2A1B12"];
+// Clastra palette: the colour a group, course or teacher was given (stored as one of PALETTE above)
+// is shown as one of the two purples; the stored value is untouched. Hex, not var(): callers append
+// a two-digit alpha (`${tint(c)}22`). Same values as --p-violet and --p-deep in index.css.
+const TINTS = ["#A78BFA", "#2A1454"];
 export const tint = (stored?: string | null) => {
   const index = PALETTE.findIndex((colour) => colour.toLowerCase() === (stored ?? "").toLowerCase());
   return TINTS[(index < 0 ? 0 : index) % TINTS.length];
 };
 export const DAYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"]; // stored values, never displayed raw
-const avatarColors = ["#D9E9E6", "#FBE0D6", "#E2E4F2", "#F5E8C9", "#DCE8F8"];
+// Initials badges: light purple at a few strengths, so neighbours differ.
+const avatarColors = [12, 20, 28, 16, 24].map((p) => `color-mix(in srgb, var(--p-violet) ${p}%, var(--p-white))`);
 
 export const initials = (name: string) => name.split(/[\s@.]+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
 export const initialsBadge = (name: string) => <span className="avatar" style={{ background: avatarColors[name.length % avatarColors.length] }}>{initials(name)}</span>;
@@ -63,16 +65,15 @@ export const downloadCSV = (filename: string, rows: (string | number | null)[][]
 };
 
 type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "purple";
-// Charte status pills: paid = palm + sand, partial = saffron + umber, late/unpaid = umber + saffron,
-// anything else outlined. The label is always written: a state is never told by colour alone.
+// Status pills use the three state colours: paid = green, partial = amber, late/unpaid = red; the
+// rest are purple. The label is always written: a state is never told by colour alone.
 const tones: Record<Tone, CSSProperties> = {
-  // Neutral labels (payment method, plain states) wear a light palm tint, not a grey outline.
-  neutral: { background: "rgba(31,107,79,.12)", color: "var(--palm)", boxShadow: "inset 0 0 0 1.5px rgba(31,107,79,.3)" },
-  success: { background: "var(--palm)", color: "#F3EBDD" },
-  warning: { background: "var(--sun)", color: "var(--umber)" },
-  // Exception to the charte (validated): alerts such as "Non payé" are brick red.
-  danger: { background: "var(--alert)", color: "#fff8ea" },
-  info: { background: "rgba(242,161,4,.2)", color: "var(--umber)", boxShadow: "inset 0 0 0 1.5px rgba(242,161,4,.65)" },
+  // Neutral labels (payment method, plain states) wear a light purple tint, not a grey outline.
+  neutral: { background: "color-mix(in srgb, var(--p-violet) 16%, transparent)", color: "var(--p-deep)", boxShadow: "inset 0 0 0 1.5px color-mix(in srgb, var(--p-violet) 55%, transparent)" },
+  success: { background: "var(--p-green)", color: "var(--p-white)" },
+  warning: { background: "var(--p-amber)", color: "var(--p-deep)" },
+  danger: { background: "var(--p-red)", color: "var(--p-white)" },
+  info: { background: "color-mix(in srgb, var(--p-violet) 28%, transparent)", color: "var(--p-deep)", boxShadow: "inset 0 0 0 1.5px var(--p-violet)" },
   purple: { background: "transparent", color: "var(--ink-2)", boxShadow: "inset 0 0 0 1.5px var(--ink-2)" },
 };
 export const Badge = ({ children, tone = "neutral", dot = false }: { children: ReactNode; tone?: Tone; dot?: boolean }) => (
@@ -87,14 +88,14 @@ export const statusTone = (status: string): Tone =>
 
 type Variant = "primary" | "ghost" | "outline" | "soft" | "danger";
 export const variants: Record<Variant, CSSProperties> = {
-  // Charte: one saffron primary per screen; the other actions are outlined or plain text.
+  // One light-purple primary per screen; the other actions are outlined or plain text.
   primary: { background: "var(--sun)", color: "var(--umber)", borderColor: "var(--umber)" },
   ghost: { background: "transparent", color: "var(--ink-2)", borderColor: "transparent" },
   outline: { background: "transparent", color: "var(--ink-2)", borderColor: "var(--ink-2)" },
   soft: { background: "transparent", color: "var(--ink-2)", borderColor: "var(--border)" },
   danger: { background: "transparent", color: "var(--ink-2)", borderColor: "var(--ink-2)" },
 };
-// The logo (charte): the umber tile on light backgrounds, the saffron tile on dark ones.
+// The app icon: deep-purple tile on light backgrounds, light-purple tile on dark ones.
 // It follows the theme unless the caller knows its background (onDark).
 export const BrandMark = ({ size = 32, onDark }: { size?: number; onDark?: boolean }) => {
   const dark = useTheme() === "dark";
