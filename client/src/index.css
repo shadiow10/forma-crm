@@ -11229,3 +11229,18 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 :root:root .app-shell .inline-add + .form-hint {
   margin-top: 10px;
 }
+
+/* Settings → school profile: room between the logo row, the two hints and Save */
+:root:root .app-shell .settings-logo {
+  margin: 20px 0 18px;
+}
+:root:root .app-shell .settings-logo + .form-hint {
+  margin-top: 0;
+}
+:root:root .app-shell .settings-logo ~ .form-hint + .form-hint {
+  margin-top: 8px;
+  gap: 6px;
+}
+:root:root .app-shell .settings-logo ~ .button-primary {
+  margin-top: 20px;
+}
