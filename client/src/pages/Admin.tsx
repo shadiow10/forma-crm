@@ -86,7 +86,7 @@ export function Settings({ userId, signedInAs, onSignOut, tab }: { userId: strin
     <PageHeader eyebrow={s.eyebrow} title={s.title} description={s.description} />
     <div className="settings-layout">
       <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><StudentLimit /><DangerZone /></>) : null}
-        <div className="settings-account panel">
+        <div className="settings-account danger-zone panel">
           <span>{s.signedInAs(signedInAs)}</span>
           <button className="settings-logout" onClick={signOut}><Icon name="logout" size={16} />{t.common.signOut}</button>
         </div>
@@ -299,7 +299,7 @@ function DangerZone() {
     notify(s.deleteCancelled);
   };
 
-  return <Panel title={s.dangerTitle}>
+  return <Panel className="danger-zone" title={s.dangerTitle}>
     <div className="danger-row">
       <div><strong>{s.exportTitle}</strong><p className="form-hint">{s.exportText}</p></div>
       <Button variant="outline" icon="download" disabled={exporting} onClick={exportAll}>{s.exportTitle}</Button>

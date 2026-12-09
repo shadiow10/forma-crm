@@ -33,6 +33,7 @@
   --p-green: #16a34a; /* state: paid, done, success */
   --p-red: #dc2626; /* state: unpaid, error, late */
   --p-amber: #f59e0b; /* state: partial, pending, warning */
+  --p-red-deep: #8a1c2b; /* deep red: the danger zone, same weight as the deep purple */
   --p-font: "Berlin Sans FB", "Trebuchet MS", system-ui, sans-serif;
 }
 
@@ -11181,4 +11182,45 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 }
 .logo.clastra.stack {
   align-items: center;
+}
+
+/* Danger zone + sign out: the deep purple's look, in deep red */
+:root:root .app-shell .danger-zone.panel {
+  --p-deep: var(--p-red-deep);
+  --ink: var(--p-red-deep);
+  --ink-2: var(--p-red-deep);
+  --muted: color-mix(in srgb, var(--p-red-deep) 72%, var(--p-white));
+  --border: color-mix(in srgb, var(--p-red-deep) 18%, var(--p-white));
+  color: var(--p-red-deep);
+  background: color-mix(in srgb, var(--p-red-deep) 5%, var(--p-white));
+  border: 1px solid color-mix(in srgb, var(--p-red-deep) 22%, transparent);
+}
+:root:root .app-shell .danger-zone h3,
+:root:root .app-shell .danger-zone strong {
+  color: var(--p-red-deep);
+}
+:root:root .app-shell .danger-zone .form-hint,
+:root:root .app-shell .danger-zone.settings-account > span {
+  color: color-mix(in srgb, var(--p-red-deep) 72%, var(--p-white));
+}
+:root:root .app-shell .danger-zone .danger-row {
+  border-top-color: color-mix(in srgb, var(--p-red-deep) 18%, var(--p-white));
+}
+:root:root .app-shell .danger-zone .panel-header {
+  border-bottom-color: color-mix(in srgb, var(--p-red-deep) 18%, var(--p-white));
+}
+:root:root .app-shell .danger-zone .button,
+:root:root .app-shell .danger-zone .settings-logout {
+  color: var(--p-red-deep) !important;
+  border-color: var(--p-red-deep) !important;
+  background: transparent !important;
+}
+:root:root .app-shell .danger-zone .button:hover,
+:root:root .app-shell .danger-zone .settings-logout:hover {
+  color: var(--p-white) !important;
+  background: var(--p-red-deep) !important;
+}
+:root:root .app-shell .danger-zone .button svg,
+:root:root .app-shell .danger-zone .settings-logout svg {
+  color: inherit !important;
 }
