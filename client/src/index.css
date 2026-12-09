@@ -11224,3 +11224,8 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 :root:root .app-shell .danger-zone .settings-logout svg {
   color: inherit !important;
 }
+
+/* Settings → students: breathing room between the pack picker and its hint */
+:root:root .app-shell .inline-add + .form-hint {
+  margin-top: 10px;
+}
