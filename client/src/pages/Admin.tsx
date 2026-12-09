@@ -87,7 +87,7 @@ export function Settings({ userId, signedInAs, onSignOut, tab }: { userId: strin
   const s = t.settings;
   const { isDirector, ask } = useData();
   // Signing out on a shared computer by mistake is costly to undo: ask first.
-  const signOut = async () => { if (await ask({ title: s.signOutTitle, text: s.signOutText, confirmLabel: t.common.signOut, icon: "logout" })) onSignOut(); };
+  const signOut = async () => { if (await ask({ title: s.signOutTitle, text: s.signOutText, confirmLabel: t.common.signOut, icon: "logout", danger: true })) onSignOut(); };
   // The three sections are chosen from the sidebar (task list); the language moved to the sidebar too.
   return <>
     <PageHeader eyebrow={s.eyebrow} title={s.title} description={s.description} />

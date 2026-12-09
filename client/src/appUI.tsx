@@ -32,8 +32,8 @@ export function ShowMore<T>({ items, children }: { items: T[]; children: (visibl
 export function ConfirmDialog({ question, onAnswer }: { question: Question; onAnswer: (yes: boolean) => void }) {
   const t = useAppT();
   return <div className="drawer-layer confirm-layer" onClick={() => onAnswer(false)}>
-    <div className="confirm-box" role="alertdialog" aria-labelledby="confirm-title" onClick={(event) => event.stopPropagation()}>
-      <span className="confirm-icon" style={{ background: question.danger ? "var(--umber)" : COLORS.tealLight, color: question.danger ? "var(--sun)" : COLORS.teal }}>
+    <div className={`confirm-box${question.danger ? " danger" : ""}`} role="alertdialog" aria-labelledby="confirm-title" onClick={(event) => event.stopPropagation()}>
+      <span className="confirm-icon" style={{ background: question.danger ? "var(--p-red-deep)" : COLORS.tealLight, color: question.danger ? "var(--p-white)" : COLORS.teal }}>
         <Icon name={question.icon ?? (question.danger ? "trash" : "warning")} size={19} />
       </span>
       <h2 id="confirm-title">{question.title}</h2>

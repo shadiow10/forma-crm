@@ -11466,3 +11466,35 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   .formal-document.cert .formal-kicker { letter-spacing: 0.2em; font-size: 10px; }
   .formal-document.cert .formal-kicker i { width: 18px; }
 }
+
+/* Confirm pop-ups for risky actions (sign out, delete): deep red, like the danger zone */
+:root:root .confirm-box.danger {
+  --ink-2: var(--p-red-deep);
+  color: var(--p-red-deep);
+  background: color-mix(in srgb, var(--p-red-deep) 5%, var(--p-white));
+}
+:root:root .confirm-box.danger h2 {
+  color: var(--p-red-deep);
+}
+:root:root .confirm-box.danger p {
+  color: color-mix(in srgb, var(--p-red-deep) 75%, var(--p-white));
+}
+:root:root .confirm-box.danger .button-outline {
+  color: var(--p-red-deep) !important;
+  border-color: var(--p-red-deep) !important;
+  background: transparent !important;
+}
+:root:root .confirm-box.danger .button-danger {
+  color: var(--p-white) !important;
+  border-color: var(--p-red-deep) !important;
+  background: var(--p-red-deep) !important;
+}
+:root:root .confirm-box.danger .button-outline:hover {
+  background: color-mix(in srgb, var(--p-red-deep) 10%, transparent) !important;
+}
+:root:root .confirm-box.danger .button-danger:hover {
+  background: color-mix(in srgb, var(--p-red-deep) 85%, black) !important;
+}
+:root:root .confirm-box.danger .button svg {
+  color: inherit !important;
+}
