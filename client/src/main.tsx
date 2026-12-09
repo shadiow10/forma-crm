@@ -20,6 +20,7 @@ const AppShell = lazy(() => import("./AppShell"));
 // instead of after. One round trip less on a slow connection.
 if (Object.keys(localStorage).some((key) => key.startsWith("sb-") && key.endsWith("-auth-token"))) void import("./AppShell");
 import "./index.css";
+import { installScrollBounce } from "./lib/bounce";
 
 const Message = ({ title, text, action }: { title: string; text: string; action?: { label: string; run: () => void } }) => {
   const t = useT();
@@ -119,6 +120,7 @@ function Root() {
     onError={(message, retry) => <Message title={t.loadError} text={message} action={{ label: t.retry, run: retry }} />} />;
 }
 
+installScrollBounce();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Boundary>
