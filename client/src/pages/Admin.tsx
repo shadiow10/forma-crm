@@ -50,11 +50,15 @@ export function Certificates() {
       </Panel>
       <div className="certificate-preview">
         <div className="preview-toolbar"><div><span>{c.preview}</span><strong>{c.previewTitle}</strong></div>{selected && <Button variant="outline" icon="print" onClick={() => window.print()}>{t.common.print}</Button>}</div>
-        <div className="formal-document">
-          <div className="document-corner" />
-          <div className="document-logo"><span>{school.name[0]}</span><div><strong>{school.name}</strong><small>{school.address || c.defaultAddress}</small></div></div>
-          <div className="document-rule" />
-          <p className="formal-kicker">{c.kicker}</p>
+        {/* Paper certificate: a framed sheet with the school at the top, the student's name in the
+            middle, and the seal between the date and the signature. */}
+        <div className="formal-document cert">
+          <div className="cert-frame" aria-hidden="true"><i /><i /><i /><i /></div>
+          <div className="cert-head">
+            <div className="document-logo"><span>{school.name[0]}</span><div><strong>{school.name}</strong><small>{school.address || c.defaultAddress}</small></div></div>
+            <div className="cert-no"><span>{c.number}</span><strong>{number}</strong></div>
+          </div>
+          <p className="formal-kicker"><i />{c.kicker}<i /></p>
           <p className="formal-intro">{c.intro}</p>
           <h2>{student?.full_name ?? c.studentPlaceholder}</h2>
           <p className="formal-copy">{c.copy}</p>
@@ -62,9 +66,12 @@ export function Certificates() {
           <div className="document-stats">
             <div><span>{c.duration}</span><strong>{course ? t.v.months(Number(course.duration.split(" ")[0]) || 0) : "—"}</strong></div>
             <div><span>{c.attendance}</span><strong>{rate === null ? "—" : `${rate}%`}</strong></div>
-            <div><span>{c.number}</span><strong>{number}</strong></div>
           </div>
-          <div className="document-bottom"><div><span>{c.madeOn(formatDate(todayISO(), "long"))}</span><strong>{c.direction}</strong></div><div className="signature">{me.full_name ?? ""}</div></div>
+          <div className="document-bottom">
+            <div className="cert-date"><span>{c.madeOn(formatDate(todayISO(), "long"))}</span></div>
+            <div className="cert-seal" aria-hidden="true"><span>{school.name[0]}</span><Icon name="check" size={14} /></div>
+            <div className="cert-sign"><div className="signature">{me.full_name ?? ""}</div><strong>{c.direction}</strong></div>
+          </div>
         </div>
       </div>
     </div>
