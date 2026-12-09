@@ -28,8 +28,8 @@
 /* Clastra palette: white, two purples, three state colours. The only colours on the page. */
 :root {
   --p-white: #ffffff; /* page background, text on dark */
-  --p-deep: #2a1454; /* deep purple: text, dark sections, icons */
-  --p-violet: #a78bfa; /* light purple: accent, highlights, main button (deep text on it) */
+  --p-deep: #4b2e83; /* deep purple: text, dark sections, icons */
+  --p-violet: #bca6ff; /* light purple: accent, highlights, main button (deep-purple text on it) */
   --p-green: #16a34a; /* state: paid, done, success */
   --p-red: #dc2626; /* state: unpaid, error, late */
   --p-amber: #f59e0b; /* state: partial, pending, warning */

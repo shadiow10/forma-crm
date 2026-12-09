@@ -33,7 +33,7 @@ export const PALETTE = ["#5B8DEF", "#E4A853", "#B56FCE", "#2A9D8F", "#E57865", "
 // Clastra palette: the colour a group, course or teacher was given (stored as one of PALETTE above)
 // is shown as one of the two purples; the stored value is untouched. Hex, not var(): callers append
 // a two-digit alpha (`${tint(c)}22`). Same values as --p-violet and --p-deep in index.css.
-const TINTS = ["#A78BFA", "#2A1454"];
+const TINTS = ["#BCA6FF", "#4B2E83"];
 export const tint = (stored?: string | null) => {
   const index = PALETTE.findIndex((colour) => colour.toLowerCase() === (stored ?? "").toLowerCase());
   return TINTS[(index < 0 ? 0 : index) % TINTS.length];
