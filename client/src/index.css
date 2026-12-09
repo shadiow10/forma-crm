@@ -11498,3 +11498,8 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 :root:root .confirm-box.danger .button svg {
   color: inherit !important;
 }
+
+/* Attendance: space between the list and the note about how the rate is counted */
+:root:root .app-shell .attendance-panel + .form-hint {
+  margin-top: 14px;
+}
