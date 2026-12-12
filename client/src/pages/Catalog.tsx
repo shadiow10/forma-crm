@@ -5,7 +5,7 @@ import { useData } from "../data";
 import type { Course, PayMode, Teacher } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal, useShowMore } from "../appUI";
-import { Badge, Button, COLORS, EmptyState, Icon, PALETTE, tint, PageHeader, Panel, clampPercent, downloadCSV, percent } from "../ui";
+import { Badge, Button, COLORS, EmptyState, Icon, PALETTE, tint, tintSoft, PageHeader, Panel, clampPercent, downloadCSV, percent } from "../ui";
 import { timeRange } from "./Groups";
 import { levelOptions } from "./forms";
 
@@ -150,7 +150,7 @@ export function Teachers() {
     {teachers.length ? <><div className="teacher-grid">{more.visible.map((teacher) => {
       const count = groups.filter((group) => group.teacher_id === teacher.id && group.status !== "Annulé").length;
       return <div className="teacher-card" key={teacher.id} onClick={() => setSelected(teacher.id)} tabIndex={0} onKeyDown={(event) => event.key === "Enter" && setSelected(teacher.id)}>
-        <div className="teacher-top"><span className="teacher-avatar" style={{ background: `${tint(teacher.color)}22`, color: "var(--umber)" }}>{teacher.full_name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</span><Badge>{labelOf(t.v.contract, teacher.contract)}</Badge></div>
+        <div className="teacher-top"><span className="teacher-avatar" style={{ background: tintSoft(teacher.color, 13), color: "var(--umber)" }}>{teacher.full_name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</span><Badge>{labelOf(t.v.contract, teacher.contract)}</Badge></div>
         <h3>{teacher.full_name}</h3>
         <p className="teacher-subject">{teacher.subject || w.noSubject}</p>
         <div className="teacher-details"><span><Icon name="phone" size={14} />{teacher.phone || "—"}</span><span><Icon name="mail" size={14} />{teacher.email || "—"}</span></div>

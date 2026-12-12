@@ -24,13 +24,12 @@
 
 @import "tailwindcss";
 
-/* The charte's colours, for the rules added since the redesign (logo, certificate, danger zone).
-   Same values as --sand, --umber, --sun, --palm and --alert below. */
+/* The charte's colours, for the rules added since the redesign (logo, certificate, danger zone). */
 :root {
-  --p-white: #fff8ea; /* cream: cards, paper, text on dark */
-  --p-deep: #2a1b12; /* umber */
-  --p-sun: #f2a104; /* saffron */
-  --p-green: #1f6b4f; /* palm */
+  --p-white: var(--cream); /* cream: cards, paper, text on dark */
+  --p-deep: var(--umber); /* umber */
+  --p-sun: var(--sun); /* saffron */
+  --p-green: var(--palm); /* palm */
   --p-red: #b23a2b; /* brick: alerts */
   --p-red-deep: #8a1c2b; /* deep red: the danger zone */
   --p-font: "Berlin Sans FB", "Trebuchet MS", system-ui, sans-serif;
@@ -53,6 +52,19 @@
   --umber: #2a1b12; /* text, dark surfaces, borders (~25 %) */
   --sun: #f2a104; /* the primary action, accents (~10 %): always a fill with umber text */
   --palm: #1f6b4f; /* reassurance, icons, "paid" (~5 %) */
+  /* The same colours for transparencies, plus the shades that only differ from the four above when
+     a school picks its own colours: lib/colors.ts then writes all of these on <html>. */
+  --cream: #fff8ea; /* cards, fields, paper */
+  --deep: #2a1b12; /* filled boxes: the current page, the key figure */
+  --on-sun: #2a1b12; /* text on saffron */
+  --sun-light: #f2a104; /* saffron on a filled box */
+  --sand-rgb: 243, 235, 221;
+  --cream-rgb: 255, 248, 234;
+  --umber-rgb: 42, 27, 18;
+  --palm-rgb: 31, 107, 79;
+  --sun-rgb: 242, 161, 4;
+  --paid: #1f6b4f; /* "paid", "present", "done": the same green in every school */
+  --paid-rgb: 31, 107, 79;
   --alert: #b23a2b; /* exception (validated): alerts only — unpaid, late, cancelled */
   --soft: rgba(42, 27, 18, 0.72); /* secondary text */
   --paper: #fffefb;
@@ -7641,41 +7653,40 @@ a.auth-submit {
    9–13px; 1.34 brings its smallest labels to 12px, buttons to 48px and margins to ~48px.
    ================================================================ */
 :root:root .app-shell {
-  --sand: #f3ebdd;
-  --card: rgba(255, 248, 234, 0.55);
+  --card: rgba(var(--cream-rgb), 0.55);
   --ink: var(--umber);
   --ink-2: var(--umber);
-  --text: rgba(42, 27, 18, 0.82);
-  --muted: rgba(42, 27, 18, 0.72);
-  --muted-2: rgba(42, 27, 18, 0.6);
-  --border: rgba(42, 27, 18, 0.22);
-  --line: rgba(42, 27, 18, 0.18);
-  --surface-2: rgba(42, 27, 18, 0.05);
-  --track: rgba(42, 27, 18, 0.12);
-  --track-2: rgba(42, 27, 18, 0.25);
-  --paper: #f3ebdd;
-  --paper-blur: rgba(243, 235, 221, 0.9);
-  --field-bg: #fff8ea;
+  --text: rgba(var(--umber-rgb), 0.82);
+  --muted: rgba(var(--umber-rgb), 0.72);
+  --muted-2: rgba(var(--umber-rgb), 0.6);
+  --border: rgba(var(--umber-rgb), 0.22);
+  --line: rgba(var(--umber-rgb), 0.18);
+  --surface-2: rgba(var(--umber-rgb), 0.05);
+  --track: rgba(var(--umber-rgb), 0.12);
+  --track-2: rgba(var(--umber-rgb), 0.25);
+  --paper: var(--sand);
+  --paper-blur: rgba(var(--sand-rgb), 0.9);
+  --field-bg: var(--cream);
   --accent: var(--palm);
-  --accent-soft: rgba(31, 107, 79, 0.12);
+  --accent-soft: rgba(var(--palm-rgb), 0.12);
   --accent-deep: var(--palm);
   --navy: var(--umber);
-  --ok-bg: rgba(31, 107, 79, 0.14);
-  --ok-line: rgba(31, 107, 79, 0.45);
-  --ok-fg: var(--palm);
-  --warn-bg: rgba(242, 161, 4, 0.2);
-  --warn-line: rgba(242, 161, 4, 0.7);
+  --ok-bg: rgba(var(--paid-rgb), 0.14);
+  --ok-line: rgba(var(--paid-rgb), 0.45);
+  --ok-fg: var(--paid);
+  --warn-bg: rgba(var(--sun-rgb), 0.2);
+  --warn-line: rgba(var(--sun-rgb), 0.7);
   --warn-fg: var(--umber);
-  --bad-bg: rgba(42, 27, 18, 0.1);
-  --bad-line: rgba(42, 27, 18, 0.5);
+  --bad-bg: rgba(var(--umber-rgb), 0.1);
+  --bad-line: rgba(var(--umber-rgb), 0.5);
   --bad-fg: var(--umber);
-  --info-bg: rgba(42, 27, 18, 0.06);
-  --info-line: rgba(42, 27, 18, 0.25);
+  --info-bg: rgba(var(--umber-rgb), 0.06);
+  --info-line: rgba(var(--umber-rgb), 0.25);
   --info-fg: var(--umber);
-  --green: var(--palm);
+  --green: var(--paid);
   --red: var(--umber);
   --btn-primary: var(--sun);
-  --btn-primary-text: var(--umber);
+  --btn-primary-text: var(--on-sun);
   --shadow: none;
   --ui: 1.34;
   background: var(--sand);
@@ -7769,7 +7780,7 @@ a.auth-submit {
 }
 :root:root .app-shell .school-avatar {
   background: var(--sun);
-  color: var(--umber);
+  color: var(--on-sun);
   font-family: var(--p-font);
 }
 :root:root .app-shell .nav-item {
@@ -7779,22 +7790,22 @@ a.auth-submit {
   border-radius: 999px;
 }
 :root:root .app-shell .nav-item:hover {
-  background: rgba(42, 27, 18, 0.07);
+  background: rgba(var(--umber-rgb), 0.07);
   color: var(--umber);
 }
 :root:root .app-shell .nav-item.active,
 :root:root [dir="rtl"] .app-shell .nav-item.active,
 :root:root .app-shell[dir="rtl"] .nav-item.active {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
   box-shadow: none;
 }
 :root:root .app-shell .nav-item em {
-  background: rgba(42, 27, 18, 0.1);
+  background: rgba(var(--umber-rgb), 0.1);
   color: inherit;
 }
 :root:root .app-shell .sidebar-overlay {
-  background: rgba(42, 27, 18, 0.35);
+  background: rgba(var(--umber-rgb), 0.35);
 }
 @media (max-width: 950px) {
   :root:root .app-shell .sidebar:not(.open) {
@@ -7805,7 +7816,7 @@ a.auth-submit {
 /* Top bar */
 :root:root .app-shell .topbar {
   background: var(--paper-blur);
-  border-bottom: 1px solid rgba(42, 27, 18, 0.15);
+  border-bottom: 1px solid rgba(var(--umber-rgb), 0.15);
 }
 :root:root .app-shell .global-search:focus-within {
   border-color: var(--sun);
@@ -7816,33 +7827,33 @@ a.auth-submit {
 }
 :root:root .app-shell .search-results button:hover,
 :root:root .app-shell .search-results button:focus-visible {
-  background: rgba(42, 27, 18, 0.07);
+  background: rgba(var(--umber-rgb), 0.07);
 }
 
 /* Banners are alerts: umber badge, sand text, saffron icon */
 :root:root .app-shell .demo-banner {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
   border: 0;
 }
 :root:root .app-shell .demo-banner svg {
-  color: var(--sun);
+  color: var(--sun-light);
 }
 :root:root .app-shell .demo-banner .text-button {
-  color: var(--sun);
+  color: var(--sun-light);
   text-decoration: underline;
 }
 :root:root .app-shell .toast {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
   border: 0;
 }
 :root:root .app-shell .toast-check {
-  background: var(--palm);
+  background: var(--paid);
   color: var(--sand);
 }
 :root:root .app-shell .toast button {
-  color: rgba(243, 235, 221, 0.8);
+  color: rgba(var(--sand-rgb), 0.8);
 }
 :root:root .app-shell .status-live {
   background: var(--palm);
@@ -7915,7 +7926,7 @@ a.auth-submit {
   flex-shrink: 0;
 }
 :root:root .app-shell .metric-card.hi {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
 }
 :root:root .app-shell .metric-card.hi .metric-value {
@@ -7923,10 +7934,10 @@ a.auth-submit {
 }
 :root:root .app-shell .metric-card.hi .metric-label,
 :root:root .app-shell .metric-card.hi .metric-note {
-  color: rgba(243, 235, 221, 0.8);
+  color: rgba(var(--sand-rgb), 0.8);
 }
 :root:root .app-shell .metric-card.hi .metric-icon {
-  color: var(--sun);
+  color: var(--sun-light);
 }
 :root:root .app-shell .empty-state {
   background: none;
@@ -7954,11 +7965,11 @@ a.auth-submit {
 }
 :root:root .app-shell .button-outline:hover,
 :root:root .app-shell .button-danger:hover {
-  background: var(--umber) !important;
+  background: var(--deep) !important;
   color: var(--sand) !important;
 }
 :root:root .app-shell .button-ghost:hover {
-  background: rgba(42, 27, 18, 0.07) !important;
+  background: rgba(var(--umber-rgb), 0.07) !important;
 }
 :root:root .app-shell .text-button {
   color: var(--umber);
@@ -7979,7 +7990,7 @@ a.auth-submit {
 }
 :root:root .app-shell .tabs button.active {
   background: var(--sun);
-  color: var(--umber);
+  color: var(--on-sun);
   box-shadow: none;
 }
 
@@ -7989,7 +8000,7 @@ a.auth-submit {
 :root:root .app-shell .compact-select {
   border: 1.5px solid var(--umber);
   border-radius: 10px;
-  background-color: #fff8ea;
+  background-color: var(--cream);
   color: var(--umber);
 }
 :root:root .app-shell .field:focus,
@@ -8003,7 +8014,7 @@ a.auth-submit {
 :root:root .app-shell .search-box {
   border: 1.5px solid var(--umber);
   border-radius: 999px;
-  background: #fff8ea;
+  background: var(--cream);
   color: var(--muted);
 }
 :root:root .app-shell .search-box:focus-within {
@@ -8026,7 +8037,7 @@ a.auth-submit {
   background: none;
 }
 :root:root .app-shell tbody tr:hover {
-  background: rgba(42, 27, 18, 0.04);
+  background: rgba(var(--umber-rgb), 0.04);
 }
 :root:root .app-shell .table-scroll {
   overflow-x: auto;
@@ -8039,7 +8050,7 @@ a.auth-submit {
 :root:root .app-shell .confirm-box {
   background: var(--sand);
   border: 2px solid var(--umber);
-  box-shadow: 0 30px 80px rgba(42, 27, 18, 0.25);
+  box-shadow: 0 30px 80px rgba(var(--umber-rgb), 0.25);
 }
 :root:root .app-shell .drawer {
   border-width: 0;
@@ -8053,7 +8064,7 @@ a.auth-submit {
 }
 :root:root .app-shell .drawer-layer,
 :root:root .app-shell .confirm-layer {
-  background: rgba(42, 27, 18, 0.35);
+  background: rgba(var(--umber-rgb), 0.35);
 }
 :root:root .app-shell .close-button {
   background: none;
@@ -8072,7 +8083,7 @@ a.auth-submit {
 }
 :root:root .app-shell .avatar,
 :root:root .app-shell .profile-avatar {
-  background: rgba(42, 27, 18, 0.08) !important;
+  background: rgba(var(--umber-rgb), 0.08) !important;
   color: var(--umber) !important;
   font-family: var(--p-font);
 }
@@ -8083,10 +8094,10 @@ a.auth-submit {
 :root:root .app-shell .risk-row:hover,
 :root:root .app-shell .certificate-row:hover,
 :root:root .app-shell .certificate-row.selected {
-  background: rgba(42, 27, 18, 0.05);
+  background: rgba(var(--umber-rgb), 0.05);
 }
 :root:root .app-shell .count-chip {
-  background: rgba(42, 27, 18, 0.1);
+  background: rgba(var(--umber-rgb), 0.1);
   color: var(--umber);
 }
 
@@ -8105,7 +8116,7 @@ a.auth-submit {
 }
 :root:root .app-shell .money-ok,
 :root:root .app-shell .text-teal {
-  color: var(--palm);
+  color: var(--paid);
 }
 
 /* Setup steps for a new school */
@@ -8114,19 +8125,19 @@ a.auth-submit {
   border: 1.5px solid var(--border);
 }
 :root:root .app-shell .setup-steps li.done {
-  background: rgba(31, 107, 79, 0.08);
-  border-color: var(--palm);
+  background: rgba(var(--paid-rgb), 0.08);
+  border-color: var(--paid);
 }
 :root:root .app-shell .setup-number {
   background: var(--sun);
-  color: var(--umber);
+  color: var(--on-sun);
   border: 2px solid var(--umber);
   font-family: var(--p-font);
 }
 :root:root .app-shell .setup-steps li.done .setup-number {
-  background: var(--palm);
+  background: var(--paid);
   color: var(--sand);
-  border-color: var(--palm);
+  border-color: var(--paid);
 }
 :root:root .app-shell .setup-cta {
   background: none;
@@ -8135,11 +8146,11 @@ a.auth-submit {
   border-radius: 999px;
 }
 :root:root .app-shell .setup-cta:hover {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
 }
 :root:root .app-shell .setup-done {
-  color: var(--palm);
+  color: var(--paid);
   font-family: var(--p-font);
 }
 
@@ -8156,18 +8167,18 @@ a.auth-submit {
   border-radius: 999px;
 }
 :root:root .app-shell .presence.present {
-  background: var(--palm);
+  background: var(--paid);
   color: var(--sand);
-  border-color: var(--palm);
+  border-color: var(--paid);
 }
 :root:root .app-shell .presence.late {
   background: var(--sun);
-  color: var(--umber);
+  color: var(--on-sun);
   border-color: var(--umber);
 }
 :root:root .app-shell .presence.absent {
-  background: var(--umber);
-  color: var(--sun);
+  background: var(--deep);
+  color: var(--sun-light);
   border-color: var(--umber);
 }
 :root:root .app-shell .presence.excused {
@@ -8176,7 +8187,7 @@ a.auth-submit {
   border: 1.5px dashed var(--umber);
 }
 :root:root .app-shell .attendance-table tfoot td {
-  background: rgba(31, 107, 79, 0.1);
+  background: rgba(var(--palm-rgb), 0.1);
   color: var(--palm);
   border-top-color: var(--palm);
 }
@@ -8209,17 +8220,17 @@ a.auth-submit {
   color: var(--umber);
 }
 :root:root .app-shell .eligibility-banner {
-  background: rgba(31, 107, 79, 0.1);
-  border-color: var(--palm);
+  background: rgba(var(--paid-rgb), 0.1);
+  border-color: var(--paid);
 }
 :root:root .app-shell .eligibility-banner strong,
 :root:root .app-shell .eligibility-banner span {
-  color: var(--palm);
+  color: var(--paid);
 }
 
 /* Statistics: palm for the current month, umber 20 % for the others, saffron for a loss */
 :root:root .app-shell .bar {
-  background: rgba(42, 27, 18, 0.2);
+  background: rgba(var(--umber-rgb), 0.2);
 }
 :root:root .app-shell .bar.now {
   background: var(--palm);
@@ -8242,7 +8253,7 @@ a.auth-submit {
   color: var(--muted);
 }
 :root:root .app-shell .settings-nav button.active {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
 }
 :root:root .app-shell .settings-nav .settings-logout {
@@ -8250,7 +8261,7 @@ a.auth-submit {
   text-decoration: underline;
 }
 :root:root .app-shell .settings-nav .settings-logout:hover {
-  background: rgba(42, 27, 18, 0.07);
+  background: rgba(var(--umber-rgb), 0.07);
 }
 :root:root .app-shell .switch {
   background: var(--track-2);
@@ -8264,7 +8275,7 @@ a.auth-submit {
 
 /* Certificates and receipts are paper: they keep their own light look */
 :root:root .app-shell .certificate-preview {
-  background: rgba(42, 27, 18, 0.06);
+  background: rgba(var(--umber-rgb), 0.06);
 }
 
 :root:root .app-shell .presence-choices .presence.selected {
@@ -8536,7 +8547,7 @@ a.auth-submit {
   color: var(--ink-2);
 }
 :root:root .app-shell .metric-card.hi .metric-label {
-  color: rgba(243, 235, 221, 0.9);
+  color: rgba(var(--sand-rgb), 0.9);
 }
 :root:root .app-shell .metric-value {
   margin-top: 12px;
@@ -8784,7 +8795,7 @@ a.auth-submit {
   color: var(--muted);
 }
 :root:root .app-shell .metric-card.hi .metric-icon {
-  color: var(--sun);
+  color: var(--sun-light);
 }
 :root:root .app-shell .nav-item svg {
   opacity: 0.85;
@@ -8792,11 +8803,11 @@ a.auth-submit {
 
 /* Saffron is kept for the one primary button and for alerts: selections and badges move to umber */
 :root:root .app-shell .tabs button.active {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
 }
 :root:root .app-shell .school-avatar {
-  background: rgba(42, 27, 18, 0.1);
+  background: rgba(var(--umber-rgb), 0.1);
   color: var(--umber);
 }
 :root:root .app-shell .setup-number {
@@ -8805,15 +8816,15 @@ a.auth-submit {
   border-color: var(--umber);
 }
 :root:root .app-shell .count-chip {
-  background: rgba(42, 27, 18, 0.08);
+  background: rgba(var(--umber-rgb), 0.08);
 }
 
 /* Structure: lighter lines, so the content stands out and not the boxes */
 :root:root .app-shell .panel {
-  border-color: rgba(42, 27, 18, 0.14);
+  border-color: rgba(var(--umber-rgb), 0.14);
 }
 :root:root .app-shell .metric-card {
-  border-color: rgba(42, 27, 18, 0.35);
+  border-color: rgba(var(--umber-rgb), 0.35);
 }
 :root:root .app-shell .metric-card.hi {
   border-color: var(--umber);
@@ -8822,7 +8833,7 @@ a.auth-submit {
 :root:root .app-shell .select,
 :root:root .app-shell .compact-select,
 :root:root .app-shell .search-box {
-  border-color: rgba(42, 27, 18, 0.4);
+  border-color: rgba(var(--umber-rgb), 0.4);
 }
 :root:root .app-shell .field:hover,
 :root:root .app-shell .select:hover,
@@ -8831,16 +8842,16 @@ a.auth-submit {
 }
 :root:root .app-shell .button-outline,
 :root:root .app-shell .button-danger {
-  border-color: rgba(42, 27, 18, 0.45) !important;
+  border-color: rgba(var(--umber-rgb), 0.45) !important;
 }
 :root:root .app-shell .sidebar {
-  border-inline-end-color: rgba(42, 27, 18, 0.2);
+  border-inline-end-color: rgba(var(--umber-rgb), 0.2);
 }
 :root:root .app-shell .class-card,
 :root:root .app-shell .teacher-card,
 :root:root .app-shell .attendance-controls,
 :root:root .app-shell .settings-nav {
-  border-color: rgba(42, 27, 18, 0.14);
+  border-color: rgba(var(--umber-rgb), 0.14);
 }
 
 /* Palm says "good": paid, present, this month — and nothing decorative */
@@ -8848,7 +8859,7 @@ a.auth-submit {
   background: var(--palm);
 }
 :root:root .app-shell .money-ok {
-  color: var(--palm);
+  color: var(--paid);
   font-weight: 700;
 }
 
@@ -8923,7 +8934,7 @@ a.auth-submit {
 :root:root .app-shell .tabs button {
   min-height: 42px;
   padding: 0 18px;
-  border: 1.5px solid rgba(42, 27, 18, 0.3);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.3);
 }
 :root:root .app-shell .tabs button.active {
   border-color: var(--umber);
@@ -8951,8 +8962,8 @@ a.auth-submit {
   align-items: center;
   gap: 10px 14px;
   padding: 18px 20px;
-  background: #fff8ea;
-  border: 1.5px solid rgba(42, 27, 18, 0.18);
+  background: var(--cream);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.18);
   border-radius: 16px;
 }
 :root:root .app-shell .record-card.clickable {
@@ -9008,7 +9019,7 @@ a.auth-submit {
   justify-content: center;
   gap: 6px;
   min-height: 42px;
-  border: 1.5px solid rgba(42, 27, 18, 0.35);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.35);
   border-radius: 999px;
   background: none;
   color: var(--umber);
@@ -9016,7 +9027,7 @@ a.auth-submit {
     700 13px var(--p-font);
 }
 :root:root .app-shell .record-open:hover {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
   border-color: var(--umber);
 }
@@ -9041,7 +9052,7 @@ a.auth-submit {
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     background: var(--sand);
-    border-top: 1.5px solid rgba(42, 27, 18, 0.2);
+    border-top: 1.5px solid rgba(var(--umber-rgb), 0.2);
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   }
   :root:root .app-shell .tabbar a,
@@ -9068,7 +9079,7 @@ a.auth-submit {
     white-space: nowrap;
   }
   :root:root .app-shell .tabbar .active {
-    background: var(--umber);
+    background: var(--deep);
     color: var(--sand);
   }
   :root:root .app-shell .main-area {
@@ -9105,9 +9116,9 @@ a.auth-submit {
   gap: 18px;
   min-height: 120px;
   padding: 18px 18px 16px;
-  border: 1.5px solid rgba(42, 27, 18, 0.3);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.3);
   border-radius: 18px;
-  background: #fff8ea;
+  background: var(--cream);
   color: var(--umber);
   font:
     700 15px/1.25 var(--p-font);
@@ -9127,7 +9138,7 @@ a.auth-submit {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: rgba(42, 27, 18, 0.08);
+  background: rgba(var(--umber-rgb), 0.08);
   color: var(--umber);
 }
 :root:root .app-shell[lang="ar"] .task-button {
@@ -9222,9 +9233,9 @@ a.auth-submit {
 :root:root .app-shell .drawer-section {
   margin-top: 16px;
   padding: 20px 22px;
-  border: 1.5px solid rgba(42, 27, 18, 0.14);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.14);
   border-radius: 16px;
-  background: #fff8ea;
+  background: var(--cream);
 }
 :root:root .app-shell .drawer-section h4 {
   font:
@@ -9339,8 +9350,8 @@ a.auth-submit {
   display: grid;
   gap: 14px;
   padding: 16px 18px;
-  background: #fff8ea;
-  border: 1.5px solid rgba(42, 27, 18, 0.18);
+  background: var(--cream);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.18);
   border-radius: 16px;
 }
 :root:root .app-shell .roll-who {
@@ -9384,7 +9395,7 @@ a.auth-submit {
   gap: 8px;
   min-height: 48px;
   padding: 6px 10px;
-  border: 1.5px solid rgba(42, 27, 18, 0.3);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.3);
   border-radius: 999px;
   background: none;
   color: var(--umber);
@@ -9402,26 +9413,26 @@ a.auth-submit {
   font-weight: 800;
 }
 :root:root .app-shell .roll-choice.present.selected {
-  background: var(--palm);
+  background: var(--paid);
   color: var(--sand);
-  border-color: var(--palm);
+  border-color: var(--paid);
 }
 :root:root .app-shell .roll-choice.late.selected {
   background: var(--sun);
-  color: var(--umber);
+  color: var(--on-sun);
   border-color: var(--umber);
 }
 :root:root .app-shell .roll-choice.absent.selected {
-  background: var(--umber);
-  color: var(--sun);
+  background: var(--deep);
+  color: var(--sun-light);
   border-color: var(--umber);
 }
 :root:root .app-shell .roll-choice.excused.selected {
-  background: rgba(42, 27, 18, 0.1);
+  background: rgba(var(--umber-rgb), 0.1);
   border: 2px dashed var(--umber);
 }
 :root:root .app-shell .roll-choice.selected {
-  box-shadow: 0 0 0 3px rgba(42, 27, 18, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--umber-rgb), 0.12);
 }
 
 /* R5 — Timetable as a list of days, and the card pages (groups, courses, teachers, rooms) */
@@ -9504,7 +9515,7 @@ a.auth-submit {
 :root:root .app-shell .class-card {
   min-height: 0;
   border-radius: 16px;
-  background: #fff8ea;
+  background: var(--cream);
 }
 :root:root .app-shell .class-color {
   width: 10px;
@@ -9530,7 +9541,7 @@ a.auth-submit {
 :root:root .app-shell .teacher-card {
   padding: 20px;
   border-radius: 16px;
-  background: #fff8ea;
+  background: var(--cream);
 }
 :root:root .app-shell .teacher-card h3 {
   font-size: 16px;
@@ -9583,7 +9594,7 @@ a.auth-submit {
   justify-content: flex-start;
   min-height: 52px;
   padding: 0 18px;
-  border: 1.5px solid rgba(42, 27, 18, 0.2);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.2);
   font-size: 13.5px;
   font-weight: 700;
   color: var(--umber);
@@ -9678,13 +9689,13 @@ a.auth-submit {
   min-width: 56px;
   min-height: 44px;
   border-radius: 999px;
-  border: 1.5px solid rgba(42, 27, 18, 0.3);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.3);
   background: none;
   color: var(--umber);
   font-weight: 700;
 }
 :root:root .app-shell .days-picker button.active {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
   border-color: var(--umber);
 }
@@ -9731,7 +9742,7 @@ a.auth-submit {
 :root:root .app-shell .activity-icon,
 :root:root .app-shell .empty-state .activity-icon {
   color: var(--palm) !important;
-  background: rgba(31, 107, 79, 0.12) !important;
+  background: rgba(var(--palm-rgb), 0.12) !important;
   border-radius: 50%;
 }
 :root:root .app-shell .metric-icon {
@@ -9739,14 +9750,14 @@ a.auth-submit {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: rgba(31, 107, 79, 0.12);
+  background: rgba(var(--palm-rgb), 0.12);
 }
 :root:root .app-shell .metric-card.hi .metric-icon {
-  color: var(--sun);
-  background: rgba(242, 161, 4, 0.16);
+  color: var(--sun-light);
+  background: rgba(var(--sun-rgb), 0.16);
 }
 :root:root .app-shell .task-icon {
-  background: rgba(31, 107, 79, 0.12);
+  background: rgba(var(--palm-rgb), 0.12);
   color: var(--palm);
 }
 :root:root .app-shell .task-button:hover .task-icon {
@@ -9758,11 +9769,11 @@ a.auth-submit {
   opacity: 1;
 }
 :root:root .app-shell .nav-item.active svg {
-  color: var(--sun);
+  color: var(--sun-light);
 }
 :root:root .app-shell .avatar,
 :root:root .app-shell .profile-avatar {
-  background: rgba(31, 107, 79, 0.14) !important;
+  background: rgba(var(--palm-rgb), 0.14) !important;
   color: var(--palm) !important;
   font-weight: 800;
 }
@@ -9782,11 +9793,11 @@ a.auth-submit {
   color: var(--palm);
 }
 :root:root .app-shell .roll-choice.present:not(.selected) .roll-symbol {
-  color: var(--palm);
+  color: var(--paid);
 }
 :root:root .app-shell .roll-choice.late:not(.selected) .roll-symbol {
   color: var(--umber);
-  background: rgba(242, 161, 4, 0.3);
+  background: rgba(var(--sun-rgb), 0.3);
   border-radius: 50%;
   padding: 0 5px;
 }
@@ -9805,11 +9816,11 @@ a.auth-submit {
   color: var(--sand);
 }
 :root:root .app-shell .count-chip {
-  background: rgba(31, 107, 79, 0.14);
+  background: rgba(var(--palm-rgb), 0.14);
   color: var(--palm);
 }
 :root:root .app-shell .tabs button.active .count-chip {
-  background: rgba(243, 235, 221, 0.2);
+  background: rgba(var(--sand-rgb), 0.2);
   color: var(--sand);
 }
 
@@ -9951,18 +9962,18 @@ a.auth-submit {
    ================================================================ */
 /* Sign-in / sign-up: the card is the light cream, the fields the sand, so each field stands out */
 :root:root .cs .auth-card {
-  background: #fff8ea;
+  background: var(--cream);
 }
 :root:root .cs .field,
 :root:root .cs select.field {
-  background-color: #f3ebdd;
-  border-color: rgba(42, 27, 18, 0.4);
+  background-color: var(--sand);
+  border-color: rgba(var(--umber-rgb), 0.4);
 }
 :root:root .cs .field:hover {
   border-color: var(--umber);
 }
 :root:root .cs .field::placeholder {
-  color: rgba(42, 27, 18, 0.5);
+  color: rgba(var(--umber-rgb), 0.5);
 }
 
 /* Sign-up fits one screen: wider card, the school and the director side by side, tighter rhythm */
@@ -10052,16 +10063,16 @@ select.compact-select,
   background-position: left 14px center;
 }
 select option {
-  background: #fff8ea;
-  color: #2a1b12;
+  background: var(--cream);
+  color: var(--umber);
 }
 select option:checked {
-  background: #1f6b4f;
-  color: #f3ebdd;
+  background: var(--palm);
+  color: var(--sand);
 }
 input[type="checkbox"],
 input[type="radio"] {
-  accent-color: #1f6b4f;
+  accent-color: var(--palm);
 }
 :root:root .cl-card select {
   font: inherit;
@@ -10069,7 +10080,7 @@ input[type="radio"] {
   padding: 12px 14px;
   border: 1.5px solid var(--umber);
   border-radius: 10px;
-  background-color: #fff8ea;
+  background-color: var(--cream);
   color: var(--umber);
   min-width: 0;
 }
@@ -10137,7 +10148,7 @@ input[type="radio"] {
   border-color: var(--palm);
 }
 :root:root .app-shell .setup-cta:hover {
-  background: var(--umber);
+  background: var(--deep);
   border-color: var(--umber);
   color: var(--sand);
 }
@@ -10166,8 +10177,8 @@ input[type="radio"] {
   width: 100%;
   min-height: 64px;
   padding: 10px 16px;
-  background: #fff8ea;
-  border: 1.5px solid rgba(42, 27, 18, 0.14);
+  background: var(--cream);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.14);
   border-radius: 14px;
   color: var(--umber);
   text-align: start;
@@ -10176,7 +10187,7 @@ input[type="radio"] {
 }
 :root:root .app-shell .student-row:hover {
   border-color: var(--palm);
-  background: rgba(31, 107, 79, 0.06);
+  background: rgba(var(--palm-rgb), 0.06);
 }
 :root:root .app-shell .student-row > svg {
   color: var(--palm);
@@ -10270,10 +10281,10 @@ input[type="radio"] {
   max-height: calc(92vh / var(--ui));
   overflow: auto;
   padding: 26px;
-  background: #fff8ea;
+  background: var(--cream);
   border: 2px solid var(--umber);
   border-radius: 20px;
-  box-shadow: 0 30px 80px rgba(42, 27, 18, 0.25);
+  box-shadow: 0 30px 80px rgba(var(--umber-rgb), 0.25);
 }
 :root:root .app-shell .student-preview .close-button {
   position: absolute;
@@ -10314,7 +10325,7 @@ input[type="radio"] {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid rgba(42, 27, 18, 0.12);
+  border-bottom: 1px solid rgba(var(--umber-rgb), 0.12);
 }
 :root:root .app-shell .student-preview-facts dt {
   color: var(--muted);
@@ -10365,7 +10376,7 @@ input[type="radio"] {
   width: auto;
   min-height: 42px;
   padding: 0 16px;
-  border: 2px solid rgba(42, 27, 18, 0.35);
+  border: 2px solid rgba(var(--umber-rgb), 0.35);
   border-radius: 999px;
 }
 :root:root .app-shell .action-stack > button > svg {
@@ -10408,10 +10419,10 @@ input[type="radio"] {
 
 /* Student card in the charte (screen preview and print): sand card, umber band with the school, palm accents */
 .student-card {
-  background: #fff8ea;
-  border: 0.35mm solid #2a1b12;
+  background: var(--cream);
+  border: 0.35mm solid var(--umber);
   border-radius: 3mm;
-  color: #2a1b12;
+  color: var(--umber);
   font-family: var(--p-font);
   padding: 0 0 2mm;
   gap: 1.4mm;
@@ -10420,27 +10431,27 @@ input[type="radio"] {
   margin: 0;
   padding: 2mm 3mm;
   background: var(--palm);
-  color: #f3ebdd;
-  border-bottom: 0.8mm solid #f2a104;
+  color: var(--sand);
+  border-bottom: 0.8mm solid var(--sun);
   grid-template-columns: 9mm 1fr auto;
 }
 .student-card header img {
-  background: #fff8ea;
+  background: var(--cream);
   border-radius: 1.5mm;
   padding: 0.5mm;
 }
 .student-card header strong {
   font-family: var(--p-font);
   font-size: 8.5pt;
-  color: #f3ebdd;
+  color: var(--sand);
   letter-spacing: -0.01em;
 }
 .student-card header span {
-  color: #f2a104;
+  color: var(--sun-light);
   font-size: 6.5pt;
 }
 .student-card header small {
-  color: #f3ebdd;
+  color: var(--sand);
   opacity: 0.85;
 }
 .student-card .card-body {
@@ -10449,40 +10460,40 @@ input[type="radio"] {
 .student-card .card-qr svg {
   padding: 0.8mm;
   background: #ffffff;
-  border: 0.25mm solid rgba(42, 27, 18, 0.25);
+  border: 0.25mm solid rgba(var(--umber-rgb), 0.25);
   border-radius: 1mm;
   box-sizing: border-box;
 }
 .student-card .card-field span {
-  color: rgba(42, 27, 18, 0.6);
+  color: rgba(var(--umber-rgb), 0.6);
 }
 .student-card .card-field i[lang="ar"] {
   font-family: var(--p-font);
   text-transform: none;
 }
 .student-card .card-field strong {
-  color: #2a1b12;
+  color: var(--umber);
   font-weight: 700;
 }
 .student-card .card-photo {
-  background: rgba(31, 107, 79, 0.12);
-  border: 0.35mm solid #1f6b4f;
+  background: rgba(var(--palm-rgb), 0.12);
+  border: 0.35mm solid var(--palm);
   border-radius: 2mm;
 }
 .student-card footer {
   margin: 0 3mm;
   padding-top: 1mm;
-  border-top: 0.25mm solid rgba(42, 27, 18, 0.2);
-  color: #1f6b4f;
+  border-top: 0.25mm solid rgba(var(--umber-rgb), 0.2);
+  color: var(--palm);
   font-family: var(--p-font);
   font-weight: 800;
   letter-spacing: 0.14em;
 }
 .card-preview {
-  background: rgba(42, 27, 18, 0.06);
+  background: rgba(var(--umber-rgb), 0.06);
 }
 .card-preview .student-card {
-  box-shadow: 0 6px 18px rgba(42, 27, 18, 0.2);
+  box-shadow: 0 6px 18px rgba(var(--umber-rgb), 0.2);
 }
 
 /* Courses: bigger edit / delete buttons on each card */
@@ -10493,12 +10504,12 @@ input[type="radio"] {
 :root:root .app-shell .card-actions .row-menu {
   width: 38px;
   height: 38px;
-  border: 1.5px solid rgba(42, 27, 18, 0.25);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.25);
   border-radius: 50%;
   color: var(--palm);
 }
 :root:root .app-shell .card-actions .row-menu:hover {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
   border-color: var(--umber);
 }
@@ -10507,9 +10518,9 @@ input[type="radio"] {
 .formal-document {
   background: #fffdf8;
   border: 0;
-  outline: 1.2mm double #2a1b12;
+  outline: 1.2mm double var(--umber);
   outline-offset: -4mm;
-  box-shadow: 0 10px 30px rgba(42, 27, 18, 0.12);
+  box-shadow: 0 10px 30px rgba(var(--umber-rgb), 0.12);
   font-family: var(--p-font);
 }
 .document-corner {
@@ -10520,57 +10531,57 @@ input[type="radio"] {
   position: absolute;
   inset: 0 0 auto;
   height: 8px;
-  background: #f2a104;
+  background: var(--sun);
 }
 .document-logo > span {
-  background: #2a1b12;
-  color: #f2a104;
+  background: var(--umber);
+  color: var(--sun-light);
   font-family: var(--p-font);
   border-radius: 50%;
 }
 .document-logo strong {
-  color: #2a1b12;
+  color: var(--umber);
   font-family: var(--p-font);
   letter-spacing: -0.01em;
 }
 .document-logo strong span {
-  color: #1f6b4f;
+  color: var(--palm);
 }
 .document-logo small {
-  color: rgba(42, 27, 18, 0.6);
+  color: rgba(var(--umber-rgb), 0.6);
 }
 .document-rule {
-  background: rgba(42, 27, 18, 0.2);
+  background: rgba(var(--umber-rgb), 0.2);
 }
 .formal-kicker {
-  color: #1f6b4f;
+  color: var(--palm);
   font-family: var(--p-font);
 }
 .formal-intro,
 .formal-copy,
 .document-stats span,
 .document-bottom span {
-  color: rgba(42, 27, 18, 0.72);
+  color: rgba(var(--umber-rgb), 0.72);
 }
 .formal-document h2 {
-  color: #2a1b12;
+  color: var(--umber);
   font-family: var(--p-font);
   letter-spacing: -0.015em;
 }
 .formal-document h3 {
-  color: #1f6b4f;
+  color: var(--palm);
   font-family: var(--p-font);
 }
 .document-stats strong,
 .document-bottom strong {
-  color: #2a1b12;
+  color: var(--umber);
 }
 .signature {
-  color: #2a1b12;
-  border-bottom-color: #2a1b12;
+  color: var(--umber);
+  border-bottom-color: var(--umber);
 }
 :root:root .app-shell .certificate-preview {
-  background: rgba(42, 27, 18, 0.06);
+  background: rgba(var(--umber-rgb), 0.06);
   border-radius: 16px;
 }
 :root:root .app-shell .preview-toolbar strong {
@@ -10583,7 +10594,7 @@ input[type="radio"] {
   gap: 2px;
   margin: 2px 0 0;
   padding-inline-start: 18px;
-  border-inline-start: 2px solid rgba(31, 107, 79, 0.25);
+  border-inline-start: 2px solid rgba(var(--palm-rgb), 0.25);
   margin-inline-start: 22px;
 }
 :root:root .app-shell .nav-sub-item {
@@ -10608,11 +10619,11 @@ input[type="radio"] {
   color: var(--palm);
 }
 :root:root .app-shell .nav-sub-item:hover {
-  background: rgba(42, 27, 18, 0.07);
+  background: rgba(var(--umber-rgb), 0.07);
   color: var(--umber);
 }
 :root:root .app-shell .nav-sub-item.active {
-  background: rgba(31, 107, 79, 0.14);
+  background: rgba(var(--palm-rgb), 0.14);
   color: var(--palm);
 }
 
@@ -10630,7 +10641,7 @@ input[type="radio"] {
   padding: 0 2px 0 7px;
   gap: 1px;
   background: transparent;
-  border: 1px solid rgba(42, 27, 18, 0.2);
+  border: 1px solid rgba(var(--umber-rgb), 0.2);
   color: var(--umber);
 }
 :root:root .app-shell .sidebar-lang .lang-picker svg {
@@ -10648,7 +10659,7 @@ input[type="radio"] {
 }
 :root:root .app-shell .sidebar-lang .lang-picker button.on {
   background: var(--sun);
-  color: var(--umber);
+  color: var(--on-sun);
 }
 
 /* Settings page: the chosen section, then who is signed in and the way out */
@@ -10671,7 +10682,7 @@ input[type="radio"] {
   gap: 8px;
   min-height: 42px;
   padding: 0 18px;
-  border: 2px solid rgba(42, 27, 18, 0.35);
+  border: 2px solid rgba(var(--umber-rgb), 0.35);
   border-radius: 999px;
   background: none;
   color: var(--umber);
@@ -10679,7 +10690,7 @@ input[type="radio"] {
   cursor: pointer;
 }
 :root:root .app-shell .settings-account .settings-logout:hover {
-  background: var(--umber);
+  background: var(--deep);
   color: var(--sand);
 }
 
@@ -10795,8 +10806,8 @@ input[type="radio"] {
 
 /* Absent in brick red (alert), like "Non payé": the legend, the chosen button and its symbol */
 :root:root .app-shell .attendance-legend .presence.absent,
-:root:root .app-shell .presence-choices .presence.absent { background: var(--alert); color: #fff8ea; border-color: var(--alert); }
-:root:root .app-shell .roll-choices .roll-choice.absent.selected { background: var(--alert); color: #fff8ea; border-color: var(--alert); }
+:root:root .app-shell .presence-choices .presence.absent { background: var(--alert); color: var(--cream); border-color: var(--alert); }
+:root:root .app-shell .roll-choices .roll-choice.absent.selected { background: var(--alert); color: var(--cream); border-color: var(--alert); }
 :root:root .app-shell .roll-choices .roll-choice.absent:not(.selected) .roll-symbol { color: var(--alert); }
 :root:root .app-shell .roll-choices .roll-choice.absent:not(.selected):hover { border-color: var(--alert); }
 
@@ -10812,19 +10823,19 @@ input[type="radio"] {
   ::picker(select) {
     appearance: base-select;
     margin-top: 6px; padding: 6px;
-    border: 1.5px solid #2a1b12; border-radius: 14px;
-    background: #fff8ea; color: #2a1b12;
-    box-shadow: 0 18px 40px rgba(42, 27, 18, 0.18);
+    border: 1.5px solid var(--umber); border-radius: 14px;
+    background: var(--cream); color: var(--umber);
+    box-shadow: 0 18px 40px rgba(var(--umber-rgb), 0.18);
     max-height: min(320px, 60vh); overflow-y: auto;
   }
   select option {
     display: flex; align-items: center; gap: 8px;
     min-height: 36px; padding: 8px 12px; border-radius: 10px;
-    background: transparent; color: #2a1b12; font: inherit; cursor: pointer;
+    background: transparent; color: var(--umber); font: inherit; cursor: pointer;
   }
-  select option:hover, select option:focus-visible { background: rgba(31, 107, 79, 0.12); color: #1f6b4f; outline: none; }
-  select option:checked { background: #1f6b4f; color: #f3ebdd; font-weight: 700; }
-  select option:disabled { color: rgba(42, 27, 18, 0.45); }
+  select option:hover, select option:focus-visible { background: rgba(var(--palm-rgb), 0.12); color: var(--palm); outline: none; }
+  select option:checked { background: var(--palm); color: var(--sand); font-weight: 700; }
+  select option:disabled { color: rgba(var(--umber-rgb), 0.45); }
   select option::checkmark { content: "✓"; order: 2; margin-inline-start: auto; font-weight: 800; }
 }
 
@@ -10833,9 +10844,9 @@ input[type="radio"] {
 
 /* Student card preview: the photo frame is a button to add or change the photo */
 .card-preview .card-photo-pick { display: grid; place-items: center; cursor: pointer; transition: border-color .15s, background .15s; }
-.card-preview .card-photo-pick:hover { background: rgba(31, 107, 79, 0.22); border-style: dashed; }
+.card-preview .card-photo-pick:hover { background: rgba(var(--palm-rgb), 0.22); border-style: dashed; }
 .card-preview .card-photo-pick.busy { opacity: .5; cursor: progress; }
-.card-photo-add { display: grid; justify-items: center; gap: 1mm; padding: 1mm; color: #1f6b4f; font: 700 5.5pt var(--p-font); text-align: center; line-height: 1.15; }
+.card-photo-add { display: grid; justify-items: center; gap: 1mm; padding: 1mm; color: var(--palm); font: 700 5.5pt var(--p-font); text-align: center; line-height: 1.15; }
 .card-photo-add svg { width: 4mm; height: 4mm; }
 
 /* Teachers: three cards per line (two on tablets, one on phones) */
@@ -10848,20 +10859,20 @@ input[type="radio"] {
    thumb that turns palm when grabbed. Firefox reads the first two lines; Chrome/Edge/Safari the rest. */
 /* Firefox only: in Chrome, setting these would replace the custom bar below with the system one (arrows and all). */
 @supports not selector(::-webkit-scrollbar) {
-  html, body, .app-shell *, .cs *, .cl * { scrollbar-width: thin; scrollbar-color: #f2a104 rgba(42, 27, 18, 0.06); }
+  html, body, .app-shell *, .cs *, .cl * { scrollbar-width: thin; scrollbar-color: var(--sun) rgba(var(--umber-rgb), 0.06); }
 }
 /* A bar with the charte's character: a saffron pill outlined in umber (like the main button) on a
    soft sand rail; palm when hovered and while dragged. */
 ::-webkit-scrollbar { width: 13px; height: 13px; }
-::-webkit-scrollbar-track { background: rgba(42, 27, 18, 0.06); border-radius: 999px; margin: 4px; }
+::-webkit-scrollbar-track { background: rgba(var(--umber-rgb), 0.06); border-radius: 999px; margin: 4px; }
 ::-webkit-scrollbar-thumb {
-  background: #f2a104; border-radius: 999px;
+  background: var(--sun); border-radius: 999px;
   border: 3px solid transparent; background-clip: padding-box;
-  box-shadow: inset 0 0 0 1.5px #2a1b12;
+  box-shadow: inset 0 0 0 1.5px var(--umber);
   min-height: 40px;
 }
-::-webkit-scrollbar-thumb:hover { background: #1f6b4f; background-clip: padding-box; box-shadow: inset 0 0 0 1.5px #2a1b12; }
-::-webkit-scrollbar-thumb:active { background: #1f6b4f; background-clip: padding-box; box-shadow: inset 0 0 0 2px #2a1b12; }
+::-webkit-scrollbar-thumb:hover { background: var(--palm); background-clip: padding-box; box-shadow: inset 0 0 0 1.5px var(--umber); }
+::-webkit-scrollbar-thumb:active { background: var(--palm); background-clip: padding-box; box-shadow: inset 0 0 0 2px var(--umber); }
 ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 ::-webkit-scrollbar-corner { background: transparent; }
 /* The sidebar's own bar stays slimmer, so the menu keeps its room. */
@@ -10869,8 +10880,8 @@ input[type="radio"] {
 .app-shell .nav-groups::-webkit-scrollbar-thumb { border-width: 2px; }
 
 /* Student record: a small round button beside the photo to remove it (only when there is one) */
-:root:root .app-shell .profile-hero .photo-remove { align-self: flex-end; display: grid; place-items: center; width: 28px; height: 28px; margin-inline-start: -10px; padding: 0; border: 1.5px solid rgba(42,27,18,.3); border-radius: 50%; background: #fff8ea; color: var(--alert); cursor: pointer; flex: none; }
-:root:root .app-shell .profile-hero .photo-remove:hover { background: var(--alert); border-color: var(--alert); color: #fff8ea; }
+:root:root .app-shell .profile-hero .photo-remove { align-self: flex-end; display: grid; place-items: center; width: 28px; height: 28px; margin-inline-start: -10px; padding: 0; border: 1.5px solid rgba(var(--umber-rgb), .3); border-radius: 50%; background: var(--cream); color: var(--alert); cursor: pointer; flex: none; }
+:root:root .app-shell .profile-hero .photo-remove:hover { background: var(--alert); border-color: var(--alert); color: var(--cream); }
 :root:root .app-shell .profile-hero .photo-remove:disabled { opacity: .5; cursor: progress; }
 
 /* A student record, a form or a dialog is open: the page behind stops scrolling, so only one scroll bar shows */
@@ -10942,7 +10953,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   display: grid;
   grid-template-columns: 248px 1fr;
   min-height: 100vh;
-  background: var(--sand, #f3ebdd);
+  background: var(--sand, var(--sand));
 }
 .app-skeleton .sk-label {
   position: absolute;
@@ -10955,7 +10966,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 .app-skeleton .sk {
   display: block;
   border-radius: 10px;
-  background: linear-gradient(90deg, rgba(42, 27, 18, 0.07) 25%, rgba(42, 27, 18, 0.13) 50%, rgba(42, 27, 18, 0.07) 75%);
+  background: linear-gradient(90deg, rgba(var(--umber-rgb), 0.07) 25%, rgba(var(--umber-rgb), 0.13) 50%, rgba(var(--umber-rgb), 0.07) 75%);
   background-size: 200% 100%;
   animation: cx-shimmer 1.4s linear infinite;
 }
@@ -10968,7 +10979,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   flex-direction: column;
   gap: 12px;
   padding: 22px 18px;
-  border-inline-end: 1px solid rgba(42, 27, 18, 0.12);
+  border-inline-end: 1px solid rgba(var(--umber-rgb), 0.12);
 }
 .app-skeleton .sk-logo { width: 140px; height: 38px; margin-bottom: 18px; }
 .app-skeleton .sk-nav { height: 30px; }
@@ -10997,7 +11008,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   flex-direction: column;
   gap: 16px;
   padding: 20px;
-  border: 1px solid rgba(42, 27, 18, 0.12);
+  border: 1px solid rgba(var(--umber-rgb), 0.12);
   border-radius: 16px;
 }
 .app-skeleton .sk-row { display: flex; align-items: center; gap: 14px; }
@@ -11064,9 +11075,9 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 .cl-tile {
   min-width: 0;
   padding: 22px;
-  border: 1.5px solid rgba(42, 27, 18, 0.18);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.18);
   border-radius: 18px;
-  background: rgba(255, 248, 234, 0.65);
+  background: rgba(var(--cream-rgb), 0.65);
 }
 .cl-tile > svg {
   color: var(--palm);
@@ -11138,7 +11149,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   margin-inline-end: 6px;
   border-radius: 50%;
   background: var(--sun);
-  color: var(--umber);
+  color: var(--on-sun);
   font-size: 0.8rem;
 }
 @media (max-width: 900px) {
@@ -11295,7 +11306,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   height: 38px;
   border-radius: 11px;
   background: var(--p-deep);
-  color: var(--p-sun);
+  color: var(--sun-light);
   font: 700 20px var(--p-font);
 }
 .formal-document.cert .document-logo strong {
@@ -11361,7 +11372,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   margin: 0;
   padding: 6px 18px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--p-sun) 22%, transparent);
+  background: color-mix(in srgb, var(--sun-light) 22%, transparent);
   font: 700 16px var(--p-font);
 }
 .formal-document.cert .document-stats {
@@ -11405,9 +11416,10 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   border-radius: 50%;
   background: var(--p-sun);
   box-shadow: 0 0 0 3px var(--p-white), 0 0 0 4.5px var(--p-deep);
-  color: var(--p-deep);
+  color: var(--on-sun);
 }
-.cert-seal > span {
+.formal-document.cert .cert-seal > span {
+  color: var(--on-sun);
   font: 700 26px var(--p-font);
 }
 .cert-seal > svg {
@@ -11505,7 +11517,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   container-type: inline-size;
   overflow: hidden;
   background: #fff;
-  box-shadow: 0 14px 34px rgba(42, 27, 18, 0.12);
+  box-shadow: 0 14px 34px rgba(var(--umber-rgb), 0.12);
 }
 .own-cert > img {
   display: block;
@@ -11536,14 +11548,14 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 }
 .own-cert.placing .own-cert-text:focus {
   outline: 2px solid var(--p-sun);
-  background: rgba(242, 161, 4, 0.14);
+  background: rgba(var(--sun-rgb), 0.14);
 }
 .own-cert-empty {
   display: grid;
   justify-items: center;
   gap: 10px;
   padding: 56px 24px;
-  border: 2px dashed rgba(42, 27, 18, 0.28);
+  border: 2px dashed rgba(var(--umber-rgb), 0.28);
   border-radius: 14px;
   background: var(--p-white);
   color: var(--p-deep);
@@ -11560,7 +11572,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   margin: 0 0 8px;
   font-size: 13px;
   line-height: 1.5;
-  color: rgba(42, 27, 18, 0.75);
+  color: rgba(var(--umber-rgb), 0.75);
 }
 .own-cert-tools {
   display: grid;
@@ -11573,7 +11585,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   justify-content: space-between;
   gap: 12px;
   min-height: 40px;
-  border-bottom: 1px solid rgba(42, 27, 18, 0.12);
+  border-bottom: 1px solid rgba(var(--umber-rgb), 0.12);
   font-size: 13px;
 }
 .own-cert-row label {
@@ -11589,7 +11601,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 .own-cert-row button {
   min-width: 40px;
   height: 30px;
-  border: 1.5px solid rgba(42, 27, 18, 0.35);
+  border: 1.5px solid rgba(var(--umber-rgb), 0.35);
   border-radius: 999px;
   background: transparent;
   color: inherit;
@@ -11640,4 +11652,98 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   .print-cert * {
     visibility: visible;
   }
+}
+
+/* ================================================================
+   Settings: the school's own colours (lib/colors.ts)
+   ================================================================ */
+:root:root .app-shell .color-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 16px 0 20px;
+}
+:root:root .app-shell .color-picks label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1.5px solid rgba(var(--umber-rgb), 0.18);
+  border-radius: 14px;
+  background: var(--cream);
+  cursor: pointer;
+}
+:root:root .app-shell .color-picks input {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid var(--umber);
+  border-radius: 12px;
+  overflow: hidden;
+  background: none;
+  cursor: pointer;
+}
+.color-picks input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.color-picks input::-webkit-color-swatch {
+  border: 0;
+}
+.color-picks input::-moz-color-swatch {
+  border: 0;
+}
+:root:root .app-shell .color-picks strong,
+:root:root .app-shell .color-picks small {
+  display: block;
+}
+:root:root .app-shell .color-picks small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+:root:root .app-shell .color-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+:root:root .app-shell .color-ideas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  border: 1.5px solid rgba(var(--umber-rgb), 0.25);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--umber);
+  font-size: 12px;
+}
+:root:root .app-shell .color-ideas button.active {
+  border-color: var(--umber);
+  box-shadow: inset 0 0 0 1px var(--umber);
+}
+.color-dots {
+  display: inline-flex;
+}
+.color-dots i {
+  width: 18px;
+  height: 18px;
+  margin-inline-start: -5px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.color-dots i:first-child {
+  margin-inline-start: 0;
+}
+:root:root .app-shell .color-unsaved {
+  margin-top: 8px;
+  font-weight: 700;
+}
+:root:root .app-shell .color-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
 }

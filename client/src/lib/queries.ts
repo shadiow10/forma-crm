@@ -5,7 +5,7 @@ export type Role = "director" | "secretaire" | "teacher";
 export type EnrollmentStatus = "Inscrit" | "En cours" | "Terminé" | "Abandonné";
 export type AttendanceStatus = "P" | "A" | "L" | "E"; // E: excused, the session is kept for the student (0031)
 
-export type School = { id: number; name: string; slug: string; currency: string; phone: string | null; email: string | null; address: string | null; is_demo: boolean; paid_until: string | null; billing: "monthly" | "semester" | "yearly" | "trial" | null; kind: "formation" | "soutien"; sessions_per_month: number; student_limit: number | null; logo_path: string | null; delete_after: string | null };
+export type School = { id: number; name: string; slug: string; currency: string; phone: string | null; email: string | null; address: string | null; is_demo: boolean; paid_until: string | null; billing: "monthly" | "semester" | "yearly" | "trial" | null; kind: "formation" | "soutien"; sessions_per_month: number; student_limit: number | null; logo_path: string | null; delete_after: string | null; colors?: string | null }; // colors: undefined = could not be read
 export type Course = { id: number; name: string; short_name: string; duration: string; price: number; color: string; billing: "total" | "monthly"; level: string | null; sessions_per_month: number | null };
 // hourly_rate comes from the teacher_pay view: null for a secretaire, who cannot read it.
 export type Teacher = { id: number; full_name: string; subject: string | null; phone: string | null; email: string | null; hourly_rate: number | null; monthly_salary: number | null; pay_mode: PayMode | null; per_student_rate: number | null; contract: string; color: string };
@@ -73,7 +73,9 @@ export async function fetchAll<T>(build: () => any, order: string[]): Promise<T[
 // ponytail: whole school in memory; move lists to server-side paging when a school passes ~10k students.
 export async function loadSchoolData(client: SupabaseClient, schoolId: number): Promise<SchoolData> {
   const from = (table: string, columns: string) => () => client.from(table).select(columns).eq("school_id", schoolId);
-  const [school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms] = await Promise.all([
+  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms] = await Promise.all([
+    // On its own (0035): a database that does not have the column yet still opens the school.
+    client.from("schools").select("colors").eq("id", schoolId).single().then(({ data, error }) => (error ? undefined : (data as { colors: string | null }).colors)),
     client.from("schools").select("id, name, slug, currency, phone, email, address, is_demo, paid_until, billing, kind, sessions_per_month, student_limit, logo_path, delete_after").eq("id", schoolId).single().then(({ data, error }) => {
       if (error) throw error;
       return data as School;
@@ -97,7 +99,7 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
   // every page that shows "Total" reads it from here.
   const owed = new Map(balances.map((row) => [row.enrollment_id, row.total]));
   return {
-    school, courses, groups, students, groupStudents, balances, payments, attendanceStats, groupSessions, members, rooms,
+    school: { ...school, colors }, courses, groups, students, groupStudents, balances, payments, attendanceStats, groupSessions, members, rooms,
     enrollments: enrollments.map((enrollment) => (enrollment.monthly_fee === null ? enrollment : { ...enrollment, total: owed.get(enrollment.id) ?? enrollment.monthly_fee })),
     teachers: teachers.map((teacher) => ({ ...teacher, hourly_rate: rates.get(teacher.id)?.hourly_rate ?? null, monthly_salary: rates.get(teacher.id)?.monthly_salary ?? null, pay_mode: rates.get(teacher.id)?.pay_mode ?? null, per_student_rate: rates.get(teacher.id)?.per_student_rate ?? null })),
   };

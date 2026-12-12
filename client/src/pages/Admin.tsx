@@ -9,6 +9,8 @@ import { friendlyError, useData } from "../data";
 import { LANGS } from "../i18n";
 import { locale, setLang, useLang } from "../lang";
 import type { Lang } from "../lang";
+import { CLASSTRA, formatColors, parseColors } from "../lib/colors";
+import type { SchoolColors as Colors } from "../lib/colors";
 import { EXTRA_PACKS, PLANS } from "../lib/plans";
 import type { PlanId } from "../lib/plans";
 import type { MemberRow } from "../lib/queries";
@@ -121,7 +123,7 @@ export function Settings({ userId, signedInAs, onSignOut, tab }: { userId: strin
   return <>
     <PageHeader eyebrow={s.eyebrow} title={s.title} description={s.description} />
     <div className="settings-layout">
-      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><StudentLimit /><DangerZone /></>) : null}
+      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><StudentLimit /><DangerZone /></>) : null}
         <div className="settings-account danger-zone panel">
           <span>{s.signedInAs(signedInAs)}</span>
           <button className="settings-logout" onClick={signOut}><Icon name="logout" size={16} />{t.common.signOut}</button>
@@ -183,6 +185,64 @@ function SchoolSettings() {
       {school.paid_until && <p className="form-hint"><Icon name="calendar" size={13} /> {s.subscription(school.billing === "trial" ? s.trial : school.billing === "yearly" ? s.yearly : school.billing === "semester" ? s.semester : s.monthly, subscription.state === "frozen" ? s.expired : s.valid, formatDate(school.paid_until))}</p>}
       <Button type="submit" icon="check" disabled={busy}>{busy ? t.common.saving : t.common.save}</Button>
     </form>
+  </Panel>;
+}
+
+// The school's own colours (0035): three picked here, every shade worked out from them
+// (lib/colors.ts). The whole app shows them while they are being tried; leaving without saving
+// brings the saved ones back.
+const COLOR_IDEAS: { key: "ocean" | "forest" | "ruby" | "violet" | "slate" | "sunset"; colors: Colors }[] = [
+  { key: "ocean", colors: { main: "#1d4f91", accent: "#ffb703", background: "#eef3f9" } },
+  { key: "forest", colors: { main: "#2f6b3a", accent: "#e9b949", background: "#f1f5ec" } },
+  { key: "ruby", colors: { main: "#8c1c3a", accent: "#e8a33d", background: "#faf1ee" } },
+  { key: "violet", colors: { main: "#5b3a9e", accent: "#f2b84b", background: "#f4f1fa" } },
+  { key: "slate", colors: { main: "#334155", accent: "#38bdf8", background: "#f5f7fa" } },
+  { key: "sunset", colors: { main: "#9a3b1b", accent: "#f7a072", background: "#fdf4ec" } },
+];
+function SchoolColors() {
+  const t = useAppT();
+  const s = t.settings;
+  const { school, save, tryColors } = useData();
+  const stored = school.colors;
+  const [draft, setDraft] = useState<string | null>(stored ?? null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setDraft(stored ?? null); }, [stored]);
+  useEffect(() => { tryColors(draft === (stored ?? null) ? undefined : draft); }, [draft, stored, tryColors]);
+  useEffect(() => () => tryColors(undefined), [tryColors]);
+  // The database does not have the column yet (0035): nothing to offer.
+  if (stored === undefined) return null;
+  const colors = parseColors(draft) ?? CLASSTRA;
+  const changed = draft !== stored;
+  const submit = async () => {
+    setBusy(true);
+    await save(() => supabase.from("schools").update({ colors: draft }).eq("id", school.id), s.colorsSaved);
+    setBusy(false);
+  };
+  return <Panel title={s.colorsTitle} className="school-colors">
+    <p className="form-hint">{s.colorsHint}</p>
+    <div className="color-picks">
+      {([["main", s.colorMain, s.colorMainHint], ["accent", s.colorAccent, s.colorAccentHint], ["background", s.colorBackground, s.colorBackgroundHint]] as const).map(([key, label, hint]) =>
+        <label key={key}>
+          <input type="color" value={colors[key]} onChange={(event) => setDraft(formatColors({ ...colors, [key]: event.target.value }))} />
+          <span><strong>{label}</strong><small>{hint}</small></span>
+        </label>)}
+    </div>
+    <h4 className="pack-title">{s.colorIdeas}</h4>
+    <div className="color-ideas" role="group" aria-label={s.colorIdeas}>
+      {COLOR_IDEAS.map((idea) => {
+        const value = formatColors(idea.colors);
+        return <button type="button" key={idea.key} className={draft === value ? "active" : ""} aria-pressed={draft === value} onClick={() => setDraft(value)}>
+          <span className="color-dots" aria-hidden="true">{[idea.colors.main, idea.colors.accent, idea.colors.background].map((color) => <i key={color} style={{ background: color }} />)}</span>{s.colorNames[idea.key]}
+        </button>;
+      })}
+    </div>
+    <p className="form-hint">{s.colorsAuto}</p>
+    {changed && <p className="form-hint color-unsaved" role="status"><Icon name="warning" size={13} /> {s.colorsUnsaved}</p>}
+    <div className="color-actions">
+      <Button icon="check" disabled={busy || !changed} onClick={submit}>{busy ? t.common.saving : t.common.save}</Button>
+      {changed && <Button variant="outline" disabled={busy} onClick={() => setDraft(stored)}>{t.common.cancel}</Button>}
+      {draft !== null && <Button variant="outline" disabled={busy} onClick={() => setDraft(null)}>{s.colorsReset}</Button>}
+    </div>
   </Panel>;
 }
 

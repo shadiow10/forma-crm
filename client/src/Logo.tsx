@@ -33,7 +33,7 @@ export const Nib = ({ size = 40, color = "var(--p-sun)" }: { size?: number; colo
 export const Mark = ({ size = 40, onDark = false }: { size?: number; onDark?: boolean }) => (
   <svg className="mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
     <rect width="64" height="64" rx="15" fill={onDark ? "var(--p-sun)" : "var(--p-deep)"} />
-    <g transform="translate(16 8.5) scale(0.73)"><NibShape color={onDark ? "var(--p-deep)" : "var(--p-sun)"} /></g>
+    <g transform="translate(16 8.5) scale(0.73)"><NibShape color={onDark ? "var(--p-deep)" : "var(--sun-light)"} /></g>
   </svg>
 );
 

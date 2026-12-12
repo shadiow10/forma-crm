@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { Member as AuthMember } from "./auth";
 import { supabase } from "./lib/supabase";
 import { loadSchoolData } from "./lib/queries";
+import { applyColors, parseColors, rememberColors, rememberedColors } from "./lib/colors";
 import { readSchoolCache, writeSchoolCache } from "./lib/schoolCache";
 import type { Enrollment, EnrollmentStatus, Group, SchoolData, Student } from "./lib/queries";
 import { setSchoolKind, useAppT } from "./appCopy";
@@ -35,6 +36,7 @@ type Store = SchoolData & {
   money: (value: number) => string;
   reload: () => Promise<void>;
   notify: (message: string) => void;
+  tryColors: (colors: string | null | undefined) => void; // shows colours before they are saved; undefined = stop
   // Asks the question in the app's own dialog; resolves true when the person confirms.
   ask: (question: Question) => Promise<boolean>;
   notice: string;
@@ -116,6 +118,15 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
 
   useEffect(() => { void reload(); }, [reload]);
 
+  // The school's own colours (0035), from the first paint: the ones this device remembers until the
+  // data says otherwise. Classtra's come back on signing out.
+  const loaded = data?.school.colors;
+  const [tried, setTried] = useState<string | null>(); // being tried in the settings, not saved yet
+  const colors = tried !== undefined ? tried : loaded === undefined ? rememberedColors(member.school.id) : loaded;
+  useLayoutEffect(() => { applyColors(parseColors(colors)); }, [colors]);
+  useLayoutEffect(() => () => applyColors(null), []);
+  useEffect(() => { if (loaded !== undefined) rememberColors(member.school.id, loaded); }, [loaded, member.school.id]);
+
   // Notices disappear on their own after a few seconds.
   useEffect(() => {
     if (!notice) return;
@@ -172,6 +183,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
       money: (value: number) => `⁦${new Intl.NumberFormat("fr-FR").format(value).replace(/[\u202f\u00a0]/g, " ")} ${currency}⁩`,
       reload,
       notify: setNotice,
+      tryColors: setTried,
       ask: (next: Question) => new Promise<boolean>((resolve) => setQuestion({ ...next, answer: (yes) => { setQuestion(null); resolve(yes); } })),
       notice,
       clearNotice: () => setNotice(""),

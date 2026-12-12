@@ -4,7 +4,7 @@
 // Off for reduced motion and for disabled buttons.
 const BUTTONS = "button, .button, .cl-btn, .lp-btn, [role='button'], [role='tab'], .nav-item, .bottom-nav a, a.settings-logout";
 const SPRING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
-const RING = "242, 161, 4"; // --p-sun
+const RING = "var(--sun-rgb)"; // the accent
 
 export function installPressEffect() {
   if (typeof window === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;

@@ -31,12 +31,13 @@ export type { IconName, IconSize } from "./icons";
 
 export const PALETTE = ["#5B8DEF", "#E4A853", "#B56FCE", "#2A9D8F", "#E57865", "#6A63B8"];
 // Charte Classtra: four colours only. The colour a group, course or teacher was given (stored as
-// one of PALETTE above) is shown as one of the charte's three accents; the stored value is untouched.
-const TINTS = ["#1F6B4F", "#F2A104", "#2A1B12"];
+// one of PALETTE above) is shown as one of the three accents of the school's colours; the stored value is untouched.
+const TINTS = ["var(--palm)", "var(--sun)", "var(--umber)"];
 export const tint = (stored?: string | null) => {
   const index = PALETTE.findIndex((colour) => colour.toLowerCase() === (stored ?? "").toLowerCase());
   return TINTS[(index < 0 ? 0 : index) % TINTS.length];
 };
+export const tintSoft = (stored: string | null | undefined, share: number) => `color-mix(in srgb, ${tint(stored)} ${share}%, transparent)`;
 export const DAYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"]; // stored values, never displayed raw
 const avatarColors = ["#D9E9E6", "#FBE0D6", "#E2E4F2", "#F5E8C9", "#DCE8F8"];
 
@@ -67,12 +68,12 @@ type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "purple";
 // anything else outlined. The label is always written: a state is never told by colour alone.
 const tones: Record<Tone, CSSProperties> = {
   // Neutral labels (payment method, plain states) wear a light palm tint, not a grey outline.
-  neutral: { background: "rgba(31,107,79,.12)", color: "var(--palm)", boxShadow: "inset 0 0 0 1.5px rgba(31,107,79,.3)" },
-  success: { background: "var(--palm)", color: "#F3EBDD" },
-  warning: { background: "var(--sun)", color: "var(--umber)" },
+  neutral: { background: "rgba(var(--palm-rgb),.12)", color: "var(--palm)", boxShadow: "inset 0 0 0 1.5px rgba(var(--palm-rgb),.3)" },
+  success: { background: "var(--paid)", color: "var(--sand)" },
+  warning: { background: "var(--sun)", color: "var(--on-sun)" },
   // Exception to the charte (validated): alerts such as "Non payé" are brick red.
-  danger: { background: "var(--alert)", color: "#fff8ea" },
-  info: { background: "rgba(242,161,4,.2)", color: "var(--umber)", boxShadow: "inset 0 0 0 1.5px rgba(242,161,4,.65)" },
+  danger: { background: "var(--alert)", color: "var(--cream)" },
+  info: { background: "rgba(var(--sun-rgb),.2)", color: "var(--umber)", boxShadow: "inset 0 0 0 1.5px rgba(var(--sun-rgb),.65)" },
   purple: { background: "transparent", color: "var(--ink-2)", boxShadow: "inset 0 0 0 1.5px var(--ink-2)" },
 };
 export const Badge = ({ children, tone = "neutral", dot = false }: { children: ReactNode; tone?: Tone; dot?: boolean }) => (
@@ -88,7 +89,7 @@ export const statusTone = (status: string): Tone =>
 type Variant = "primary" | "ghost" | "outline" | "soft" | "danger";
 export const variants: Record<Variant, CSSProperties> = {
   // Charte: one saffron primary per screen; the other actions are outlined or plain text.
-  primary: { background: "var(--sun)", color: "var(--umber)", borderColor: "var(--umber)" },
+  primary: { background: "var(--sun)", color: "var(--on-sun)", borderColor: "var(--umber)" },
   ghost: { background: "transparent", color: "var(--ink-2)", borderColor: "transparent" },
   outline: { background: "transparent", color: "var(--ink-2)", borderColor: "var(--ink-2)" },
   soft: { background: "transparent", color: "var(--ink-2)", borderColor: "var(--border)" },
