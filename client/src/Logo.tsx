@@ -29,11 +29,11 @@ export const Nib = ({ size = 40, color = "var(--p-sun)" }: { size?: number; colo
 );
 
 // App icon (sidebar, sign-in pages, favicon): the nib on a rounded square.
-// Light backgrounds: white nib on deep brown. Dark ones: deep-brown nib on saffron.
+// Light backgrounds: saffron nib on deep brown. Dark ones: deep-brown nib on saffron.
 export const Mark = ({ size = 40, onDark = false }: { size?: number; onDark?: boolean }) => (
   <svg className="mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
     <rect width="64" height="64" rx="15" fill={onDark ? "var(--p-sun)" : "var(--p-deep)"} />
-    <g transform="translate(16 8.5) scale(0.73)"><NibShape color={onDark ? "var(--p-deep)" : "var(--p-white)"} /></g>
+    <g transform="translate(16 8.5) scale(0.73)"><NibShape color={onDark ? "var(--p-deep)" : "var(--p-sun)"} /></g>
   </svg>
 );
 
