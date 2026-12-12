@@ -1,10 +1,10 @@
 // Click feel for every button on the site: it squeezes in while pressed, springs back with a small
-// overshoot when released, and a light blue ring ripples out from its edge. Done with the Web
+// overshoot when released, and a saffron ring ripples out from its edge. Done with the Web
 // Animations API so it never fights the buttons' own CSS (their transforms, shadows, transitions).
 // Off for reduced motion and for disabled buttons.
 const BUTTONS = "button, .button, .cl-btn, .lp-btn, [role='button'], [role='tab'], .nav-item, .bottom-nav a, a.settings-logout";
 const SPRING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
-const RING = "156, 200, 245"; // --p-sky
+const RING = "242, 161, 4"; // --p-sun
 
 export function installPressEffect() {
   if (typeof window === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;

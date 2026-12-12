@@ -22,28 +22,28 @@ function NibShape({ color }: { color: string }) {
 }
 
 // The nib alone, no tile: the header and footer logo.
-export const Nib = ({ size = 40, color = "var(--p-sky)" }: { size?: number; color?: string }) => (
+export const Nib = ({ size = 40, color = "var(--p-sun)" }: { size?: number; color?: string }) => (
   <svg className="mark nib" width={size * 0.75} height={size} viewBox="0 0 48 64" aria-hidden="true" focusable="false">
     <NibShape color={color} />
   </svg>
 );
 
 // App icon (sidebar, sign-in pages, favicon): the nib on a rounded square.
-// Light backgrounds: white nib on deep blue. Dark ones: deep-blue nib on light blue.
+// Light backgrounds: white nib on deep brown. Dark ones: deep-brown nib on saffron.
 export const Mark = ({ size = 40, onDark = false }: { size?: number; onDark?: boolean }) => (
   <svg className="mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-    <rect width="64" height="64" rx="15" fill={onDark ? "var(--p-sky)" : "var(--p-deep)"} />
+    <rect width="64" height="64" rx="15" fill={onDark ? "var(--p-sun)" : "var(--p-deep)"} />
     <g transform="translate(16 8.5) scale(0.73)"><NibShape color={onDark ? "var(--p-deep)" : "var(--p-white)"} /></g>
   </svg>
 );
 
 // Nib + name. "row" for the nav, "stack" for the footer (nib above the name).
-//   default → light-blue nib, deep-blue name (white backgrounds)
-//   onDark  → white nib, white name (deep-blue backgrounds)
+//   default → saffron nib, deep-brown name (white backgrounds)
+//   onDark  → white nib, white name (deep-brown backgrounds)
 // The name is a brand: it stays Latin, left to right.
 export const Logo = ({ stacked = false, onDark = false, size }: { stacked?: boolean; onDark?: boolean; size?: number }) => (
   <span className={`logo clastra ${stacked ? "stack" : ""} ${onDark ? "on-dark" : ""}`}>
-    <Nib size={size ?? (stacked ? 44 : 34)} color={onDark ? "var(--p-white)" : "var(--p-sky)"} />
+    <Nib size={size ?? (stacked ? 44 : 34)} color={onDark ? "var(--p-white)" : "var(--p-sun)"} />
     <span className="wm" dir="ltr">Clastra</span>
   </span>
 );
