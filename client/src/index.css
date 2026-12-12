@@ -5315,10 +5315,6 @@ html:has(.lp) {
   body * {
     visibility: hidden;
   }
-  .formal-document,
-  .formal-document * {
-    visibility: visible;
-  }
   /* A receipt prints alone: the app is taken out of the page, not just hidden, so it adds no blank
      pages, and the receipt flows normally instead of being repeated on each page (fixed would). */
   body:has(> .print-receipt) > :not(.print-receipt) {
@@ -5351,12 +5347,6 @@ html:has(.lp) {
   .print-receipt,
   .print-receipt * {
     visibility: visible;
-  }
-  .formal-document {
-    position: fixed;
-    inset: 0;
-    margin: auto;
-    box-shadow: none;
   }
   .toast,
   .sidebar,
@@ -11497,4 +11487,157 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
    moment, which flashed a horizontal scrollbar under the menu. */
 :root:root .app-shell .nav-groups {
   overflow-x: hidden;
+}
+
+/* ================================================================
+   Certificate: Classtra's design or the school's own picture (OwnCertificate.tsx)
+   ================================================================ */
+:root:root .app-shell .cert-choice {
+  margin: 0 0 14px;
+}
+:root:root .app-shell .cert-choice button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.own-cert {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(42, 27, 18, 0.12);
+}
+.own-cert > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.own-cert-text {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--p-font);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.own-cert-text.name,
+.own-cert-text.course {
+  font-weight: 700;
+}
+.own-cert.placing .own-cert-text {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  outline: 1.5px dashed var(--p-sun);
+  outline-offset: 3px;
+}
+.own-cert.placing .own-cert-text:active {
+  cursor: grabbing;
+}
+.own-cert.placing .own-cert-text:focus {
+  outline: 2px solid var(--p-sun);
+  background: rgba(242, 161, 4, 0.14);
+}
+.own-cert-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 56px 24px;
+  border: 2px dashed rgba(42, 27, 18, 0.28);
+  border-radius: 14px;
+  background: var(--p-white);
+  color: var(--p-deep);
+  text-align: center;
+}
+.own-cert-empty > svg {
+  color: var(--p-green);
+}
+.own-cert-empty > strong {
+  font-size: 17px;
+}
+.own-cert-empty > p {
+  max-width: 420px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(42, 27, 18, 0.75);
+}
+.own-cert-tools {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+}
+.own-cert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  border-bottom: 1px solid rgba(42, 27, 18, 0.12);
+  font-size: 13px;
+}
+.own-cert-row label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.own-cert-row > div {
+  display: flex;
+  gap: 6px;
+}
+.own-cert-row button {
+  min-width: 40px;
+  height: 30px;
+  border: 1.5px solid rgba(42, 27, 18, 0.35);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 700 12px var(--p-font);
+  cursor: pointer;
+}
+.own-cert-row button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.own-cert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.print-cert {
+  display: none;
+}
+@media print {
+  body:has(> .print-cert) > :not(.print-cert) {
+    display: none !important;
+  }
+  .print-cert {
+    display: grid;
+    place-items: center;
+    height: 99.5vh;
+    overflow: hidden;
+  }
+  .print-cert .own-cert {
+    width: min(100vw, 99.5vh * var(--ratio));
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* Classtra's design is drawn about 800 px wide: enlarged to fill the sheet. */
+  .print-cert .formal-document.cert {
+    zoom: 1.4;
+    width: calc(100vw / 1.4);
+    height: calc(99.5vh / 1.4);
+    box-shadow: none;
+  }
+  html:has(> body > .print-cert),
+  body:has(> .print-cert) {
+    background: #fff;
+  }
+  .print-cert,
+  .print-cert * {
+    visibility: visible;
+  }
 }

@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { ROLES } from "../auth";
 import type { Role } from "../auth";
 import { label as labelOf, useAppT } from "../appCopy";
@@ -17,6 +18,7 @@ import { supabase } from "../lib/supabase";
 import { FormModal, ShowMore } from "../appUI";
 import { Badge, Button, COLORS, EmptyState, Icon, PageHeader, Panel, formatDate, initialsBadge, todayISO, variants } from "../ui";
 import type { IconName } from "../ui";
+import { OwnCertificate, useOwnCertificate } from "./OwnCertificate";
 import { BUCKET, shrinkImage, useSignedUrl } from "./StudentCard";
 
 // ---------------------------------------------------------------- Certificates
@@ -24,7 +26,7 @@ import { BUCKET, shrinkImage, useSignedUrl } from "./StudentCard";
 export function Certificates() {
   const t = useAppT();
   const c = t.certificates;
-  const { enrollments, studentById, courses, balanceOf, attendanceRate, school, me } = useData();
+  const { enrollments, studentById, courses, balanceOf, attendanceRate, school, me, isDirector } = useData();
   const eligible = enrollments.filter((enrollment) => {
     const rate = attendanceRate(enrollment.student_id, enrollment.group_id ?? undefined);
     return enrollment.status === "Terminé" && balanceOf(enrollment.id).balance === 0 && rate !== null && rate >= 75;
@@ -36,8 +38,48 @@ export function Certificates() {
   const rate = selected ? attendanceRate(selected.student_id, selected.group_id ?? undefined) : null;
   const number = selected ? `${school.slug.slice(0, 4).toUpperCase()}-${selected.enrolled_on.slice(0, 4)}-${String(selected.id).padStart(5, "0")}` : "—";
 
+  // Two designs to choose from: Classtra's, or the school's own picture. The choice is remembered on
+  // this device; until someone chooses, a school that uploaded its design gets it.
+  const own = useOwnCertificate();
+  const choiceKey = `classtra-certificate-${school.id}`;
+  const [choice, setChoice] = useState<"classtra" | "own" | null>(() => {
+    try { const value = localStorage.getItem(choiceKey); return value === "classtra" || value === "own" ? value : null; } catch { return null; }
+  });
+  const design = choice ?? (own.design ? "own" : "classtra");
+  const choose = (next: "classtra" | "own") => {
+    setChoice(next);
+    try { localStorage.setItem(choiceKey, next); } catch { /* private window: the choice just doesn't stick */ }
+  };
+  const printable = Boolean(selected) && (design === "classtra" || Boolean(own.design));
+
+  // Classtra's certificate: a framed sheet with the school at the top, the student's name in the
+  // middle, and the seal between the date and the signature.
+  const sheet = (
+    <div className="formal-document cert">
+      <div className="cert-frame" aria-hidden="true"><i /><i /><i /><i /></div>
+      <div className="cert-head">
+        <div className="document-logo"><span>{school.name[0]}</span><div><strong>{school.name}</strong><small>{school.address || c.defaultAddress}</small></div></div>
+        <div className="cert-no"><span>{c.number}</span><strong>{number}</strong></div>
+      </div>
+      <p className="formal-kicker"><i />{c.kicker}<i /></p>
+      <p className="formal-intro">{c.intro}</p>
+      <h2>{student?.full_name ?? c.studentPlaceholder}</h2>
+      <p className="formal-copy">{c.copy}</p>
+      <h3>{course?.name ?? c.coursePlaceholder}</h3>
+      <div className="document-stats">
+        <div><span>{c.duration}</span><strong>{course ? t.v.months(Number(course.duration.split(" ")[0]) || 0) : "—"}</strong></div>
+        <div><span>{c.attendance}</span><strong>{rate === null ? "—" : `${rate}%`}</strong></div>
+      </div>
+      <div className="document-bottom">
+        <div className="cert-date"><span>{c.madeOn(formatDate(todayISO(), "long"))}</span></div>
+        <div className="cert-seal" aria-hidden="true"><span>{school.name[0]}</span><Icon name="check" size={14} /></div>
+        <div className="cert-sign"><div className="signature">{me.full_name ?? ""}</div><strong>{c.direction}</strong></div>
+      </div>
+    </div>
+  );
+
   return <>
-    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={selected ? c.action : undefined} actionIcon="print" onAction={() => window.print()} />
+    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={printable ? c.action : undefined} actionIcon="print" onAction={() => window.print()} />
     <div className="document-layout">
       <Panel>
         <div className="eligibility-banner"><span className="metric-icon" style={{ color: COLORS.teal, background: COLORS.tealLight }}><Icon name="checkCircle" size={17} /></span><div><strong>{c.available(eligible.length)}</strong><span>{c.rule}</span></div></div>
@@ -49,30 +91,17 @@ export function Certificates() {
         })}</div>}</ShowMore> : <EmptyState title={c.empty} text={c.emptyText} />}
       </Panel>
       <div className="certificate-preview">
-        <div className="preview-toolbar"><div><span>{c.preview}</span><strong>{c.previewTitle}</strong></div>{selected && <Button variant="outline" icon="print" onClick={() => window.print()}>{t.common.print}</Button>}</div>
-        {/* Paper certificate: a framed sheet with the school at the top, the student's name in the
-            middle, and the seal between the date and the signature. */}
-        <div className="formal-document cert">
-          <div className="cert-frame" aria-hidden="true"><i /><i /><i /><i /></div>
-          <div className="cert-head">
-            <div className="document-logo"><span>{school.name[0]}</span><div><strong>{school.name}</strong><small>{school.address || c.defaultAddress}</small></div></div>
-            <div className="cert-no"><span>{c.number}</span><strong>{number}</strong></div>
-          </div>
-          <p className="formal-kicker"><i />{c.kicker}<i /></p>
-          <p className="formal-intro">{c.intro}</p>
-          <h2>{student?.full_name ?? c.studentPlaceholder}</h2>
-          <p className="formal-copy">{c.copy}</p>
-          <h3>{course?.name ?? c.coursePlaceholder}</h3>
-          <div className="document-stats">
-            <div><span>{c.duration}</span><strong>{course ? t.v.months(Number(course.duration.split(" ")[0]) || 0) : "—"}</strong></div>
-            <div><span>{c.attendance}</span><strong>{rate === null ? "—" : `${rate}%`}</strong></div>
-          </div>
-          <div className="document-bottom">
-            <div className="cert-date"><span>{c.madeOn(formatDate(todayISO(), "long"))}</span></div>
-            <div className="cert-seal" aria-hidden="true"><span>{school.name[0]}</span><Icon name="check" size={14} /></div>
-            <div className="cert-sign"><div className="signature">{me.full_name ?? ""}</div><strong>{c.direction}</strong></div>
-          </div>
+        <div className="preview-toolbar"><div><span>{c.preview}</span><strong>{c.previewTitle}</strong></div>{printable && <Button variant="outline" icon="print" onClick={() => window.print()}>{t.common.print}</Button>}</div>
+        <div className="tabs choice-row cert-choice" role="group" aria-label={c.choose}>
+          {(["classtra", "own"] as const).map((item) => <button type="button" key={item} className={design === item ? "active" : ""} aria-pressed={design === item} onClick={() => choose(item)}><Icon name={item === "own" ? "upload" : "award"} size={15} />{item === "own" ? c.designOwn : c.designClasstra}</button>)}
         </div>
+        {design === "own" ? <OwnCertificate own={own} canEdit={isDirector} values={{
+          name: student?.full_name ?? c.studentPlaceholder, course: course?.name ?? c.coursePlaceholder, date: formatDate(todayISO(), "long"), number,
+        }} /> : <>
+          {sheet}
+          {/* The printed copy: alone on one A4 sheet. */}
+          {createPortal(<div className="print-cert"><style>{"@page { size: A4 landscape; margin: 0; }"}</style>{sheet}</div>, document.body)}
+        </>}
       </div>
     </div>
   </>;
