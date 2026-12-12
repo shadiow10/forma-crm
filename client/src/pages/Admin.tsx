@@ -191,7 +191,8 @@ function SchoolSettings() {
 // The school's own colours (0035): three picked here, every shade worked out from them
 // (lib/colors.ts). The whole app shows them while they are being tried; leaving without saving
 // brings the saved ones back.
-const COLOR_IDEAS: { key: "sahara" | "ruby" | "violet" | "slate"; colors: Colors }[] = [
+const COLOR_IDEAS: { key: "default" | "sahara" | "ruby" | "violet" | "slate"; colors: Colors }[] = [
+  { key: "default", colors: CLASSTRA }, // stored as null: follows Classtra's palette if it changes
   { key: "sahara", colors: { main: "#1f6b4f", accent: "#f2a104", background: "#f3ebdd" } }, // Classtra's first colours
   { key: "ruby", colors: { main: "#8c1c3a", accent: "#e8a33d", background: "#faf1ee" } },
   { key: "violet", colors: { main: "#5b3a9e", accent: "#f2b84b", background: "#f4f1fa" } },
@@ -228,7 +229,7 @@ function SchoolColors() {
     <h4 className="pack-title">{s.colorIdeas}</h4>
     <div className="color-ideas" role="group" aria-label={s.colorIdeas}>
       {COLOR_IDEAS.map((idea) => {
-        const value = formatColors(idea.colors);
+        const value = idea.key === "default" ? null : formatColors(idea.colors);
         return <button type="button" key={idea.key} className={draft === value ? "active" : ""} aria-pressed={draft === value} onClick={() => setDraft(value)}>
           <span className="color-dots" aria-hidden="true">{[idea.colors.main, idea.colors.accent, idea.colors.background].map((color) => <i key={color} style={{ background: color }} />)}</span>{s.colorNames[idea.key]}
         </button>;
@@ -239,7 +240,6 @@ function SchoolColors() {
     <div className="color-actions">
       <Button icon="check" disabled={busy || !changed} onClick={submit}>{busy ? t.common.saving : t.common.save}</Button>
       {changed && <Button variant="outline" disabled={busy} onClick={() => setDraft(stored)}>{t.common.cancel}</Button>}
-      {draft !== null && <Button variant="outline" disabled={busy} onClick={() => setDraft(null)}>{s.colorsReset}</Button>}
     </div>
   </Panel>;
 }
