@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 
-// Landing page background: palette lines rippled by the wind, one light-purple line in
+// Landing page background: palette lines rippled by the wind, one light-blue line in
 // six, 36 drifting grains, a slight shift on scroll. Slow, never in front. Still with
-// prefers-reduced-motion. In the dark theme the lines are white on deep purple instead.
+// prefers-reduced-motion. In the dark theme the lines are white on deep blue instead.
 const GAP = 34;
 
 export default function Bg({ dark = false }: { dark?: boolean }) {
@@ -16,7 +16,7 @@ export default function Bg({ dark = false }: { dark?: boolean }) {
     // Canvas cannot read CSS variables: take the palette's values once.
     const root = getComputedStyle(document.documentElement);
     const rgb = (name: string) => { const v = root.getPropertyValue(name).trim().slice(1); return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)).join(","); };
-    const deep = rgb("--p-deep"), white = rgb("--p-white"), violet = rgb("--p-violet");
+    const deep = rgb("--p-deep"), white = rgb("--p-white"), sky = rgb("--p-sky");
     const line = dark ? `rgba(${white},.07)` : `rgba(${deep},.075)`;
     const grain = dark ? `rgba(${white},.22)` : `rgba(${deep},.22)`;
     let w = 0, h = 0, raf = 0;
@@ -30,7 +30,7 @@ export default function Bg({ dark = false }: { dark?: boolean }) {
         ctx.beginPath();
         for (let px = 0; px <= w + 14; px += 14) ctx.lineTo(px, y0 + 12 * Math.sin(px * 0.0045 + t * 0.00025 + i * 0.45) + 7 * Math.sin(px * 0.012 - t * 0.0004 + i * 1.3));
         const sun = i % 6 === 0;
-        ctx.strokeStyle = sun ? `rgba(${violet},.55)` : line;
+        ctx.strokeStyle = sun ? `rgba(${sky},.55)` : line;
         ctx.lineWidth = sun ? 1.6 : 1.2;
         ctx.stroke();
       }

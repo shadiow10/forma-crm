@@ -1,4 +1,4 @@
-/* Clastra redesign: one font (Berlin Sans FB) and one palette (white, two purples, three state
+/* Clastra redesign: one font (Berlin Sans FB) and one palette (white, two blues, three state
    colours), defined once in :root below as --p-*. Every colour in this file is one of them. */
 @font-face {
   font-family: "Berlin Sans FB";
@@ -25,25 +25,25 @@
 
 @import "tailwindcss";
 
-/* Clastra palette: white, two purples, three state colours. The only colours on the page. */
+/* Clastra palette: white, two blues, three state colours. The only colours on the page. */
 :root {
   --p-white: #ffffff; /* page background, text on dark */
-  --p-deep: #4b2e83; /* deep purple: text, dark sections, icons */
-  --p-violet: #bca6ff; /* light purple: accent, highlights, main button (deep-purple text on it) */
+  --p-deep: #143A66; /* deep blue: text, dark sections, icons */
+  --p-sky: #9CC8F5; /* light blue: accent, highlights, main button (deep-blue text on it) */
   --p-green: #16a34a; /* state: paid, done, success */
   --p-red: #dc2626; /* state: unpaid, error, late */
   --p-amber: #f59e0b; /* state: partial, pending, warning */
-  --p-red-deep: #8a1c2b; /* deep red: the danger zone, same weight as the deep purple */
+  --p-red-deep: #8a1c2b; /* deep red: the danger zone, same weight as the deep blue */
   --p-font: "Berlin Sans FB", "Trebuchet MS", system-ui, sans-serif;
 }
 
 
 :root {
-  --brand-screen: color-mix(in srgb, var(--p-violet) 12%, var(--p-white)); /* logo screen */
+  --brand-screen: color-mix(in srgb, var(--p-sky) 12%, var(--p-white)); /* logo screen */
   --brand-ink: var(--p-deep); /* logo frame and cap */
   font-family: var(--p-font);
   color: var(--p-deep);
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --navy: var(--p-deep); /* brand navy: stays a surface colour in both themes */
@@ -52,14 +52,14 @@
   --sand: var(--p-white); /* charte: page background (~60 %) */
   /* Charte Classtra: four colours, no more. Shades are transparencies of these four. */
   --umber: var(--p-deep); /* text, dark surfaces, borders (~25 %) */
-  --sun: var(--p-violet); /* the primary action, accents (~10 %): always a fill with umber text */
+  --sun: var(--p-sky); /* the primary action, accents (~10 %): always a fill with umber text */
   --palm: var(--p-deep); /* reassurance, icons, "paid" (~5 %) */
   --alert: var(--p-red); /* exception (validated): alerts only — unpaid, late, cancelled */
   --soft: color-mix(in srgb, var(--p-deep) 72%, transparent); /* secondary text */
-  --paper: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  --paper: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   --border: var(--p-white);
   --muted: color-mix(in srgb, var(--p-deep) 56%, var(--p-white));
-  --accent: var(--p-violet); /* logo blue, used for every text accent */
+  --accent: var(--p-sky); /* logo blue, used for every text accent */
   --accent-soft: var(--p-white);
   --accent-deep: var(--p-deep);
   --coral: var(--p-red);
@@ -68,8 +68,8 @@
   --ink-2: color-mix(in srgb, var(--p-deep) 76%, var(--p-white)); /* strong text inside a card: row titles, values */
   --text: color-mix(in srgb, var(--p-deep) 66%, var(--p-white)); /* ordinary app text */
   --muted-2: color-mix(in srgb, var(--p-deep) 39%, var(--p-white)); /* the lightest labels */
-  --surface-2: color-mix(in srgb, var(--p-violet) 12%, var(--p-white)); /* table heads, subtle rows, inputs on a card */
-  --paper-blur: color-mix(in srgb, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 80%, transparent); /* the sticky top bar */
+  --surface-2: color-mix(in srgb, var(--p-sky) 12%, var(--p-white)); /* table heads, subtle rows, inputs on a card */
+  --paper-blur: color-mix(in srgb, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 80%, transparent); /* the sticky top bar */
   --line: var(--p-white); /* hairlines inside a card */
   --track: var(--p-white); /* progress and capacity tracks */
   --track-2: color-mix(in srgb, var(--p-deep) 14%, var(--p-white));
@@ -149,7 +149,7 @@ button:disabled {
   color: var(--p-white);
 }
 .brand strong span {
-  color: var(--p-violet);
+  color: var(--p-sky);
 }
 .brand small {
   display: block;
@@ -172,7 +172,7 @@ button:disabled {
   padding: 10px 10px;
   border: 1px solid color-mix(in srgb, var(--p-white) 10%, transparent);
   border-radius: 12px;
-  background: color-mix(in srgb, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 5.5%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 5.5%, transparent);
   margin-bottom: 22px;
 }
 .school-switcher > div {
@@ -199,7 +199,7 @@ button:disabled {
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: var(--p-violet);
+  background: var(--p-sky);
   color: var(--p-red);
   font:
     800 10px var(--p-font);
@@ -240,7 +240,7 @@ button:disabled {
 }
 .nav-item:hover {
   color: var(--p-white);
-  background: color-mix(in srgb, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 7%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 7%, transparent);
 }
 .nav-item.active {
   color: var(--p-white);
@@ -252,7 +252,7 @@ button:disabled {
 }
 .nav-item em {
   padding: 2px 6px;
-  background: color-mix(in srgb, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 10%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 10%, transparent);
   color: color-mix(in srgb, var(--p-deep) 30%, var(--p-white));
   border-radius: 20px;
   font-size: 10px;
@@ -919,7 +919,7 @@ tbody tr:hover {
   height: 23px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--muted);
 }
 .calendar-grid {
@@ -1287,7 +1287,7 @@ tbody tr:hover {
   padding: 42px 47px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--p-deep) 14%, var(--p-white));
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   box-shadow: 0 8px 24px color-mix(in srgb, var(--p-deep) 8%, transparent);
   text-align: center;
 }
@@ -1313,7 +1313,7 @@ tbody tr:hover {
   height: 30px;
   border-radius: 9px;
   background: var(--navy);
-  color: var(--p-violet);
+  color: var(--p-sky);
   font:
     800 19px var(--p-font);
 }
@@ -1536,7 +1536,7 @@ tbody tr:hover {
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   box-shadow: 0 1px 3px color-mix(in srgb, var(--p-deep) 15%, transparent);
   transition: transform 150ms var(--ease-out);
 }
@@ -1598,7 +1598,7 @@ tbody tr:hover {
   height: 31px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--muted);
 }
 .profile-avatar {
@@ -1813,7 +1813,7 @@ tbody tr:hover {
   padding: 11px 13px;
   border: 1px solid var(--ok-line);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   box-shadow: 0 12px 35px color-mix(in srgb, var(--p-deep) 16%, transparent);
   color: var(--text);
   font-size: 11px;
@@ -1854,7 +1854,7 @@ tbody tr:hover {
 }
 /* While the server copy is on its way after a refresh: the dot pulses softly. */
 .status-live.syncing {
-  background: var(--p-violet);
+  background: var(--p-sky);
   animation: syncing 1.2s ease-in-out infinite alternate;
 }
 @keyframes syncing {
@@ -2582,7 +2582,7 @@ tbody tr:hover {
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--p-red);
   font-size: 12px;
   font-weight: 600;
@@ -2909,7 +2909,7 @@ tbody tr[tabindex]:focus-visible,
   transform: scale(0.97);
 }
 .setup-cta:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--p-violet) 45%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--p-sky) 45%, transparent);
   outline-offset: 2px;
 }
 .setup-done {
@@ -3113,7 +3113,7 @@ tbody tr[tabindex]:focus-visible,
   height: 52px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--muted);
   overflow: hidden;
 }
@@ -3133,7 +3133,7 @@ tbody tr[tabindex]:focus-visible,
   display: grid;
   grid-template-rows: auto 1fr auto;
   gap: 1.6mm;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 0%, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 0%, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 100%);
   color: var(--p-deep);
   font:
     7pt var(--p-font);
@@ -3144,7 +3144,7 @@ tbody tr[tabindex]:focus-visible,
   align-items: center;
   gap: 2mm;
   padding-bottom: 1.4mm;
-  border-bottom: 0.3mm solid var(--p-violet);
+  border-bottom: 0.3mm solid var(--p-sky);
 }
 .student-card header img {
   width: 9mm;
@@ -3162,7 +3162,7 @@ tbody tr[tabindex]:focus-visible,
   display: block;
   margin-top: 0.4mm;
   font-size: 6.5pt;
-  color: var(--p-violet);
+  color: var(--p-sky);
   font-weight: 700;
 }
 .student-card header small {
@@ -3246,7 +3246,7 @@ tbody tr[tabindex]:focus-visible,
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--paper, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)));
+  background: var(--paper, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)));
   color: var(--accent);
   box-shadow: 0 1px 3px color-mix(in srgb, var(--p-deep) 20%, transparent);
 }
@@ -3446,7 +3446,7 @@ tbody tr[tabindex]:focus-visible,
   max-width: 1200px;
   margin: 0 auto;
   padding: 16px 24px;
-  background: color-mix(in srgb, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 90%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 90%, transparent);
   backdrop-filter: blur(10px);
 }
 .lp-nav {
@@ -3516,7 +3516,7 @@ tbody tr[tabindex]:focus-visible,
 .lp-link:focus-visible,
 .lp summary:focus-visible,
 .lp-plan-cta:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--p-violet) 45%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--p-sky) 45%, transparent);
   outline-offset: 3px;
 }
 
@@ -3600,8 +3600,8 @@ tbody tr[tabindex]:focus-visible,
   border-radius: 10px;
 }
 .lp-app-side i.on {
-  background: color-mix(in srgb, var(--p-violet) 22%, transparent);
-  color: var(--p-violet);
+  background: color-mix(in srgb, var(--p-sky) 22%, transparent);
+  color: var(--p-sky);
 }
 .lp-app-main {
   padding: 26px 260px 30px 30px;
@@ -3687,13 +3687,13 @@ tbody tr[tabindex]:focus-visible,
 }
 .lp-app-marks .L,
 .lp-tile-marks .L {
-  color: var(--p-violet);
+  color: var(--p-sky);
   background: var(--p-white);
 }
 .lp-app-marks .A,
 .lp-tile-marks .A {
   color: var(--p-red);
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
 }
 .lp-app-rate {
   text-align: right;
@@ -3843,7 +3843,7 @@ tbody tr[tabindex]:focus-visible,
 .lp-tile.dark .lp-icon {
   order: -2;
   background: color-mix(in srgb, var(--p-green) 16%, transparent);
-  color: var(--p-violet);
+  color: var(--p-sky);
 }
 .lp-tile.dark .lp-icon {
   margin-bottom: auto;
@@ -3886,7 +3886,7 @@ tbody tr[tabindex]:focus-visible,
   z-index: -1;
   transform: skewX(45deg);
   opacity: 0.22;
-  background: linear-gradient(var(--p-violet) 0%, color-mix(in srgb, var(--p-violet) 0%, transparent) 100%);
+  background: linear-gradient(var(--p-sky) 0%, color-mix(in srgb, var(--p-sky) 0%, transparent) 100%);
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent 0%,
@@ -3921,7 +3921,7 @@ tbody tr[tabindex]:focus-visible,
   opacity: 0.5;
   background-image: radial-gradient(
       circle at 1px 1px,
-      color-mix(in srgb, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 16%, transparent) 1px,
+      color-mix(in srgb, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 16%, transparent) 1px,
       transparent 0
     ),
     url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
@@ -3968,7 +3968,7 @@ tbody tr[tabindex]:focus-visible,
   font:
     800 30px var(--p-font);
   font-style: normal;
-  color: var(--p-violet);
+  color: var(--p-sky);
   letter-spacing: -0.04em;
 }
 .lp-steps strong {
@@ -4112,15 +4112,15 @@ tbody tr[tabindex]:focus-visible,
   color: var(--p-white);
 }
 .lp-plan-cta.primary {
-  border-color: var(--p-violet);
-  background: var(--p-violet);
+  border-color: var(--p-sky);
+  background: var(--p-sky);
   color: var(--navy) !important;
 }
 .lp-badge {
   padding: 3px 10px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--p-green) 18%, transparent);
-  color: var(--p-violet);
+  color: var(--p-sky);
   font:
     700 12px var(--p-font);
   letter-spacing: 0;
@@ -4242,7 +4242,7 @@ tbody tr[tabindex]:focus-visible,
   margin: 0;
   padding: 10px 16px;
   background: var(--p-white);
-  color: var(--p-violet);
+  color: var(--p-sky);
   font-size: 14px;
   font-weight: 600;
   text-align: center;
@@ -4311,7 +4311,7 @@ tbody tr[tabindex]:focus-visible,
   padding: 16px;
   border: 1px solid var(--lp-line);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   cursor: pointer;
 }
 .lp-checkout .lp-method.active {
@@ -4465,7 +4465,7 @@ tbody tr[tabindex]:focus-visible,
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--p-violet);
+  background: var(--p-sky);
   color: var(--navy);
   font:
     800 15px var(--p-font);
@@ -4649,7 +4649,7 @@ tbody tr[tabindex]:focus-visible,
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--p-white);
-  color: var(--p-violet);
+  color: var(--p-sky);
 }
 @media (hover: hover) and (pointer: fine) {
   .lp-btn.outline:hover {
@@ -4701,7 +4701,7 @@ tbody tr[tabindex]:focus-visible,
   grid-row: span 2;
 }
 .lp-problem .lp-icon {
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--p-red);
 }
 .lp-problem h3,
@@ -4789,7 +4789,7 @@ tbody tr[tabindex]:focus-visible,
 }
 .lp-burger:focus-visible,
 .lp-menu a:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--p-violet) 45%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--p-sky) 45%, transparent);
   outline-offset: 2px;
 }
 @media (max-width: 900px) {
@@ -4881,7 +4881,7 @@ tbody tr[tabindex]:focus-visible,
   font-weight: 700;
 }
 .lp-shot-bar svg {
-  color: var(--p-violet);
+  color: var(--p-sky);
 }
 .lp-shot-body {
   display: flex;
@@ -4941,7 +4941,7 @@ tbody tr[tabindex]:focus-visible,
 }
 .ms-row .wait {
   background: var(--p-white);
-  color: var(--p-violet);
+  color: var(--p-sky);
 }
 .ms-due {
   display: flex;
@@ -4949,7 +4949,7 @@ tbody tr[tabindex]:focus-visible,
   margin-top: auto;
   padding: 9px 10px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--p-red);
   font-weight: 700;
 }
@@ -4985,7 +4985,7 @@ tbody tr[tabindex]:focus-visible,
 .ms-bars i {
   flex: 1;
   border-radius: 5px 5px 2px 2px;
-  background: var(--p-violet);
+  background: var(--p-sky);
 }
 .ms-bars i:last-child {
   background: var(--accent);
@@ -5056,15 +5056,15 @@ tbody tr[tabindex]:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 3px;
-  border: 2px solid var(--p-violet);
+  border: 2px solid var(--p-sky);
   border-radius: 6px;
-  outline: 1px solid var(--p-violet);
+  outline: 1px solid var(--p-sky);
   outline-offset: -8px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   text-align: center;
 }
 .lp-shot-body .ms-cert small {
-  color: var(--p-violet);
+  color: var(--p-sky);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -5261,7 +5261,7 @@ html:has(.lp) {
     color: var(--sand) !important;
   }
   .lp-plan-cta.primary:hover {
-    background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+    background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
     border-color: var(--p-white);
     color: var(--navy) !important;
   }
@@ -5340,7 +5340,7 @@ html:has(.lp) {
   .print-receipt {
     display: block;
     padding: 12mm 14mm;
-    background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+    background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
     color: var(--p-deep);
     font:
       11pt var(--p-font);
@@ -5407,7 +5407,7 @@ html:has(.lp) {
   color: var(--accent);
 }
 .lang-picker button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--p-violet) 40%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--p-sky) 40%, transparent);
   outline-offset: 1px;
 }
 .pref-button {
@@ -5424,7 +5424,7 @@ html:has(.lp) {
     color 160ms ease;
 }
 .pref-button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--p-violet) 40%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--p-sky) 40%, transparent);
   outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -5504,7 +5504,7 @@ html:has(.lp) {
   --border: var(--p-deep);
   --muted: color-mix(in srgb, var(--p-deep) 36%, var(--p-white));
   --ink: var(--p-white);
-  --accent: var(--p-violet);
+  --accent: var(--p-sky);
   --accent-soft: var(--p-deep);
   --accent-deep: color-mix(in srgb, var(--p-deep) 14%, var(--p-white));
   --shadow: 0 14px 40px color-mix(in srgb, var(--p-deep) 45%, transparent);
@@ -5527,7 +5527,7 @@ html:has(.lp) {
   --bad-fg: var(--p-red);
   --info-bg: var(--p-deep);
   --info-line: var(--p-deep);
-  --info-fg: var(--p-violet);
+  --info-fg: var(--p-sky);
   color-scheme: dark;
   color: var(--ink);
 }
@@ -5569,14 +5569,14 @@ html:has(.lp) {
 }
 :root[data-theme="dark"] .lp-demo-banner {
   background: var(--p-deep);
-  color: var(--p-violet);
+  color: var(--p-sky);
 }
 :root[data-theme="dark"] .lp-menu a:active {
   background: var(--p-deep);
 }
 :root[data-theme="dark"] .lp-todo {
   background: var(--p-deep);
-  color: var(--p-violet);
+  color: var(--p-sky);
 }
 :root[data-theme="dark"] .lp-checkout label,
 :root[data-theme="dark"] .auth-form label {
@@ -5591,7 +5591,7 @@ html:has(.lp) {
 :root[data-theme="dark"] .auth-page {
   background: radial-gradient(
       circle at 20% 0%,
-      color-mix(in srgb, var(--p-violet) 14%, transparent),
+      color-mix(in srgb, var(--p-sky) 14%, transparent),
       transparent 45%
     ),
     var(--sand);
@@ -5599,7 +5599,7 @@ html:has(.lp) {
 /* The product stills are screenshots of the app, and the app is light: keep them light. */
 :root[data-theme="dark"] .lp-app,
 :root[data-theme="dark"] .lp-shot {
-  --paper: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  --paper: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   --ink: var(--p-deep);
   --muted: color-mix(in srgb, var(--p-deep) 56%, var(--p-white));
   --lp-ink: var(--p-deep);
@@ -5831,8 +5831,8 @@ html:has(.lp) {
 :root[data-theme="dark"] .formal-document,
 :root[data-theme="dark"] .certificate-preview,
 :root[data-theme="dark"] .print-receipt {
-  --paper: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
-  --surface-2: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  --paper: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
+  --surface-2: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   --ink-2: var(--p-deep);
   --text: color-mix(in srgb, var(--p-deep) 72%, var(--p-white));
   --muted: color-mix(in srgb, var(--p-deep) 56%, var(--p-white));
@@ -6119,7 +6119,7 @@ html:has(.lp) {
   color: var(--ink);
 }
 .auth-tabs button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--p-violet) 40%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--p-sky) 40%, transparent);
   outline-offset: 1px;
 }
 .auth-tabs button:active {
@@ -7280,7 +7280,7 @@ a.auth-submit {
   padding: 12px 14px;
   border: 1.5px solid var(--umber);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--umber);
   min-width: 0;
 }
@@ -7373,7 +7373,7 @@ a.auth-submit {
   --line: color-mix(in srgb, var(--p-deep) 18%, transparent);
   --surface-2: color-mix(in srgb, var(--p-deep) 5%, transparent);
   --paper: var(--p-white);
-  --field-bg: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  --field-bg: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   --accent: var(--palm);
   --accent-soft: color-mix(in srgb, var(--p-deep) 12%, transparent);
   --accent-deep: var(--palm);
@@ -7401,7 +7401,7 @@ a.auth-submit {
   --surface-2: color-mix(in srgb, var(--p-white) 6%, transparent);
   --paper: color-mix(in srgb, var(--p-white) 6%, transparent);
   --accent: var(--sun);
-  --accent-soft: color-mix(in srgb, var(--p-violet) 14%, transparent);
+  --accent-soft: color-mix(in srgb, var(--p-sky) 14%, transparent);
   --accent-deep: var(--sun);
   --shadow: 0 20px 50px color-mix(in srgb, var(--p-deep) 35%, transparent);
 }
@@ -7488,7 +7488,7 @@ a.auth-submit {
   padding: 10px 14px;
   border: 1.5px solid var(--umber);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--umber);
   font-size: 16px;
   box-shadow: none;
@@ -7592,7 +7592,7 @@ a.auth-submit {
 }
 :root:root .cs .lp-checkout .lp-method.active {
   border: 2px solid var(--c-ink);
-  background: color-mix(in srgb, var(--p-violet) 14%, transparent);
+  background: color-mix(in srgb, var(--p-sky) 14%, transparent);
 }
 :root:root .cs .lp-method input {
   accent-color: var(--umber);
@@ -7632,7 +7632,7 @@ a.auth-submit {
   color: var(--muted);
 }
 :root:root .cs select.field {
-  background-color: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background-color: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
 }
 @media (max-width: 520px) {
   :root:root .cs .auth-card {
@@ -7649,7 +7649,7 @@ a.auth-submit {
    ================================================================ */
 :root:root .app-shell {
   --sand: var(--p-white);
-  --card: color-mix(in srgb, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 55%, transparent);
+  --card: color-mix(in srgb, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 55%, transparent);
   --ink: var(--umber);
   --ink-2: var(--umber);
   --text: color-mix(in srgb, var(--p-deep) 82%, transparent);
@@ -7662,7 +7662,7 @@ a.auth-submit {
   --track-2: color-mix(in srgb, var(--p-deep) 25%, transparent);
   --paper: var(--p-white);
   --paper-blur: color-mix(in srgb, var(--p-white) 90%, transparent);
-  --field-bg: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  --field-bg: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   --accent: var(--palm);
   --accent-soft: color-mix(in srgb, var(--p-deep) 12%, transparent);
   --accent-deep: var(--palm);
@@ -7996,7 +7996,7 @@ a.auth-submit {
 :root:root .app-shell .compact-select {
   border: 1.5px solid var(--umber);
   border-radius: 10px;
-  background-color: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background-color: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--umber);
 }
 :root:root .app-shell .field:focus,
@@ -8010,7 +8010,7 @@ a.auth-submit {
 :root:root .app-shell .search-box {
   border: 1.5px solid var(--umber);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--muted);
 }
 :root:root .app-shell .search-box:focus-within {
@@ -8295,7 +8295,7 @@ a.auth-submit {
   --card: color-mix(in srgb, var(--p-white) 5%, transparent);
   --paper-blur: color-mix(in srgb, var(--p-deep) 92%, transparent);
   --accent: var(--sun);
-  --accent-soft: color-mix(in srgb, var(--p-violet) 14%, transparent);
+  --accent-soft: color-mix(in srgb, var(--p-sky) 14%, transparent);
   --accent-deep: var(--sun);
   --ok-bg: color-mix(in srgb, color-mix(in srgb, var(--p-green) 14%, var(--p-white)) 10%, transparent);
   --ok-line: color-mix(in srgb, color-mix(in srgb, var(--p-green) 30%, var(--p-white)) 40%, transparent);
@@ -8958,7 +8958,7 @@ a.auth-submit {
   align-items: center;
   gap: 10px 14px;
   padding: 18px 20px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   border: 1.5px solid color-mix(in srgb, var(--p-deep) 18%, transparent);
   border-radius: 16px;
 }
@@ -9114,7 +9114,7 @@ a.auth-submit {
   padding: 18px 18px 16px;
   border: 1.5px solid color-mix(in srgb, var(--p-deep) 30%, transparent);
   border-radius: 18px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--umber);
   font:
     700 15px/1.25 var(--p-font);
@@ -9231,7 +9231,7 @@ a.auth-submit {
   padding: 20px 22px;
   border: 1.5px solid color-mix(in srgb, var(--p-deep) 14%, transparent);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
 }
 :root:root .app-shell .drawer-section h4 {
   font:
@@ -9346,7 +9346,7 @@ a.auth-submit {
   display: grid;
   gap: 14px;
   padding: 16px 18px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   border: 1.5px solid color-mix(in srgb, var(--p-deep) 18%, transparent);
   border-radius: 16px;
 }
@@ -9511,7 +9511,7 @@ a.auth-submit {
 :root:root .app-shell .class-card {
   min-height: 0;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
 }
 :root:root .app-shell .class-color {
   width: 10px;
@@ -9537,7 +9537,7 @@ a.auth-submit {
 :root:root .app-shell .teacher-card {
   padding: 20px;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
 }
 :root:root .app-shell .teacher-card h3 {
   font-size: 16px;
@@ -9750,7 +9750,7 @@ a.auth-submit {
 }
 :root:root .app-shell .metric-card.hi .metric-icon {
   color: var(--sun);
-  background: color-mix(in srgb, var(--p-violet) 16%, transparent);
+  background: color-mix(in srgb, var(--p-sky) 16%, transparent);
 }
 :root:root .app-shell .task-icon {
   background: color-mix(in srgb, var(--p-deep) 12%, transparent);
@@ -9793,7 +9793,7 @@ a.auth-submit {
 }
 :root:root .app-shell .roll-choice.late:not(.selected) .roll-symbol {
   color: var(--umber);
-  background: color-mix(in srgb, var(--p-violet) 30%, transparent);
+  background: color-mix(in srgb, var(--p-sky) 30%, transparent);
   border-radius: 50%;
   padding: 0 5px;
 }
@@ -9958,7 +9958,7 @@ a.auth-submit {
    ================================================================ */
 /* Sign-in / sign-up: the card is the light cream, the fields the sand, so each field stands out */
 :root:root .cs .auth-card {
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
 }
 :root:root .cs .field,
 :root:root .cs select.field {
@@ -10059,7 +10059,7 @@ select.compact-select,
   background-position: left 14px center;
 }
 select option {
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--p-deep);
 }
 select option:checked {
@@ -10076,7 +10076,7 @@ input[type="radio"] {
   padding: 12px 14px;
   border: 1.5px solid var(--umber);
   border-radius: 10px;
-  background-color: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background-color: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   color: var(--umber);
   min-width: 0;
 }
@@ -10173,7 +10173,7 @@ input[type="radio"] {
   width: 100%;
   min-height: 64px;
   padding: 10px 16px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   border: 1.5px solid color-mix(in srgb, var(--p-deep) 14%, transparent);
   border-radius: 14px;
   color: var(--umber);
@@ -10277,7 +10277,7 @@ input[type="radio"] {
   max-height: calc(92vh / var(--ui));
   overflow: auto;
   padding: 26px;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   border: 2px solid var(--umber);
   border-radius: 20px;
   box-shadow: 0 30px 80px color-mix(in srgb, var(--p-deep) 25%, transparent);
@@ -10415,7 +10415,7 @@ input[type="radio"] {
 
 /* Student card in the charte (screen preview and print): sand card, umber band with the school, palm accents */
 .student-card {
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   border: 0.35mm solid var(--p-deep);
   border-radius: 3mm;
   color: var(--p-deep);
@@ -10428,11 +10428,11 @@ input[type="radio"] {
   padding: 2mm 3mm;
   background: var(--palm);
   color: var(--p-white);
-  border-bottom: 0.8mm solid var(--p-violet);
+  border-bottom: 0.8mm solid var(--p-sky);
   grid-template-columns: 9mm 1fr auto;
 }
 .student-card header img {
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   border-radius: 1.5mm;
   padding: 0.5mm;
 }
@@ -10443,7 +10443,7 @@ input[type="radio"] {
   letter-spacing: -0.01em;
 }
 .student-card header span {
-  color: var(--p-violet);
+  color: var(--p-sky);
   font-size: 6.5pt;
 }
 .student-card header small {
@@ -10455,7 +10455,7 @@ input[type="radio"] {
 }
 .student-card .card-qr svg {
   padding: 0.8mm;
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   border: 0.25mm solid color-mix(in srgb, var(--p-deep) 25%, transparent);
   border-radius: 1mm;
   box-sizing: border-box;
@@ -10512,7 +10512,7 @@ input[type="radio"] {
 
 /* Certificate (screen preview and print): the charte, no decorative circle */
 .formal-document {
-  background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white));
+  background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white));
   border: 0;
   outline: 1.2mm double var(--p-deep);
   outline-offset: -4mm;
@@ -10527,11 +10527,11 @@ input[type="radio"] {
   position: absolute;
   inset: 0 0 auto;
   height: 8px;
-  background: var(--p-violet);
+  background: var(--p-sky);
 }
 .document-logo > span {
   background: var(--p-deep);
-  color: var(--p-violet);
+  color: var(--p-sky);
   font-family: var(--p-font);
   border-radius: 50%;
 }
@@ -10820,7 +10820,7 @@ input[type="radio"] {
     appearance: base-select;
     margin-top: 6px; padding: 6px;
     border: 1.5px solid var(--p-deep); border-radius: 14px;
-    background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white)); color: var(--p-deep);
+    background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white)); color: var(--p-deep);
     box-shadow: 0 18px 40px color-mix(in srgb, var(--p-deep) 18%, transparent);
     max-height: min(320px, 60vh); overflow-y: auto;
   }
@@ -10855,14 +10855,14 @@ input[type="radio"] {
    thumb that turns palm when grabbed. Firefox reads the first two lines; Chrome/Edge/Safari the rest. */
 /* Firefox only: in Chrome, setting these would replace the custom bar below with the system one (arrows and all). */
 @supports not selector(::-webkit-scrollbar) {
-  html, body, .app-shell *, .cs *, .cl * { scrollbar-width: thin; scrollbar-color: var(--p-violet) color-mix(in srgb, var(--p-deep) 6%, transparent); }
+  html, body, .app-shell *, .cs *, .cl * { scrollbar-width: thin; scrollbar-color: var(--p-sky) color-mix(in srgb, var(--p-deep) 6%, transparent); }
 }
 /* A bar with the charte's character: a saffron pill outlined in umber (like the main button) on a
    soft sand rail; palm when hovered and while dragged. */
 ::-webkit-scrollbar { width: 13px; height: 13px; }
 ::-webkit-scrollbar-track { background: color-mix(in srgb, var(--p-deep) 6%, transparent); border-radius: 999px; margin: 4px; }
 ::-webkit-scrollbar-thumb {
-  background: var(--p-violet); border-radius: 999px;
+  background: var(--p-sky); border-radius: 999px;
   border: 3px solid transparent; background-clip: padding-box;
   box-shadow: inset 0 0 0 1.5px var(--p-deep);
   min-height: 40px;
@@ -10876,7 +10876,7 @@ input[type="radio"] {
 .app-shell .nav-groups::-webkit-scrollbar-thumb { border-width: 2px; }
 
 /* Student record: a small round button beside the photo to remove it (only when there is one) */
-:root:root .app-shell .profile-hero .photo-remove { align-self: flex-end; display: grid; place-items: center; width: 28px; height: 28px; margin-inline-start: -10px; padding: 0; border: 1.5px solid color-mix(in srgb, var(--p-deep) 30%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--p-violet) 12%, var(--p-white)); color: var(--alert); cursor: pointer; flex: none; }
+:root:root .app-shell .profile-hero .photo-remove { align-self: flex-end; display: grid; place-items: center; width: 28px; height: 28px; margin-inline-start: -10px; padding: 0; border: 1.5px solid color-mix(in srgb, var(--p-deep) 30%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--p-sky) 12%, var(--p-white)); color: var(--alert); cursor: pointer; flex: none; }
 :root:root .app-shell .profile-hero .photo-remove:hover { background: var(--alert); border-color: var(--alert); color: var(--p-white); }
 :root:root .app-shell .profile-hero .photo-remove:disabled { opacity: .5; cursor: progress; }
 
@@ -11073,7 +11073,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   padding: 22px;
   border: 1.5px solid color-mix(in srgb, var(--p-deep) 18%, transparent);
   border-radius: 18px;
-  background: color-mix(in srgb, color-mix(in srgb, var(--p-violet) 12%, var(--p-white)) 65%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--p-sky) 12%, var(--p-white)) 65%, transparent);
 }
 .cl-tile > svg {
   color: var(--palm);
@@ -11184,7 +11184,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   align-items: center;
 }
 
-/* Danger zone + sign out: the deep purple's look, in deep red */
+/* Danger zone + sign out: the deep blue's look, in deep red */
 :root:root .app-shell .danger-zone.panel {
   --p-deep: var(--p-red-deep);
   --ink: var(--p-red-deep);
@@ -11246,7 +11246,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 }
 
 /* ================================================================
-   Certificate redesign: white paper, a thin deep-purple frame with
+   Certificate redesign: white paper, a thin deep-blue frame with
    corner marks, the name as the hero, a seal between date and signature.
    ================================================================ */
 .formal-document.cert {
@@ -11268,9 +11268,9 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 .formal-document.cert::before {
   inset: 0 0 auto;
   height: 4px;
-  background: var(--p-violet);
+  background: var(--p-sky);
 }
-/* Soft violet glow behind the name, low and wide */
+/* Soft blue glow behind the name, low and wide */
 .formal-document.cert::after {
   content: "";
   position: absolute;
@@ -11279,7 +11279,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   width: 70%;
   height: 160px;
   transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--p-violet) 26%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--p-sky) 26%, transparent), transparent);
   pointer-events: none;
 }
 .formal-document.cert > * {
@@ -11316,7 +11316,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   height: 38px;
   border-radius: 11px;
   background: var(--p-deep);
-  color: var(--p-violet);
+  color: var(--p-sky);
   font: 700 20px var(--p-font);
 }
 .formal-document.cert .document-logo strong {
@@ -11359,7 +11359,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   width: 38px;
   height: 2px;
   border-radius: 2px;
-  background: var(--p-violet);
+  background: var(--p-sky);
 }
 .formal-document.cert .formal-intro {
   margin: 22px 0 6px;
@@ -11371,7 +11371,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   font: 700 40px/1.15 var(--p-font);
   letter-spacing: -0.01em;
   color: var(--p-deep);
-  background: linear-gradient(transparent 62%, color-mix(in srgb, var(--p-violet) 45%, transparent) 62% 86%, transparent 86%);
+  background: linear-gradient(transparent 62%, color-mix(in srgb, var(--p-sky) 45%, transparent) 62% 86%, transparent 86%);
 }
 .formal-document.cert .formal-copy {
   max-width: 320px;
@@ -11382,7 +11382,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   margin: 0;
   padding: 6px 18px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--p-violet) 22%, transparent);
+  background: color-mix(in srgb, var(--p-sky) 22%, transparent);
   font: 700 16px var(--p-font);
 }
 .formal-document.cert .document-stats {
@@ -11424,7 +11424,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   height: 64px;
   margin: 0 auto;
   border-radius: 50%;
-  background: var(--p-violet);
+  background: var(--p-sky);
   box-shadow: 0 0 0 3px var(--p-white), 0 0 0 4.5px var(--p-deep);
   color: var(--p-deep);
 }
