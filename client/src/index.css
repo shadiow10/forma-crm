@@ -11492,3 +11492,9 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 :root:root .app-shell .attendance-panel + .form-hint {
   margin-top: 14px;
 }
+
+/* Sidebar menu: scrolls up and down only. The click effect makes a link a few px wider for a
+   moment, which flashed a horizontal scrollbar under the menu. */
+:root:root .app-shell .nav-groups {
+  overflow-x: hidden;
+}
