@@ -28,7 +28,7 @@
 /* Classtra palette: white, brown, saffron, three state colours. The only colours on the page. */
 :root {
   --p-white: #ffffff; /* page background, text on dark */
-  --p-deep: #24160E; /* deep brown: text, dark sections, borders */
+  --p-deep: #4F2D17; /* deep brown: text, dark sections, borders */
   --p-sun: #FFB31A; /* saffron yellow: main button, accent, highlights (brown text on it) */
   --p-green: #0F7A55; /* palm green: icons, reassurance, and the state paid, done, success */
   --p-red: #CF3A26; /* state: unpaid, error, late */
@@ -58,7 +58,7 @@
   --soft: color-mix(in srgb, var(--p-deep) 72%, transparent); /* secondary text */
   --paper: var(--p-white);
   --border: var(--p-white);
-  --muted: color-mix(in srgb, var(--p-deep) 56%, var(--p-white));
+  --muted: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   --accent: var(--p-sun); /* used for every text accent */
   --accent-soft: var(--p-white);
   --accent-deep: var(--p-deep);
@@ -66,7 +66,7 @@
   --shadow: 0 14px 40px color-mix(in srgb, var(--p-deep) 5.5%, transparent);
   /* App surfaces and text. One token per role, so a rule is written once and both themes read it. */
   --ink-2: color-mix(in srgb, var(--p-deep) 76%, var(--p-white)); /* strong text inside a card: row titles, values */
-  --text: color-mix(in srgb, var(--p-deep) 66%, var(--p-white)); /* ordinary app text */
+  --text: color-mix(in srgb, var(--p-deep) 74%, var(--p-white)); /* ordinary app text */
   --muted-2: color-mix(in srgb, var(--p-deep) 39%, var(--p-white)); /* the lightest labels */
   --surface-2: var(--p-white); /* table heads, subtle rows, inputs on a card */
   --paper-blur: color-mix(in srgb, var(--p-white) 80%, transparent); /* the sticky top bar */
@@ -488,7 +488,7 @@ h1 {
   color: var(--text);
   font-size: 10px;
   background: var(--paper)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2324160E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%234F2D17' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 7px center;
   outline: 0;
 }
@@ -1349,7 +1349,7 @@ tbody tr:hover {
 }
 .formal-intro {
   margin: 34px 0 10px;
-  color: color-mix(in srgb, var(--p-deep) 55%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font-size: 10px;
 }
 .formal-document h2 {
@@ -1362,7 +1362,7 @@ tbody tr:hover {
 .formal-copy {
   max-width: 270px;
   margin: 13px auto 10px;
-  color: color-mix(in srgb, var(--p-deep) 55%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font-size: 10px;
   line-height: 1.5;
 }
@@ -1387,7 +1387,7 @@ tbody tr:hover {
   font-size: 8px;
 }
 .document-stats strong {
-  color: color-mix(in srgb, var(--p-deep) 71%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font-size: 10px;
   margin-top: 4px;
 }
@@ -1407,7 +1407,7 @@ tbody tr:hover {
   font-size: 8px;
 }
 .document-bottom strong {
-  color: color-mix(in srgb, var(--p-deep) 71%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font-size: 10px;
   margin-top: 22px;
 }
@@ -1415,7 +1415,7 @@ tbody tr:hover {
   min-width: 90px;
   padding-bottom: 3px;
   border-bottom: 1px solid color-mix(in srgb, var(--p-deep) 39%, var(--p-white));
-  color: color-mix(in srgb, var(--p-deep) 63%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font:
     italic 15px var(--p-font);
   text-align: center;
@@ -3167,7 +3167,7 @@ tbody tr[tabindex]:focus-visible,
 }
 .student-card header small {
   font-size: 6pt;
-  color: color-mix(in srgb, var(--p-deep) 65%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font-weight: 700;
 }
 .student-card .card-body {
@@ -3191,7 +3191,7 @@ tbody tr[tabindex]:focus-visible,
   display: flex;
   justify-content: space-between;
   gap: 2mm;
-  color: color-mix(in srgb, var(--p-deep) 58%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font-size: 5.5pt;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -3285,7 +3285,7 @@ tbody tr[tabindex]:focus-visible,
   margin: 18px 0;
 }
 .print-receipt dt {
-  color: color-mix(in srgb, var(--p-deep) 66%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font-size: 8.5pt;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -3653,7 +3653,7 @@ tbody tr[tabindex]:focus-visible,
   height: 32px;
   border-radius: 50%;
   background: var(--p-white);
-  color: color-mix(in srgb, var(--p-deep) 66%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font-size: 11px;
   font-weight: 700;
 }
@@ -4910,7 +4910,7 @@ tbody tr[tabindex]:focus-visible,
   height: 28px;
   border-radius: 50%;
   background: var(--p-white);
-  color: color-mix(in srgb, var(--p-deep) 66%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   font-size: 10px;
   font-weight: 700;
 }
@@ -5023,7 +5023,7 @@ tbody tr[tabindex]:focus-visible,
 }
 .ms-week .n {
   background: var(--p-white);
-  color: color-mix(in srgb, var(--p-deep) 66%, var(--p-white));
+  color: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
 }
 .ms-group {
   display: flex;
@@ -5601,7 +5601,7 @@ html:has(.lp) {
 :root[data-theme="dark"] .lp-shot {
   --paper: var(--p-white);
   --ink: var(--p-deep);
-  --muted: color-mix(in srgb, var(--p-deep) 56%, var(--p-white));
+  --muted: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   --lp-ink: var(--p-deep);
   --lp-text: color-mix(in srgb, var(--p-deep) 72%, var(--p-white));
   --border: var(--p-white);
@@ -5835,7 +5835,7 @@ html:has(.lp) {
   --surface-2: var(--p-white);
   --ink-2: var(--p-deep);
   --text: color-mix(in srgb, var(--p-deep) 72%, var(--p-white));
-  --muted: color-mix(in srgb, var(--p-deep) 56%, var(--p-white));
+  --muted: color-mix(in srgb, var(--p-deep) 74%, var(--p-white));
   --muted-2: color-mix(in srgb, var(--p-deep) 39%, var(--p-white));
   --line: var(--p-white);
   --border: var(--p-white);
@@ -7365,7 +7365,7 @@ a.auth-submit {
   --ink-2: var(--umber);
   --text: color-mix(in srgb, var(--p-deep) 80%, transparent);
   --muted: color-mix(in srgb, var(--p-deep) 72%, transparent);
-  --muted-2: color-mix(in srgb, var(--p-deep) 55%, transparent);
+  --muted-2: color-mix(in srgb, var(--p-deep) 70%, transparent);
   --lp-ink: var(--umber);
   --lp-text: color-mix(in srgb, var(--p-deep) 72%, transparent);
   --border: color-mix(in srgb, var(--p-deep) 25%, transparent);
@@ -7654,7 +7654,7 @@ a.auth-submit {
   --ink-2: var(--umber);
   --text: color-mix(in srgb, var(--p-deep) 82%, transparent);
   --muted: color-mix(in srgb, var(--p-deep) 72%, transparent);
-  --muted-2: color-mix(in srgb, var(--p-deep) 60%, transparent);
+  --muted-2: color-mix(in srgb, var(--p-deep) 70%, transparent);
   --border: color-mix(in srgb, var(--p-deep) 22%, transparent);
   --line: color-mix(in srgb, var(--p-deep) 18%, transparent);
   --surface-2: color-mix(in srgb, var(--p-deep) 5%, transparent);
@@ -9969,7 +9969,7 @@ a.auth-submit {
   border-color: var(--umber);
 }
 :root:root .cs .field::placeholder {
-  color: color-mix(in srgb, var(--p-deep) 50%, transparent);
+  color: color-mix(in srgb, var(--p-deep) 74%, transparent);
 }
 
 /* Sign-up fits one screen: wider card, the school and the director side by side, tighter rhythm */
@@ -10044,7 +10044,7 @@ select.compact-select,
 .cs select {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2324160E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%234F2D17' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
   background-size: 14px;
@@ -10461,7 +10461,7 @@ input[type="radio"] {
   box-sizing: border-box;
 }
 .student-card .card-field span {
-  color: color-mix(in srgb, var(--p-deep) 60%, transparent);
+  color: color-mix(in srgb, var(--p-deep) 74%, transparent);
 }
 .student-card .card-field i[lang="ar"] {
   font-family: var(--p-font);
@@ -10544,7 +10544,7 @@ input[type="radio"] {
   color: var(--p-green);
 }
 .document-logo small {
-  color: color-mix(in srgb, var(--p-deep) 60%, transparent);
+  color: color-mix(in srgb, var(--p-deep) 74%, transparent);
 }
 .document-rule {
   background: color-mix(in srgb, var(--p-deep) 20%, transparent);
@@ -11337,7 +11337,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   font-size: 8px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--p-deep) 60%, transparent);
+  color: color-mix(in srgb, var(--p-deep) 74%, transparent);
 }
 .cert-no strong {
   margin-top: 3px;
