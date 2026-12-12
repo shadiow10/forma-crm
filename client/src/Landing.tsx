@@ -54,7 +54,7 @@ function DemoButton({ className = "lp-btn" }: { className?: string }) {
 }
 
 export function Brand({ light = false }: { light?: boolean }) {
-  return <a className={`lp-brand ${light ? "light" : ""}`} href="/"><BrandMark size={38} /><strong className="wm" dir="ltr">Clastra</strong></a>;
+  return <a className={`lp-brand ${light ? "light" : ""}`} href="/"><BrandMark size={38} /><strong className="wm" dir="ltr">Classtra</strong></a>;
 }
 
 // Language and theme, together, wherever the public site shows its header.
@@ -152,7 +152,7 @@ export function Landing() {
   return <div className="lp cl" {...page}>
     <Bg dark={dark} />
     <header className="cl-nav">
-      <a href="/" className="cl-home" aria-label="Clastra"><Logo onDark={dark} /></a>
+      <a href="/" className="cl-home" aria-label="Classtra"><Logo onDark={dark} /></a>
       <nav className="cl-links" aria-label={t.sections}>{NAV.map((id, index) => <a key={id} href={`#${id}`} className={active === id ? "active" : ""}>{navLabels[index]}</a>)}</nav>
       <div className="cl-end">
         <Prefs />
@@ -260,7 +260,7 @@ export function Landing() {
     </main>
 
     <footer className="cl-wrap cl-foot">
-      <a href="/" className="cl-home" aria-label="Clastra"><Logo stacked onDark={dark} /></a>
+      <a href="/" className="cl-home" aria-label="Classtra"><Logo stacked onDark={dark} /></a>
       <nav className="cl-foot-links" aria-label={t.footer.legalNav}>
         <a href="/mentions-legales">{t.footer.legal}</a><a href="/cgv">{t.footer.cgv}</a><a href="/confidentialite">{t.footer.privacy}</a><a href="/connexion">{t.footer.client}</a>
       </nav>

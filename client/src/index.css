@@ -1,4 +1,4 @@
-/* Clastra redesign: one font (Berlin Sans FB) and one palette (white, brown, saffron, three state
+/* Classtra redesign: one font (Berlin Sans FB) and one palette (white, brown, saffron, three state
    colours), defined once in :root below as --p-*. Every colour in this file is one of them. */
 @font-face {
   font-family: "Berlin Sans FB";
@@ -25,7 +25,7 @@
 
 @import "tailwindcss";
 
-/* Clastra palette: white, brown, saffron, three state colours. The only colours on the page. */
+/* Classtra palette: white, brown, saffron, three state colours. The only colours on the page. */
 :root {
   --p-white: #ffffff; /* page background, text on dark */
   --p-deep: #2a1b12; /* deep brown: text, dark sections, borders */
@@ -11154,7 +11154,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   }
 }
 
-/* ---------------------------------------------------------------- Clastra overrides
+/* ---------------------------------------------------------------- Classtra overrides
    Colour roles only (no size, spacing or layout change). */
 /* States use the three state colours, and only states. */
 .cl-chip.ok {
@@ -11169,18 +11169,18 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   background: var(--p-red);
   color: var(--p-white);
 }
-.logo.clastra .wm {
+.logo.classtra .wm {
   font-weight: 700;
   color: var(--p-deep);
 }
-.logo.clastra.on-dark .wm {
+.logo.classtra.on-dark .wm {
   color: var(--p-white);
 }
-.logo.clastra .nib {
+.logo.classtra .nib {
   display: block;
   flex: none;
 }
-.logo.clastra.stack {
+.logo.classtra.stack {
   align-items: center;
 }
 

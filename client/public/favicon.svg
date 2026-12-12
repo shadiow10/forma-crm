@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- clastra-favicon: saffron nib on a deep-brown rounded square -->
+  <!-- classtra-favicon: saffron nib on a deep-brown rounded square -->
   <defs>
     <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="64">
       <rect width="48" height="64" fill="#fff"/>

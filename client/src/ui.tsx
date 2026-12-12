@@ -30,7 +30,7 @@ export { Icon, ICONS, ICON_SIZES } from "./icons";
 export type { IconName, IconSize } from "./icons";
 
 export const PALETTE = ["#5B8DEF", "#E4A853", "#B56FCE", "#2A9D8F", "#E57865", "#6A63B8"];
-// Clastra palette: the colour a group, course or teacher was given (stored as one of PALETTE above)
+// Classtra palette: the colour a group, course or teacher was given (stored as one of PALETTE above)
 // is shown as one of the three main colours; the stored value is untouched. Hex, not var(): callers append
 // a two-digit alpha (`${tint(c)}22`). Same values as --p-green, --p-sun and --p-deep in index.css.
 const TINTS = ["#1F6B4F", "#F2A104", "#2A1B12"];

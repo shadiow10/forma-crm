@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-// Clastra logo: a signing-pen nib (cap, body, breather hole, slit) beside the name. The hole and
+// Classtra logo: a signing-pen nib (cap, body, breather hole, slit) beside the name. The hole and
 // slit are cut out with a mask, so the nib sits cleanly on any background. Colours are the
 // palette's (--p-*), so the logo follows the theme like the rest of the page.
 
@@ -42,8 +42,8 @@ export const Mark = ({ size = 40, onDark = false }: { size?: number; onDark?: bo
 //   onDark  → white nib, white name (deep-brown backgrounds)
 // The name is a brand: it stays Latin, left to right.
 export const Logo = ({ stacked = false, onDark = false, size }: { stacked?: boolean; onDark?: boolean; size?: number }) => (
-  <span className={`logo clastra ${stacked ? "stack" : ""} ${onDark ? "on-dark" : ""}`}>
+  <span className={`logo classtra ${stacked ? "stack" : ""} ${onDark ? "on-dark" : ""}`}>
     <Nib size={size ?? (stacked ? 44 : 34)} color={onDark ? "var(--p-white)" : "var(--p-sun)"} />
-    <span className="wm" dir="ltr">Clastra</span>
+    <span className="wm" dir="ltr">Classtra</span>
   </span>
 );

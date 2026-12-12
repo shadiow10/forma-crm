@@ -140,7 +140,7 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
 
   return <div className="app-shell" {...page_}>
     <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
-      <div className="brand"><BrandMark /><div><strong className="wm" dir="ltr">Clastra</strong><small>{t.tagline}</small></div><button className="mobile-close" onClick={() => setSidebarOpen(false)} aria-label={t.common.closeMenu}><Icon name="close" size={18} /></button></div>
+      <div className="brand"><BrandMark /><div><strong className="wm" dir="ltr">Classtra</strong><small>{t.tagline}</small></div><button className="mobile-close" onClick={() => setSidebarOpen(false)} aria-label={t.common.closeMenu}><Icon name="close" size={18} /></button></div>
       <div className="school-switcher"><span className="school-avatar">{initials(school.name)}</span><div><strong>{school.name}</strong><span>{t.roles[member.role]}</span></div></div>
       {/* The language is chosen here, small, right under the school (user request), not in the settings. */}
       <div className="sidebar-lang"><LangPicker label={t.settings.fLanguage} /></div>
