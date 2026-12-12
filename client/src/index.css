@@ -28,12 +28,12 @@
 /* Classtra palette: white, brown, saffron, three state colours. The only colours on the page. */
 :root {
   --p-white: #ffffff; /* page background, text on dark */
-  --p-deep: #2a1b12; /* deep brown: text, dark sections, borders */
-  --p-sun: #f2a104; /* saffron yellow: main button, accent, highlights (brown text on it) */
-  --p-green: #1f6b4f; /* palm green: icons, reassurance, and the state paid, done, success */
-  --p-red: #b23a2b; /* state: unpaid, error, late */
-  --p-amber: #f2a104; /* state: partial, pending, warning (the same saffron) */
-  --p-red-deep: #8a1c2b; /* deep red: the danger zone, same weight as the deep brown */
+  --p-deep: #24160E; /* deep brown: text, dark sections, borders */
+  --p-sun: #FFB31A; /* saffron yellow: main button, accent, highlights (brown text on it) */
+  --p-green: #0F7A55; /* palm green: icons, reassurance, and the state paid, done, success */
+  --p-red: #CF3A26; /* state: unpaid, error, late */
+  --p-amber: #FFB31A; /* state: partial, pending, warning (the same saffron) */
+  --p-red-deep: #981B1E; /* deep red: the danger zone, same weight as the deep brown */
   --p-font: "Berlin Sans FB", "Trebuchet MS", system-ui, sans-serif;
 }
 
@@ -488,7 +488,7 @@ h1 {
   color: var(--text);
   font-size: 10px;
   background: var(--paper)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%232A1B12' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2324160E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 7px center;
   outline: 0;
 }
@@ -10044,7 +10044,7 @@ select.compact-select,
 .cs select {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%232A1B12' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2324160E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
   background-size: 14px;
@@ -11192,7 +11192,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   --muted: color-mix(in srgb, var(--p-red-deep) 72%, var(--p-white));
   --border: color-mix(in srgb, var(--p-red-deep) 18%, var(--p-white));
   color: var(--p-red-deep);
-  background: color-mix(in srgb, var(--p-red-deep) 5%, var(--p-white));
+  background: color-mix(in srgb, var(--p-red) 5%, var(--p-white));
   border: 1px solid color-mix(in srgb, var(--p-red-deep) 22%, transparent);
 }
 :root:root .app-shell .danger-zone h3,
@@ -11471,7 +11471,7 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 :root:root .confirm-box.danger {
   --ink-2: var(--p-red-deep);
   color: var(--p-red-deep);
-  background: color-mix(in srgb, var(--p-red-deep) 5%, var(--p-white));
+  background: color-mix(in srgb, var(--p-red) 5%, var(--p-white));
 }
 :root:root .confirm-box.danger h2 {
   color: var(--p-red-deep);
