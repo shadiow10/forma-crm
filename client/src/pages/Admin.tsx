@@ -191,13 +191,11 @@ function SchoolSettings() {
 // The school's own colours (0035): three picked here, every shade worked out from them
 // (lib/colors.ts). The whole app shows them while they are being tried; leaving without saving
 // brings the saved ones back.
-const COLOR_IDEAS: { key: "sahara" | "forest" | "ruby" | "violet" | "slate" | "sunset"; colors: Colors }[] = [
+const COLOR_IDEAS: { key: "sahara" | "ruby" | "violet" | "slate"; colors: Colors }[] = [
   { key: "sahara", colors: { main: "#1f6b4f", accent: "#f2a104", background: "#f3ebdd" } }, // Classtra's first colours
-  { key: "forest", colors: { main: "#2f6b3a", accent: "#e9b949", background: "#f1f5ec" } },
   { key: "ruby", colors: { main: "#8c1c3a", accent: "#e8a33d", background: "#faf1ee" } },
   { key: "violet", colors: { main: "#5b3a9e", accent: "#f2b84b", background: "#f4f1fa" } },
   { key: "slate", colors: { main: "#334155", accent: "#38bdf8", background: "#f5f7fa" } },
-  { key: "sunset", colors: { main: "#9a3b1b", accent: "#f7a072", background: "#fdf4ec" } },
 ];
 function SchoolColors() {
   const t = useAppT();
