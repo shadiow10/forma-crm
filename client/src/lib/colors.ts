@@ -3,7 +3,7 @@
 // stylesheet's own values (Classtra's) come back as soon as they are removed.
 // Red (unpaid, danger) and the green of "paid" are not part of it: they mean the same in every school.
 export type SchoolColors = { main: string; accent: string; background: string };
-export const CLASSTRA: SchoolColors = { main: "#1f6b4f", accent: "#f2a104", background: "#f3ebdd" };
+export const CLASSTRA: SchoolColors = { main: "#1d4f91", accent: "#ffb703", background: "#eef3f9" }; // "Ocean"; index.css holds its shades
 
 const SHAPE = /^#[0-9a-f]{6},#[0-9a-f]{6},#[0-9a-f]{6}$/;
 export const parseColors = (stored: string | null | undefined): SchoolColors | null => {

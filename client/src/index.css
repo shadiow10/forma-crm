@@ -40,62 +40,62 @@
   --brand-screen: #ffffff; /* logo screen */
   --brand-ink: #15163a; /* logo frame and cap */
   font-family: var(--p-font);
-  color: #17202a;
-  background: #f7f5f0;
+  color: var(--umber);
+  background: var(--sand);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --navy: #15163a; /* brand navy: stays a surface colour in both themes */
-  --ink: #15163a; /* public-site text: flips in dark mode, --navy does not */
-  --navy-2: #262a63;
-  --sand: #f3ebdd; /* charte: page background (~60 %) */
+  --navy: var(--umber); /* filled surfaces */
+  --ink: var(--umber); /* text */
+  --navy-2: var(--umber);
+  --sand: #eef3f9; /* charte: page background (~60 %) */
   /* Charte Classtra: four colours, no more. Shades are transparencies of these four. */
-  --umber: #2a1b12; /* text, dark surfaces, borders (~25 %) */
-  --sun: #f2a104; /* the primary action, accents (~10 %): always a fill with umber text */
-  --palm: #1f6b4f; /* reassurance, icons, "paid" (~5 %) */
+  --umber: #102c51; /* text, dark surfaces, borders (~25 %) */
+  --sun: #ffb703; /* the primary action, accents (~10 %): always a fill with umber text */
+  --palm: #1d4f91; /* reassurance, icons, "paid" (~5 %) */
   /* The same colours for transparencies, plus the shades that only differ from the four above when
      a school picks its own colours: lib/colors.ts then writes all of these on <html>. */
-  --cream: #fff8ea; /* cards, fields, paper */
-  --deep: #2a1b12; /* filled boxes: the current page, the key figure */
-  --on-sun: #2a1b12; /* text on saffron */
-  --sun-light: #f2a104; /* saffron on a filled box */
-  --sand-rgb: 243, 235, 221;
-  --cream-rgb: 255, 248, 234;
-  --umber-rgb: 42, 27, 18;
-  --palm-rgb: 31, 107, 79;
-  --sun-rgb: 242, 161, 4;
-  --paid: #1f6b4f; /* "paid", "present", "done": the same green in every school */
+  --cream: #f8fafd; /* cards, fields, paper */
+  --deep: #1d4f91; /* filled boxes: the current page, the key figure */
+  --on-sun: #102c51; /* text on saffron */
+  --sun-light: #ffb703; /* saffron on a filled box */
+  --sand-rgb: 238, 243, 249;
+  --cream-rgb: 248, 250, 253;
+  --umber-rgb: 16, 44, 81;
+  --palm-rgb: 29, 79, 145;
+  --sun-rgb: 255, 183, 3;
+  --paid: #1f6b4f; /* "paid" and "present": the same green in every school */
   --paid-rgb: 31, 107, 79;
   --alert: #b23a2b; /* exception (validated): alerts only — unpaid, late, cancelled */
-  --soft: rgba(42, 27, 18, 0.72); /* secondary text */
-  --paper: #fffefb;
-  --border: #e5e7ea;
-  --muted: #6f7b89;
-  --accent: #4338ca; /* logo blue, used for every text accent */
-  --accent-soft: #ecebfb;
-  --accent-deep: #312a9e;
-  --coral: #f28f6b;
-  --shadow: 0 14px 40px rgba(21, 22, 58, 0.055);
+  --soft: rgba(var(--umber-rgb), 0.72); /* secondary text */
+  --paper: var(--sand);
+  --border: rgba(var(--umber-rgb), 0.22);
+  --muted: rgba(var(--umber-rgb), 0.72);
+  --accent: var(--palm); /* logo blue, used for every text accent */
+  --accent-soft: rgba(var(--palm-rgb), 0.12);
+  --accent-deep: var(--palm);
+  --coral: var(--sun);
+  --shadow: 0 14px 40px rgba(var(--umber-rgb), 0.055);
   /* App surfaces and text. One token per role, so a rule is written once and both themes read it. */
-  --ink-2: #3f4e5f; /* strong text inside a card: row titles, values */
-  --text: #566574; /* ordinary app text */
-  --muted-2: #9aa3ac; /* the lightest labels */
-  --surface-2: #fafaf8; /* table heads, subtle rows, inputs on a card */
-  --paper-blur: rgba(255, 254, 251, 0.8); /* the sticky top bar */
-  --line: #eff0f0; /* hairlines inside a card */
-  --track: #eef0ef; /* progress and capacity tracks */
-  --track-2: #d9dde0;
-  --ok-bg: #e5f5ed;
-  --ok-line: #d3ece7;
-  --ok-fg: #2f8b65;
-  --warn-bg: #fff4d9;
-  --warn-line: #f5e4b8;
-  --warn-fg: #a77b17;
-  --bad-bg: #fde8e8;
-  --bad-line: #f3d2d0;
-  --bad-fg: #c45b5b;
-  --info-bg: #e8eefc;
-  --info-line: #cdcafa;
-  --info-fg: #1d4ed8;
+  --ink-2: var(--umber); /* strong text inside a card: row titles, values */
+  --text: rgba(var(--umber-rgb), 0.82); /* ordinary app text */
+  --muted-2: rgba(var(--umber-rgb), 0.6); /* the lightest labels */
+  --surface-2: rgba(var(--umber-rgb), 0.05); /* table heads, subtle rows, inputs on a card */
+  --paper-blur: rgba(var(--sand-rgb), 0.9); /* the sticky top bar */
+  --line: rgba(var(--umber-rgb), 0.18); /* hairlines inside a card */
+  --track: rgba(var(--umber-rgb), 0.12); /* progress and capacity tracks */
+  --track-2: rgba(var(--umber-rgb), 0.25);
+  --ok-bg: rgba(var(--palm-rgb), 0.14);
+  --ok-line: rgba(var(--palm-rgb), 0.45);
+  --ok-fg: var(--palm);
+  --warn-bg: rgba(var(--sun-rgb), 0.2);
+  --warn-line: rgba(var(--sun-rgb), 0.7);
+  --warn-fg: var(--umber);
+  --bad-bg: rgba(var(--umber-rgb), 0.1);
+  --bad-line: rgba(var(--umber-rgb), 0.5);
+  --bad-fg: var(--umber);
+  --info-bg: rgba(var(--umber-rgb), 0.06);
+  --info-line: rgba(var(--umber-rgb), 0.25);
+  --info-fg: var(--umber);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 * {
@@ -401,7 +401,7 @@ h1 {
     background 160ms;
 }
 .button:hover {
-  box-shadow: 0 5px 15px rgba(21, 22, 58, 0.09);
+  box-shadow: 0 5px 15px rgba(var(--umber-rgb), 0.09);
 }
 .metrics-grid {
   display: grid;
@@ -828,7 +828,7 @@ tbody tr:hover {
 }
 .field:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(42, 157, 143, 0.08);
+  box-shadow: 0 0 0 3px rgba(var(--palm-rgb), 0.08);
 }
 .form-hint {
   display: flex;
@@ -861,7 +861,7 @@ tbody tr:hover {
 .class-card:hover,
 .teacher-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 32px rgba(21, 22, 58, 0.09);
+  box-shadow: 0 14px 32px rgba(var(--umber-rgb), 0.09);
 }
 .class-color {
   width: 5px;
@@ -1299,7 +1299,7 @@ tbody tr:hover {
   overflow: hidden;
   border: 1px solid #ded7ca;
   background: #fffefb;
-  box-shadow: 0 8px 24px rgba(39, 48, 56, 0.08);
+  box-shadow: 0 8px 24px rgba(var(--umber-rgb), 0.08);
   text-align: center;
 }
 .document-corner {
@@ -1562,7 +1562,7 @@ tbody tr:hover {
   inset: 0;
   display: flex;
   justify-content: flex-end;
-  background: rgba(18, 30, 47, 0.26);
+  background: rgba(var(--umber-rgb), 0.26);
   z-index: 80;
   animation: fade-in 180ms ease-out;
 }
@@ -1572,7 +1572,7 @@ tbody tr:hover {
   overflow: auto;
   padding: 25px 27px;
   background: var(--paper);
-  box-shadow: -16px 0 50px rgba(21, 22, 58, 0.13);
+  box-shadow: -16px 0 50px rgba(var(--umber-rgb), 0.13);
   animation: drawer-in 230ms var(--ease-out);
 }
 .drawer-head {
@@ -1825,7 +1825,7 @@ tbody tr:hover {
   border: 1px solid var(--ok-line);
   border-radius: 9px;
   background: white;
-  box-shadow: 0 12px 35px rgba(21, 22, 58, 0.16);
+  box-shadow: 0 12px 35px rgba(var(--umber-rgb), 0.16);
   color: var(--text);
   font-size: 11px;
   animation: toast-in 220ms var(--ease-out);
@@ -1933,7 +1933,7 @@ tbody tr:hover {
     position: fixed;
     inset: 0;
     z-index: 25;
-    background: rgba(18, 30, 47, 0.28);
+    background: rgba(var(--umber-rgb), 0.28);
   }
   .mobile-close,
   .mobile-menu {
@@ -2434,7 +2434,7 @@ tbody tr:hover {
   overflow: hidden;
   border-radius: 16px;
   background: var(--paper);
-  box-shadow: 0 30px 80px rgba(21, 22, 58, 0.28);
+  box-shadow: 0 30px 80px rgba(var(--umber-rgb), 0.28);
   animation: drawer-in 220ms var(--ease-out);
 }
 /* Centred, and above the student drawer instead of behind it */
@@ -2523,7 +2523,7 @@ tbody tr:hover {
   background:
     radial-gradient(
       circle at 20% 0%,
-      rgba(42, 157, 143, 0.12),
+      rgba(var(--palm-rgb), 0.12),
       transparent 45%
     ),
     var(--sand);
@@ -2795,7 +2795,7 @@ tbody tr:hover {
   font-weight: 800;
 }
 .day-col.today .day-slots {
-  background: rgba(42, 157, 143, 0.04);
+  background: rgba(var(--palm-rgb), 0.04);
 }
 .risk-row {
   cursor: pointer;
@@ -2921,7 +2921,7 @@ tbody tr[tabindex]:focus-visible,
   transform: scale(0.97);
 }
 .setup-cta:focus-visible {
-  outline: 3px solid rgba(67, 56, 202, 0.45);
+  outline: 3px solid rgba(var(--palm-rgb), 0.45);
   outline-offset: 2px;
 }
 .setup-done {
@@ -2933,7 +2933,7 @@ tbody tr[tabindex]:focus-visible,
 }
 @media (hover: hover) and (pointer: fine) {
   .setup-cta:hover {
-    box-shadow: 0 6px 16px rgba(21, 22, 58, 0.2);
+    box-shadow: 0 6px 16px rgba(var(--umber-rgb), 0.2);
   }
 }
 @media (max-width: 900px) {
@@ -2983,7 +2983,7 @@ tbody tr[tabindex]:focus-visible,
 .tabs button.active {
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgba(23, 32, 42, 0.1);
+  box-shadow: 0 1px 3px rgba(var(--umber-rgb), 0.1);
 }
 .tabs button:focus-visible {
   outline: 2px solid var(--accent);
@@ -3090,7 +3090,7 @@ tbody tr[tabindex]:focus-visible,
 }
 .card-preview .student-card {
   zoom: 1.5;
-  box-shadow: 0 6px 18px rgba(23, 32, 54, 0.18);
+  box-shadow: 0 6px 18px rgba(var(--umber-rgb), 0.18);
 }
 @media (max-width: 650px) {
   .card-preview .student-card {
@@ -3167,7 +3167,7 @@ tbody tr[tabindex]:focus-visible,
   display: block;
   font:
     800 8.5pt var(--p-font);
-  color: #182b49;
+  color: var(--umber);
   line-height: 1.1;
 }
 .student-card header span {
@@ -3235,7 +3235,7 @@ tbody tr[tabindex]:focus-visible,
   font:
     700 8pt var(--p-font);
   letter-spacing: 0.12em;
-  color: #182b49;
+  color: var(--umber);
   text-align: right;
 }
 /* The photo in the profile: click to add or change it. */
@@ -3270,13 +3270,13 @@ tbody tr[tabindex]:focus-visible,
   justify-content: space-between;
   gap: 24px;
   padding-bottom: 14px;
-  border-bottom: 2px solid #182b49;
+  border-bottom: 2px solid var(--umber);
 }
 .print-receipt header strong {
   display: block;
   font:
     800 18pt var(--p-font);
-  color: #182b49;
+  color: var(--umber);
 }
 .print-receipt header span,
 .print-receipt small {
@@ -3312,7 +3312,7 @@ tbody tr[tabindex]:focus-visible,
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border: 2px solid #182b49;
+  border: 2px solid var(--umber);
   border-radius: 8px;
 }
 .receipt-amount strong {
@@ -3360,14 +3360,14 @@ tbody tr[tabindex]:focus-visible,
   justify-content: center;
   padding: 20px;
   z-index: 110;
-  background: rgba(18, 30, 47, 0.38);
+  background: rgba(var(--umber-rgb), 0.38);
 }
 .confirm-box {
   width: min(420px, 100%);
   padding: 26px 26px 20px;
   border-radius: 16px;
   background: var(--paper);
-  box-shadow: 0 30px 80px rgba(21, 22, 58, 0.28);
+  box-shadow: 0 30px 80px rgba(var(--umber-rgb), 0.28);
   text-align: center;
   animation: confirm-in 200ms var(--ease-out);
 }
@@ -3528,7 +3528,7 @@ tbody tr[tabindex]:focus-visible,
 .lp-link:focus-visible,
 .lp summary:focus-visible,
 .lp-plan-cta:focus-visible {
-  outline: 3px solid rgba(67, 56, 202, 0.45);
+  outline: 3px solid rgba(var(--palm-rgb), 0.45);
   outline-offset: 3px;
 }
 
@@ -3588,7 +3588,7 @@ tbody tr[tabindex]:focus-visible,
   background: var(--paper);
   box-shadow:
     0 -2px 0 rgba(255, 255, 255, 0.6) inset,
-    0 40px 90px rgba(21, 22, 58, 0.16);
+    0 40px 90px rgba(var(--umber-rgb), 0.16);
   text-align: left;
   overflow: visible;
 }
@@ -3725,7 +3725,7 @@ tbody tr[tabindex]:focus-visible,
   border-radius: 16px;
   background: var(--navy);
   color: #cfd9e8;
-  box-shadow: 0 24px 50px rgba(21, 22, 58, 0.3);
+  box-shadow: 0 24px 50px rgba(var(--umber-rgb), 0.3);
 }
 .lp-app-card small {
   display: block;
@@ -4111,7 +4111,7 @@ tbody tr[tabindex]:focus-visible,
   padding: 36px 30px;
   border: 0;
   background: var(--navy);
-  box-shadow: 0 30px 70px rgba(21, 22, 58, 0.25);
+  box-shadow: 0 30px 70px rgba(var(--umber-rgb), 0.25);
 }
 .lp-plan.featured h3,
 .lp-plan.featured .lp-plan-price strong {
@@ -4778,7 +4778,7 @@ tbody tr[tabindex]:focus-visible,
   border: 1px solid var(--lp-line);
   border-radius: 18px;
   background: var(--paper);
-  box-shadow: 0 24px 50px rgba(21, 22, 58, 0.14);
+  box-shadow: 0 24px 50px rgba(var(--umber-rgb), 0.14);
   transform-origin: top;
   transition:
     opacity 200ms var(--ease-out),
@@ -4803,7 +4803,7 @@ tbody tr[tabindex]:focus-visible,
 }
 .lp-burger:focus-visible,
 .lp-menu a:focus-visible {
-  outline: 3px solid rgba(67, 56, 202, 0.45);
+  outline: 3px solid rgba(var(--palm-rgb), 0.45);
   outline-offset: 2px;
 }
 @media (max-width: 900px) {
@@ -4881,7 +4881,7 @@ tbody tr[tabindex]:focus-visible,
   border: 1px solid #d9dde2;
   border-radius: 16px;
   background: var(--paper);
-  box-shadow: 0 18px 40px rgba(21, 22, 58, 0.1);
+  box-shadow: 0 18px 40px rgba(var(--umber-rgb), 0.1);
   overflow: hidden;
 }
 .lp-shot-bar {
@@ -5262,7 +5262,7 @@ html:has(.lp) {
     color: var(--sand) !important;
   }
   .lp-btn.primary:hover {
-    box-shadow: 0 10px 26px rgba(21, 22, 58, 0.25);
+    box-shadow: 0 10px 26px rgba(var(--umber-rgb), 0.25);
   }
   .lp-link:hover svg {
     transform: translateX(3px);
@@ -5284,7 +5284,7 @@ html:has(.lp) {
   }
   .lp-shot:hover {
     transform: translateY(-6px);
-    box-shadow: 0 26px 50px rgba(21, 22, 58, 0.16);
+    box-shadow: 0 26px 50px rgba(var(--umber-rgb), 0.16);
   }
 }
 
@@ -5411,7 +5411,7 @@ html:has(.lp) {
   color: var(--accent);
 }
 .lang-picker button:focus-visible {
-  outline: 3px solid rgba(67, 56, 202, 0.4);
+  outline: 3px solid rgba(var(--palm-rgb), 0.4);
   outline-offset: 1px;
 }
 .pref-button {
@@ -5428,7 +5428,7 @@ html:has(.lp) {
     color 160ms ease;
 }
 .pref-button:focus-visible {
-  outline: 3px solid rgba(67, 56, 202, 0.4);
+  outline: 3px solid rgba(var(--palm-rgb), 0.4);
   outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -5847,8 +5847,8 @@ html:has(.lp) {
   color: #17202a;
 }
 :root {
-  --btn-primary: var(--navy);
-  --btn-primary-text: #ffffff;
+  --btn-primary: var(--sun);
+  --btn-primary-text: var(--on-sun);
 }
 :root[data-theme="dark"] {
   --btn-primary: var(--accent);
@@ -6124,7 +6124,7 @@ html:has(.lp) {
   color: var(--ink);
 }
 .auth-tabs button:focus-visible {
-  outline: 3px solid rgba(67, 56, 202, 0.4);
+  outline: 3px solid rgba(var(--palm-rgb), 0.4);
   outline-offset: 1px;
 }
 .auth-tabs button:active {
@@ -6138,7 +6138,7 @@ html:has(.lp) {
   width: calc(50% - 4px);
   border-radius: 8px;
   background: var(--paper);
-  box-shadow: 0 1px 3px rgba(21, 22, 58, 0.12);
+  box-shadow: 0 1px 3px rgba(var(--umber-rgb), 0.12);
   transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1);
   view-transition-name: auth-tab;
 }
@@ -6371,12 +6371,11 @@ a.auth-submit {
    ================================================================ */
 .cl {
   /* The app's dark theme repaints --sand in navy; the landing page keeps the charte's sand. */
-  --sand: #f3ebdd;
   --c-bg: var(--sand);
   --c-ink: var(--umber);
   --c-soft: var(--soft);
-  --c-line: rgba(42, 27, 18, 0.25);
-  --c-nav: rgba(243, 235, 221, 0.9);
+  --c-line: rgba(var(--umber-rgb), 0.25);
+  --c-nav: rgba(var(--sand-rgb), 0.9);
   position: relative;
   isolation: isolate;
   overflow-x: clip;
@@ -6439,7 +6438,7 @@ a.auth-submit {
   padding: 16px 24px;
   background: var(--c-nav);
   backdrop-filter: blur(8px);
-  border-block-end: 1px solid rgba(42, 27, 18, 0.15);
+  border-block-end: 1px solid rgba(var(--umber-rgb), 0.15);
 }
 :root[data-theme="dark"] .cl-nav {
   border-color: rgba(243, 235, 221, 0.15);
@@ -6509,7 +6508,7 @@ a.auth-submit {
   border: 2px solid var(--umber);
   border-radius: 18px;
   background: var(--c-bg);
-  box-shadow: 0 20px 50px rgba(42, 27, 18, 0.18);
+  box-shadow: 0 20px 50px rgba(var(--umber-rgb), 0.18);
 }
 .cl-menu a {
   padding: 14px 16px;
@@ -6676,7 +6675,7 @@ a.auth-submit {
   border-radius: 18px;
   padding: 22px;
   margin-inline-end: 12%;
-  box-shadow: 0 26px 50px rgba(42, 27, 18, 0.2);
+  box-shadow: 0 26px 50px rgba(var(--umber-rgb), 0.2);
   font-size: 16px;
   line-height: 1.5;
   text-align: left;
@@ -6714,7 +6713,7 @@ a.auth-submit {
   color: var(--sand);
 }
 .cl-kpis .hi small {
-  color: rgba(243, 235, 221, 0.8);
+  color: rgba(var(--sand-rgb), 0.8);
 }
 .cl-bars {
   display: flex;
@@ -6726,7 +6725,7 @@ a.auth-submit {
 .cl-bars i {
   flex: 1;
   border-radius: 4px 4px 0 0;
-  background: rgba(42, 27, 18, 0.2);
+  background: rgba(var(--umber-rgb), 0.2);
   transform-origin: bottom;
   animation: cl-grow 0.9s ease backwards;
 }
@@ -6744,7 +6743,7 @@ a.auth-submit {
   align-items: center;
   font-size: 0.92rem;
   padding: 9px 0;
-  border-top: 1px solid rgba(42, 27, 18, 0.18);
+  border-top: 1px solid rgba(var(--umber-rgb), 0.18);
   animation: cl-fade 0.6s ease backwards;
 }
 @keyframes cl-fade {
@@ -6784,7 +6783,7 @@ a.auth-submit {
   border-radius: 999px;
   font-weight: 700;
   font-size: 0.85rem;
-  box-shadow: 0 12px 30px rgba(42, 27, 18, 0.3);
+  box-shadow: 0 12px 30px rgba(var(--umber-rgb), 0.3);
   animation: cl-bob 5s ease-in-out infinite;
 }
 .cl-note svg {
@@ -7087,7 +7086,7 @@ a.auth-submit {
 .cl .cl-band-text {
   margin-top: 18px;
   max-width: 30em;
-  color: rgba(243, 235, 221, 0.8);
+  color: rgba(var(--sand-rgb), 0.8);
 }
 .cl-tabs {
   display: inline-flex;
@@ -7095,7 +7094,7 @@ a.auth-submit {
   gap: 4px;
   padding: 4px;
   margin: 28px 0 18px;
-  border: 1.5px solid rgba(243, 235, 221, 0.35);
+  border: 1.5px solid rgba(var(--sand-rgb), 0.35);
   border-radius: 999px;
 }
 .cl-tabs button {
@@ -7113,7 +7112,7 @@ a.auth-submit {
     color 0.2s;
 }
 .cl-tabs button:not([aria-selected="true"]):hover {
-  background: rgba(243, 235, 221, 0.12);
+  background: rgba(var(--sand-rgb), 0.12);
 }
 .cl-tabs [aria-selected="true"] {
   background: var(--sun);
@@ -7149,7 +7148,7 @@ a.auth-submit {
   }
 }
 .cl .cl-save {
-  color: rgba(243, 235, 221, 0.8);
+  color: rgba(var(--sand-rgb), 0.8);
   margin-bottom: 30px;
 }
 .cl-band .cl-btn.primary {
@@ -7184,7 +7183,7 @@ a.auth-submit {
   gap: 12px;
   align-items: center;
   padding-bottom: 14px;
-  border-bottom: 1px solid rgba(243, 235, 221, 0.2);
+  border-bottom: 1px solid rgba(var(--sand-rgb), 0.2);
 }
 .cl-incl svg {
   color: var(--sun);
@@ -7193,7 +7192,7 @@ a.auth-submit {
 .cl .cl-extras {
   margin-top: 18px;
   font-size: 0.9rem;
-  color: rgba(243, 235, 221, 0.8);
+  color: rgba(var(--sand-rgb), 0.8);
 }
 
 .cl-faq {
@@ -7264,7 +7263,7 @@ a.auth-submit {
   border: 2px solid var(--umber);
   border-radius: 20px;
   padding: 30px;
-  box-shadow: 0 20px 50px rgba(42, 27, 18, 0.15);
+  box-shadow: 0 20px 50px rgba(var(--umber-rgb), 0.15);
   margin-inline-end: clamp(0px, 5.8vw, 100px);
 }
 :root[data-theme="dark"] .cl-card {
@@ -7285,7 +7284,7 @@ a.auth-submit {
   padding: 12px 14px;
   border: 1.5px solid var(--umber);
   border-radius: 10px;
-  background: #fff8ea;
+  background: var(--cream);
   color: var(--umber);
   min-width: 0;
 }
@@ -7362,29 +7361,28 @@ a.auth-submit {
    dark-theme overrides without !important.
    ================================================================ */
 :root:root .cs {
-  --sand: #f3ebdd;
-  --c-bg: #f3ebdd;
+  --c-bg: var(--sand);
   --c-ink: var(--umber);
-  --card: #f3ebdd;
+  --card: var(--sand);
   --ink: var(--umber);
   --ink-2: var(--umber);
-  --text: rgba(42, 27, 18, 0.8);
-  --muted: rgba(42, 27, 18, 0.72);
-  --muted-2: rgba(42, 27, 18, 0.55);
+  --text: rgba(var(--umber-rgb), 0.8);
+  --muted: rgba(var(--umber-rgb), 0.72);
+  --muted-2: rgba(var(--umber-rgb), 0.55);
   --lp-ink: var(--umber);
-  --lp-text: rgba(42, 27, 18, 0.72);
-  --border: rgba(42, 27, 18, 0.25);
-  --lp-line: rgba(42, 27, 18, 0.2);
-  --line: rgba(42, 27, 18, 0.18);
-  --surface-2: rgba(42, 27, 18, 0.05);
-  --paper: #f3ebdd;
-  --field-bg: #fff8ea;
+  --lp-text: rgba(var(--umber-rgb), 0.72);
+  --border: rgba(var(--umber-rgb), 0.25);
+  --lp-line: rgba(var(--umber-rgb), 0.2);
+  --line: rgba(var(--umber-rgb), 0.18);
+  --surface-2: rgba(var(--umber-rgb), 0.05);
+  --paper: var(--sand);
+  --field-bg: var(--cream);
   --accent: var(--palm);
-  --accent-soft: rgba(31, 107, 79, 0.12);
+  --accent-soft: rgba(var(--palm-rgb), 0.12);
   --accent-deep: var(--palm);
   --btn-primary: var(--sun);
   --btn-primary-text: var(--umber);
-  --shadow: 0 20px 50px rgba(42, 27, 18, 0.15);
+  --shadow: 0 20px 50px rgba(var(--umber-rgb), 0.15);
   background: var(--c-bg);
   color: var(--c-ink);
   font-family: var(--p-font);
@@ -7493,7 +7491,7 @@ a.auth-submit {
   padding: 10px 14px;
   border: 1.5px solid var(--umber);
   border-radius: 10px;
-  background: #fff8ea;
+  background: var(--cream);
   color: var(--umber);
   font-size: 16px;
   box-shadow: none;
@@ -7574,8 +7572,8 @@ a.auth-submit {
 /* Order form and legal pages: the charte nav, sand cards with an umber border */
 :root:root .cs .lp-header {
   max-width: none;
-  background: rgba(243, 235, 221, 0.9);
-  border-block-end: 1px solid rgba(42, 27, 18, 0.15);
+  background: rgba(var(--sand-rgb), 0.9);
+  border-block-end: 1px solid rgba(var(--umber-rgb), 0.15);
   backdrop-filter: blur(8px);
 }
 :root:root[data-theme="dark"] .cs .lp-header {
@@ -7597,7 +7595,7 @@ a.auth-submit {
 }
 :root:root .cs .lp-checkout .lp-method.active {
   border: 2px solid var(--c-ink);
-  background: rgba(242, 161, 4, 0.14);
+  background: rgba(var(--sun-rgb), 0.14);
 }
 :root:root .cs .lp-method input {
   accent-color: var(--umber);
@@ -7608,7 +7606,7 @@ a.auth-submit {
 }
 :root:root .cs .lp-next li {
   background: var(--umber);
-  color: rgba(243, 235, 221, 0.8);
+  color: rgba(var(--sand-rgb), 0.8);
 }
 :root:root[data-theme="dark"] .cs .lp-next li {
   background: rgba(243, 235, 221, 0.08);
@@ -7637,7 +7635,7 @@ a.auth-submit {
   color: var(--muted);
 }
 :root:root .cs select.field {
-  background-color: #fff8ea;
+  background-color: var(--cream);
 }
 @media (max-width: 520px) {
   :root:root .cs .auth-card {
@@ -7671,9 +7669,9 @@ a.auth-submit {
   --accent-soft: rgba(var(--palm-rgb), 0.12);
   --accent-deep: var(--palm);
   --navy: var(--umber);
-  --ok-bg: rgba(var(--paid-rgb), 0.14);
-  --ok-line: rgba(var(--paid-rgb), 0.45);
-  --ok-fg: var(--paid);
+  --ok-bg: rgba(var(--palm-rgb), 0.14);
+  --ok-line: rgba(var(--palm-rgb), 0.45);
+  --ok-fg: var(--palm);
   --warn-bg: rgba(var(--sun-rgb), 0.2);
   --warn-line: rgba(var(--sun-rgb), 0.7);
   --warn-fg: var(--umber);
@@ -7849,7 +7847,7 @@ a.auth-submit {
   border: 0;
 }
 :root:root .app-shell .toast-check {
-  background: var(--paid);
+  background: var(--palm);
   color: var(--sand);
 }
 :root:root .app-shell .toast button {
@@ -8125,8 +8123,8 @@ a.auth-submit {
   border: 1.5px solid var(--border);
 }
 :root:root .app-shell .setup-steps li.done {
-  background: rgba(var(--paid-rgb), 0.08);
-  border-color: var(--paid);
+  background: rgba(var(--palm-rgb), 0.08);
+  border-color: var(--palm);
 }
 :root:root .app-shell .setup-number {
   background: var(--sun);
@@ -8135,9 +8133,9 @@ a.auth-submit {
   font-family: var(--p-font);
 }
 :root:root .app-shell .setup-steps li.done .setup-number {
-  background: var(--paid);
+  background: var(--palm);
   color: var(--sand);
-  border-color: var(--paid);
+  border-color: var(--palm);
 }
 :root:root .app-shell .setup-cta {
   background: none;
@@ -8150,7 +8148,7 @@ a.auth-submit {
   color: var(--sand);
 }
 :root:root .app-shell .setup-done {
-  color: var(--paid);
+  color: var(--palm);
   font-family: var(--p-font);
 }
 
@@ -8220,12 +8218,12 @@ a.auth-submit {
   color: var(--umber);
 }
 :root:root .app-shell .eligibility-banner {
-  background: rgba(var(--paid-rgb), 0.1);
-  border-color: var(--paid);
+  background: rgba(var(--palm-rgb), 0.1);
+  border-color: var(--palm);
 }
 :root:root .app-shell .eligibility-banner strong,
 :root:root .app-shell .eligibility-banner span {
-  color: var(--paid);
+  color: var(--palm);
 }
 
 /* Statistics: palm for the current month, umber 20 % for the others, saffron for a loss */

@@ -26,7 +26,7 @@ const DEFAULT: Layout = {
     date: { on: true, x: 22, y: 86, size: 1.6 },
     number: { on: true, x: 78, y: 86, size: 1.6 },
   },
-  color: "#2a1b12",
+  color: "#102c51",
 };
 const clamp = (value: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, value)) * 10) / 10;
 

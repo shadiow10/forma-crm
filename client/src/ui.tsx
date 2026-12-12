@@ -63,13 +63,15 @@ export const downloadCSV = (filename: string, rows: (string | number | null)[][]
   URL.revokeObjectURL(url);
 };
 
-type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "purple";
+type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "purple" | "paid";
 // Charte status pills: paid = palm + sand, partial = saffron + umber, late/unpaid = umber + saffron,
 // anything else outlined. The label is always written: a state is never told by colour alone.
 const tones: Record<Tone, CSSProperties> = {
   // Neutral labels (payment method, plain states) wear a light palm tint, not a grey outline.
   neutral: { background: "rgba(var(--palm-rgb),.12)", color: "var(--palm)", boxShadow: "inset 0 0 0 1.5px rgba(var(--palm-rgb),.3)" },
-  success: { background: "var(--paid)", color: "var(--sand)" },
+  success: { background: "var(--palm)", color: "var(--sand)" },
+  // "Paid" is the same green whatever the school's colours, like the red of "unpaid".
+  paid: { background: "var(--paid)", color: "var(--sand)" },
   warning: { background: "var(--sun)", color: "var(--on-sun)" },
   // Exception to the charte (validated): alerts such as "Non payé" are brick red.
   danger: { background: "var(--alert)", color: "var(--cream)" },
@@ -81,7 +83,8 @@ export const Badge = ({ children, tone = "neutral", dot = false }: { children: R
 );
 
 export const statusTone = (status: string): Tone =>
-  ["Payé", "Terminé", "Ouvert"].includes(status) ? "success"
+  status === "Payé" ? "paid"
+    : ["Terminé", "Ouvert"].includes(status) ? "success"
     : ["Non payé", "Annulé", "Abandonné"].includes(status) ? "danger"
     : ["Partiel", "Complet"].includes(status) ? "warning"
     : status === "En cours" ? "info" : "neutral";
