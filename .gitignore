@@ -120,3 +120,6 @@ size-tmp.mjs
 # Database dumps: real student data, never commit
 backup*.sql
 *.dump
+
+# Claude Code skills installed for this project only (e.g. Cloudflare security-audit): kept local
+.claude/skills/
