@@ -50,19 +50,19 @@
   --sand: #eef3f9; /* charte: page background (~60 %) */
   /* Charte Classtra: four colours, no more. Shades are transparencies of these four. */
   --umber: #102c51; /* text, dark surfaces, borders (~25 %) */
-  --sun: #ffb703; /* the primary action, accents (~10 %): always a fill with umber text */
+  --sun: #e88f21; /* the primary action, accents (~10 %): always a fill with umber text */
   --palm: #1d4f91; /* reassurance, icons, "paid" (~5 %) */
   /* The same colours for transparencies, plus the shades that only differ from the four above when
      a school picks its own colours: lib/colors.ts then writes all of these on <html>. */
   --cream: #f8fafd; /* cards, fields, paper */
   --deep: #1d4f91; /* filled boxes: the current page, the key figure */
   --on-sun: #102c51; /* text on saffron */
-  --sun-light: #ffb703; /* saffron on a filled box */
+  --sun-light: #f0b771; /* saffron on a filled box */
   --sand-rgb: 238, 243, 249;
   --cream-rgb: 248, 250, 253;
   --umber-rgb: 16, 44, 81;
   --palm-rgb: 29, 79, 145;
-  --sun-rgb: 255, 183, 3;
+  --sun-rgb: 232, 143, 33;
   --paid: #1f6b4f; /* "paid" and "present": the same green in every school */
   --paid-rgb: 31, 107, 79;
   --alert: #b23a2b; /* exception (validated): alerts only — unpaid, late, cancelled */
