@@ -36,9 +36,19 @@ assert.ok(contrast(navyGold.background, "#ffffff") < 1.2, "pale background");
 // Mostly yellow, a little dark green: the darker one is the main colour.
 const yellowGreen = logoColors(logo(["#ffd400", 500], ["#0f5132", 120]));
 assert.ok(yellowGreen && hue(yellowGreen.main) === "green", JSON.stringify(yellowGreen));
-// One hue only (red): an accent is made up. Transparent pixels are left out.
+// Every colour given must be in the logo (within a few shades): nothing is made up.
+const distance = (x, y) => Math.hypot(...[1, 3, 5].map((at) => parseInt(x.slice(at, at + 2), 16) - parseInt(y.slice(at, at + 2), 16)));
+const inLogo = (found, ...colors) => [found.main, found.accent].every((color) => colors.some((real) => distance(color, real) <= 12));
+assert.ok(inLogo(navyGold, "#1d3c78", "#e0a91c") && inLogo(yellowGreen, "#ffd400", "#0f5132"), JSON.stringify([navyGold, yellowGreen]));
+// One hue only (red): no other hue is invented, the accent stays the logo's red. Transparent pixels are left out.
 const red = logoColors(logo(["#c62828", 300], ["#00ff00", 900, 0]));
-assert.ok(red && hue(red.main) === "red" && red.accent !== red.main && hue(red.accent) !== "red", JSON.stringify(red));
+assert.ok(red && inLogo(red, "#c62828"), JSON.stringify(red));
+// Two blues (navy and sky): both are kept as they are, not blended into a middle blue.
+const blues = logoColors(logo(["#ffffff", 400], ["#14285a", 200], ["#4aa3df", 150]));
+assert.ok(blues && blues.main !== blues.accent && inLogo(blues, "#14285a", "#4aa3df"), JSON.stringify(blues));
+// Red and yellow with soft edges between them: the orange of the edges is not a colour of the logo.
+const edges = logoColors(logo(["#ffffff", 400], ["#c62828", 250], ["#ffd400", 120], ["#d24a22", 6], ["#dd6a1e", 6], ["#e88c18", 6], ["#f2ae10", 6], ["#e2441c", 5], ["#f09a14", 5]));
+assert.ok(edges && inLogo(edges, "#c62828", "#ffd400"), JSON.stringify(edges));
 // Black and white, empty, all transparent: nothing to read.
 for (const none of [logo(["#000000", 200], ["#ffffff", 200], ["#888888", 50]), [], logo(["#ff0000", 10, 0])]) assert.equal(logoColors(none), null);
 console.log(`${checked} colour choices stay readable; logo colours read`);

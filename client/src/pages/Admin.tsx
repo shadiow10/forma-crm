@@ -222,11 +222,13 @@ function useLogoColors(path: string | null) {
     image.onload = () => {
       if (!live) return;
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 64;
+      canvas.width = canvas.height = 96;
       const context = canvas.getContext("2d", { willReadFrequently: true });
       if (!context) return setColors(null);
-      context.drawImage(image, 0, 0, 64, 64);
-      const found = logoColors(context.getImageData(0, 0, 64, 64).data);
+      // Real pixels of the logo, not blends of neighbours made by shrinking it.
+      context.imageSmoothingEnabled = false;
+      context.drawImage(image, 0, 0, 96, 96);
+      const found = logoColors(context.getImageData(0, 0, 96, 96).data);
       setColors(found ? formatColors(found) : null);
     };
     image.onerror = () => { if (live) setColors(null); };

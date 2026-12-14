@@ -56,10 +56,13 @@ export const applyColors = (colors: SchoolColors | null) => {
   }
 };
 
-// Three colours read from the school's logo (its pixels as RGBA, any size). White, grey and black
-// are left out (a JPG's background, the text of the logo); the two most present hues, at least
-// 40° apart, become the main colour and the accent, and the background is a pale tint of the main.
-// A logo with one hue gets the opposite hue as accent; one with no hue at all gives null.
+// Three colours read from the school's logo (its pixels as RGBA, any size), all taken from the logo
+// itself: nothing is made up. White, grey and black are left out (a JPG's background, the text of the
+// logo). Pixels of nearly the same colour are counted together, and each group keeps the colour it has
+// most often, not an average, so two blues stay two blues and the soft edges between two colours (an
+// orange between red and yellow) are too few to count. The most present colour is the main one, the
+// next clearly different one the accent; a logo with one colour gets it for both. The background is a
+// pale tint of the main colour. A logo with no colour at all gives null.
 const hsl = ([r, g, b]: Rgb) => {
   const [x, y, z] = [r / 255, g / 255, b / 255];
   const max = Math.max(x, y, z), min = Math.min(x, y, z), light = (max + min) / 2, chroma = max - min;
@@ -67,34 +70,43 @@ const hsl = ([r, g, b]: Rgb) => {
   const hue = max === x ? ((y - z) / chroma + 6) % 6 : max === y ? (z - x) / chroma + 2 : (x - y) / chroma + 4;
   return [hue * 60, chroma / (1 - Math.abs(2 * light - 1)), light];
 };
-const fromHsl = (hue: number, sat: number, light: number): Rgb => {
-  const k = (n: number) => (n + hue / 30) % 12, a = sat * Math.min(light, 1 - light);
-  return [0, 8, 4].map((n) => 255 * (light - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
-};
-const BINS = 24;
+const near = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 export const logoColors = (pixels: ArrayLike<number>): SchoolColors | null => {
-  const bins = Array.from({ length: BINS }, () => ({ weight: 0, sum: [0, 0, 0] }));
-  let opaque = 0;
+  // Same colour to within 8 steps per channel: one bucket, holding the average of its own pixels.
+  const buckets = new Map<number, { count: number; sum: number[] }>();
+  let colored = 0;
   for (let at = 0; at + 3 < pixels.length; at += 4) {
     if (pixels[at + 3] < 128) continue;
-    opaque++;
     const color = [pixels[at], pixels[at + 1], pixels[at + 2]];
-    const [hue, sat, light] = hsl(color);
+    const [, sat, light] = hsl(color);
     if (sat < 0.25 || light < 0.1 || light > 0.93) continue; // white, grey, black
-    const bin = bins[Math.floor(hue / (360 / BINS)) % BINS];
-    bin.weight += sat;
-    color.forEach((part, i) => { bin.sum[i] += part * sat; });
+    colored++;
+    const key = (color[0] >> 3) << 10 | (color[1] >> 3) << 5 | color[2] >> 3;
+    const bucket = buckets.get(key) ?? { count: 0, sum: [0, 0, 0] };
+    bucket.count++;
+    color.forEach((part, i) => { bucket.sum[i] += part; });
+    buckets.set(key, bucket);
   }
-  const found = bins.filter((bin) => bin.weight >= opaque * 0.01 && bin.weight > 0)
-    .map((bin) => ({ weight: bin.weight, color: bin.sum.map((part) => part / bin.weight) }))
-    .sort((a, b) => b.weight - a.weight);
+  if (!colored) return null;
+  // The busiest buckets first; a quieter one close to a group (a shade of it) joins that group, which
+  // keeps the busiest bucket's colour: a colour the logo really has.
+  const groups: { count: number; color: Rgb }[] = [];
+  for (const bucket of [...buckets.values()].sort((a, b) => b.count - a.count)) {
+    const color = bucket.sum.map((part) => part / bucket.count);
+    const group = groups.find((item) => near(item.color, color) <= 48);
+    if (group) group.count += bucket.count; else groups.push({ count: bucket.count, color });
+  }
+  // A colour counts when it covers at least 4% of the logo's coloured part.
+  const found = groups.filter((group) => group.count >= colored * 0.04).sort((a, b) => b.count - a.count);
   if (!found.length) return null;
-  const apart = (a: Rgb, b: Rgb) => { const d = Math.abs(hsl(a)[0] - hsl(b)[0]); return Math.min(d, 360 - d) >= 40; };
+  const distinct = (a: Rgb, b: Rgb) => {
+    const [x, y] = [hsl(a), hsl(b)], turn = Math.abs(x[0] - y[0]);
+    return Math.min(turn, 360 - turn) >= 30 || Math.abs(x[2] - y[2]) >= 0.2;
+  };
   let main = found[0].color;
-  let accent = found.find((item) => apart(item.color, main))?.color;
-  if (!accent) { const [hue] = hsl(main); accent = fromHsl((hue + 180) % 360, 0.85, 0.55); }
+  let accent = found.find((group) => distinct(group.color, main))?.color ?? main;
   // The main colour fills the menu and the titles: of the two, the darker one takes it.
-  else if (luminance(main) > 0.3 && luminance(accent) < luminance(main)) [main, accent] = [accent, main];
+  if (luminance(main) > 0.3 && luminance(accent) < luminance(main)) [main, accent] = [accent, main];
   return { main: hex(main), accent: hex(accent), background: hex(mix(main, WHITE, 0.9)) };
 };
 
