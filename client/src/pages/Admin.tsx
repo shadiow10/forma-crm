@@ -137,7 +137,7 @@ export function Settings({ userId, signedInAs, onSignOut, tab }: { userId: strin
 function SchoolSettings() {
   const t = useAppT();
   const s = t.settings;
-  const { school, save, subscription, notify, blocked } = useData();
+  const { school, save, subscription, notify, blocked, ask } = useData();
   const logo = useSignedUrl(school.logo_path);
   const [uploading, setUploading] = useState(false);
   // <school>/0/logo-….png: a new file each time, the old one removed once the school points to the new one.
@@ -151,6 +151,15 @@ function SchoolSettings() {
     const old = school.logo_path;
     const ok = await save(() => supabase.from("schools").update({ logo_path: path }).eq("id", school.id), s.logoSaved);
     await supabase.storage.from(BUCKET).remove([ok ? old : path].filter((item): item is string => Boolean(item)));
+    setUploading(false);
+  };
+  // The school stops pointing to it first; the file goes only once that is saved.
+  const removeLogo = async () => {
+    const old = school.logo_path;
+    if (!old || blocked()) return;
+    if (!await ask({ title: s.logoRemoveTitle, text: s.logoRemoveText, confirmLabel: t.common.remove, icon: "trash", danger: true })) return;
+    setUploading(true);
+    if (await save(() => supabase.from("schools").update({ logo_path: null }).eq("id", school.id), s.logoRemoved)) await supabase.storage.from(BUCKET).remove([old]);
     setUploading(false);
   };
   const [values, setValues] = useState({ name: school.name, phone: school.phone ?? "", email: school.email ?? "", address: school.address ?? "", currency: school.currency });
@@ -178,8 +187,11 @@ function SchoolSettings() {
       <div className="settings-logo">
         <span className="settings-logo-box">{logo ? <img src={logo} alt={s.logo} /> : <Icon name="building" size={20} />}</span>
         <div><strong>{s.logo}</strong><span className="form-hint">{s.logoHint}</span></div>
-        <label className="button small" style={{ ...variants.outline, cursor: "pointer", opacity: uploading ? 0.5 : 1 }}>{school.logo_path ? s.logoChange : s.logoAdd}
-          <input type="file" hidden accept="image/png,image/jpeg" disabled={uploading} onChange={(event) => { void uploadLogo(event.target.files?.[0]); event.target.value = ""; }} /></label>
+        <div className="settings-logo-actions">
+          <label className="button small" style={{ ...variants.outline, cursor: "pointer", opacity: uploading ? 0.5 : 1 }}>{school.logo_path ? s.logoChange : s.logoAdd}
+            <input type="file" hidden accept="image/png,image/jpeg" disabled={uploading} onChange={(event) => { void uploadLogo(event.target.files?.[0]); event.target.value = ""; }} /></label>
+          {school.logo_path && <button type="button" className="settings-logo-remove" disabled={uploading} onClick={() => void removeLogo()}><Icon name="trash" size={14} /> {t.common.remove}</button>}
+        </div>
       </div>
       <p className="form-hint">{s.hint(school.slug)}</p>
       {school.paid_until && <p className="form-hint"><Icon name="calendar" size={13} /> {s.subscription(school.billing === "trial" ? s.trial : school.billing === "yearly" ? s.yearly : school.billing === "semester" ? s.semester : s.monthly, subscription.state === "frozen" ? s.expired : s.valid, formatDate(school.paid_until))}</p>}

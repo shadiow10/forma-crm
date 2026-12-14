@@ -11222,6 +11222,34 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 :root:root .app-shell .settings-logo {
   margin: 20px 0 18px;
 }
+.settings-logo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
+}
+:root:root .app-shell .settings-logo-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--p-red-deep);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+:root:root .app-shell .settings-logo-remove:hover {
+  text-decoration: underline;
+}
+:root:root .app-shell .settings-logo-remove:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 :root:root .app-shell .settings-logo + .form-hint {
   margin-top: 0;
 }
