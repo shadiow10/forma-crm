@@ -3,7 +3,7 @@ import { EXTRA_PACKS, PLANS, TRIAL_DAYS } from "./lib/plans";
 import type { PlanId } from "./lib/plans";
 import { supabase } from "./lib/supabase";
 import { isLeaked } from "./Login";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, MouseEvent, ReactNode } from "react";
 import { LangPicker, money, useLang, usePage, useT } from "./i18n";
 import { WILAYAS } from "./lib/wilayas";
 import type { Copy } from "./i18n";
@@ -124,6 +124,23 @@ function useActiveSection() {
   return active;
 }
 
+// While the page scrolls the nav bars slide away; they come back once scrolling stops.
+function useScrolling() {
+  const [scrolling, setScrolling] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const onScroll = () => {
+      window.clearTimeout(timer);
+      setScrolling(window.scrollY > 80);
+      timer = window.setTimeout(() => setScrolling(false), 250);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); window.clearTimeout(timer); };
+  }, []);
+  return scrolling;
+}
+const NAV_ICONS: IconName[] = ["grid", "users", "wallet", "info"];
+
 // A problem struck through in saffron, then its answer slides in (charte, section 13).
 function Row({ icon, problem, solution }: { icon: IconName; problem: string; solution: string }) {
   const [ref, seen] = useInView<HTMLDivElement>();
@@ -139,6 +156,15 @@ export function Landing() {
   const page = usePage();
   const active = useActiveSection();
   const [menuOpen, setMenuOpen] = useState(false);
+  const hidden = useScrolling() && !menuOpen;
+  // The logo goes back to the top of this page instead of reloading it.
+  const toTop = (event: MouseEvent) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    setMenuOpen(false);
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   useEffect(() => {
     if (!menuOpen) return;
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
@@ -151,19 +177,30 @@ export function Landing() {
   const navLabels = [t.nav.features, t.nav.roles, t.nav.pricing, t.nav.faq];
   return <div className="lp cl" {...page}>
     <Bg dark={dark} />
-    <header className="cl-nav">
-      <a href="/" className="cl-home" aria-label="Classtra"><Logo onDark={dark} /></a>
+    <header className={`cl-nav ${hidden ? "hide" : ""}`}>
+      <a href="/" className="cl-home" aria-label="Classtra" onClick={toTop}><Logo onDark={dark} /></a>
       <nav className="cl-links" aria-label={t.sections}>{NAV.map((id, index) => <a key={id} href={`#${id}`} className={active === id ? "active" : ""}>{navLabels[index]}</a>)}</nav>
       <div className="cl-end">
         <Prefs />
         <a className="cl-btn outline" href="/connexion">{t.signIn}</a>
-        <button className="cl-burger" type="button" aria-label={t.menu} aria-expanded={menuOpen} aria-controls="lp-menu" onClick={() => setMenuOpen(!menuOpen)}><Icon key={menuOpen ? "close" : "menu"} name={menuOpen ? "close" : "menu"} size={20} className="icon-swap" /></button>
       </div>
-      {menuOpen && <nav id="lp-menu" className="cl-menu" aria-label={t.menu}>
-        {NAV.map((id, index) => <a key={id} href={`#${id}`} onClick={() => setMenuOpen(false)}>{navLabels[index]}</a>)}
-        <Prefs />
-      </nav>}
     </header>
+    {/* Phones and tablets: the four sections always one tap away at the bottom, like the dashboard; "Menu" holds language, theme and the trial. */}
+    <nav className={`cl-tabbar ${hidden ? "hide" : ""}`} aria-label={t.sections}>
+      {NAV.map((id, index) => <a key={id} href={`#${id}`} className={active === id ? "active" : ""} aria-current={active === id ? "location" : undefined} onClick={() => setMenuOpen(false)}>
+        <Icon name={NAV_ICONS[index]} size={22} /><span>{navLabels[index]}</span>
+      </a>)}
+      <button type="button" className={menuOpen ? "active" : ""} aria-expanded={menuOpen} aria-controls="lp-menu" onClick={() => setMenuOpen(!menuOpen)}>
+        <Icon key={menuOpen ? "close" : "menu"} name={menuOpen ? "close" : "menu"} size={22} className="icon-swap" /><span>{t.menu}</span>
+      </button>
+    </nav>
+    {menuOpen && <>
+      <div className="cl-menu-veil" onClick={() => setMenuOpen(false)} />
+      <div id="lp-menu" className="cl-menu" role="dialog" aria-label={t.menu}>
+        <Prefs />
+        <a className="cl-btn primary" href="/essai">{t.trial.cta}<Icon name="arrow" size={18} /></a>
+      </div>
+    </>}
 
     <main>
       <section className="cl-wrap cl-hero">
