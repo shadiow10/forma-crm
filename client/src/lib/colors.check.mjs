@@ -1,7 +1,7 @@
 // node client/src/lib/colors.check.mjs — whatever three colours a director picks, text stays readable.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CLASSTRA, contrast, formatColors, parseColors, shadeHexes } from "./colors.ts";
+import { CLASSTRA, contrast, formatColors, logoColors, parseColors, shadeHexes } from "./colors.ts";
 
 const steps = ["00", "40", "80", "c0", "ff"];
 const all = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)));
@@ -26,4 +26,19 @@ const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
 for (const [name, value] of Object.entries(shadeHexes(CLASSTRA))) assert.equal(css.match(new RegExp(`\\s--${name}: ([^;]+);`))[1], value, `--${name} in index.css`);
 assert.deepEqual(parseColors(formatColors(CLASSTRA)), CLASSTRA);
 for (const bad of [null, undefined, "", "red", "#fff,#000,#fff", `${formatColors(CLASSTRA)};x`]) assert.equal(parseColors(bad), null);
-console.log(`${checked} colour choices stay readable`);
+// Colours read from a logo: pixels as RGBA.
+const logo = (...parts) => parts.flatMap(([color, count, alpha = 255]) => Array.from({ length: count }, () => [...[1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)), alpha]).flat());
+const hue = (color) => { const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)); return r >= g && r >= b ? "red" : g >= b ? "green" : "blue"; };
+// Navy emblem and gold ring on white (a JPG), with black text: navy main, gold accent.
+const navyGold = logoColors(logo(["#ffffff", 600], ["#000000", 100], ["#1d3c78", 200], ["#e0a91c", 80]));
+assert.ok(navyGold && hue(navyGold.main) === "blue" && contrast(navyGold.main, "#ffffff") > 8 && contrast(navyGold.accent, "#000000") > 8, JSON.stringify(navyGold));
+assert.ok(contrast(navyGold.background, "#ffffff") < 1.2, "pale background");
+// Mostly yellow, a little dark green: the darker one is the main colour.
+const yellowGreen = logoColors(logo(["#ffd400", 500], ["#0f5132", 120]));
+assert.ok(yellowGreen && hue(yellowGreen.main) === "green", JSON.stringify(yellowGreen));
+// One hue only (red): an accent is made up. Transparent pixels are left out.
+const red = logoColors(logo(["#c62828", 300], ["#00ff00", 900, 0]));
+assert.ok(red && hue(red.main) === "red" && red.accent !== red.main && hue(red.accent) !== "red", JSON.stringify(red));
+// Black and white, empty, all transparent: nothing to read.
+for (const none of [logo(["#000000", 200], ["#ffffff", 200], ["#888888", 50]), [], logo(["#ff0000", 10, 0])]) assert.equal(logoColors(none), null);
+console.log(`${checked} colour choices stay readable; logo colours read`);

@@ -56,6 +56,48 @@ export const applyColors = (colors: SchoolColors | null) => {
   }
 };
 
+// Three colours read from the school's logo (its pixels as RGBA, any size). White, grey and black
+// are left out (a JPG's background, the text of the logo); the two most present hues, at least
+// 40° apart, become the main colour and the accent, and the background is a pale tint of the main.
+// A logo with one hue gets the opposite hue as accent; one with no hue at all gives null.
+const hsl = ([r, g, b]: Rgb) => {
+  const [x, y, z] = [r / 255, g / 255, b / 255];
+  const max = Math.max(x, y, z), min = Math.min(x, y, z), light = (max + min) / 2, chroma = max - min;
+  if (!chroma) return [0, 0, light];
+  const hue = max === x ? ((y - z) / chroma + 6) % 6 : max === y ? (z - x) / chroma + 2 : (x - y) / chroma + 4;
+  return [hue * 60, chroma / (1 - Math.abs(2 * light - 1)), light];
+};
+const fromHsl = (hue: number, sat: number, light: number): Rgb => {
+  const k = (n: number) => (n + hue / 30) % 12, a = sat * Math.min(light, 1 - light);
+  return [0, 8, 4].map((n) => 255 * (light - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+};
+const BINS = 24;
+export const logoColors = (pixels: ArrayLike<number>): SchoolColors | null => {
+  const bins = Array.from({ length: BINS }, () => ({ weight: 0, sum: [0, 0, 0] }));
+  let opaque = 0;
+  for (let at = 0; at + 3 < pixels.length; at += 4) {
+    if (pixels[at + 3] < 128) continue;
+    opaque++;
+    const color = [pixels[at], pixels[at + 1], pixels[at + 2]];
+    const [hue, sat, light] = hsl(color);
+    if (sat < 0.25 || light < 0.1 || light > 0.93) continue; // white, grey, black
+    const bin = bins[Math.floor(hue / (360 / BINS)) % BINS];
+    bin.weight += sat;
+    color.forEach((part, i) => { bin.sum[i] += part * sat; });
+  }
+  const found = bins.filter((bin) => bin.weight >= opaque * 0.01 && bin.weight > 0)
+    .map((bin) => ({ weight: bin.weight, color: bin.sum.map((part) => part / bin.weight) }))
+    .sort((a, b) => b.weight - a.weight);
+  if (!found.length) return null;
+  const apart = (a: Rgb, b: Rgb) => { const d = Math.abs(hsl(a)[0] - hsl(b)[0]); return Math.min(d, 360 - d) >= 40; };
+  let main = found[0].color;
+  let accent = found.find((item) => apart(item.color, main))?.color;
+  if (!accent) { const [hue] = hsl(main); accent = fromHsl((hue + 180) % 360, 0.85, 0.55); }
+  // The main colour fills the menu and the titles: of the two, the darker one takes it.
+  else if (luminance(main) > 0.3 && luminance(accent) < luminance(main)) [main, accent] = [accent, main];
+  return { main: hex(main), accent: hex(accent), background: hex(mix(main, WHITE, 0.9)) };
+};
+
 // Remembered on the device, so the next visit opens in the school's colours before its data arrives.
 const KEY = "classtra-colors-";
 export const rememberedColors = (schoolId: number) => { try { return localStorage.getItem(KEY + schoolId); } catch { return null; } };

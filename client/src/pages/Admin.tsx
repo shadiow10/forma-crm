@@ -9,7 +9,7 @@ import { friendlyError, useData } from "../data";
 import { LANGS } from "../i18n";
 import { locale, setLang, useLang } from "../lang";
 import type { Lang } from "../lang";
-import { CLASSTRA, formatColors, parseColors } from "../lib/colors";
+import { CLASSTRA, formatColors, logoColors, parseColors } from "../lib/colors";
 import type { SchoolColors as Colors } from "../lib/colors";
 import { EXTRA_PACKS, PLANS } from "../lib/plans";
 import type { PlanId } from "../lib/plans";
@@ -198,10 +198,38 @@ const COLOR_IDEAS: { key: "default" | "sahara" | "ruby" | "violet" | "slate"; co
   { key: "violet", colors: { main: "#5b3a9e", accent: "#f2b84b", background: "#f4f1fa" } },
   { key: "slate", colors: { main: "#334155", accent: "#38bdf8", background: "#f5f7fa" } },
 ];
+// The logo's own colours (lib/colors.ts logoColors), read from a small copy of it in the browser.
+// undefined while it loads, null when there is no logo or it has no colour to read.
+function useLogoColors(path: string | null) {
+  const url = useSignedUrl(path);
+  const [colors, setColors] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!url) { setColors(url === null ? null : undefined); return; }
+    let live = true;
+    const image = new Image();
+    image.onload = () => {
+      if (!live) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 64;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) return setColors(null);
+      context.drawImage(image, 0, 0, 64, 64);
+      const found = logoColors(context.getImageData(0, 0, 64, 64).data);
+      setColors(found ? formatColors(found) : null);
+    };
+    image.onerror = () => { if (live) setColors(null); };
+    image.src = url;
+    return () => { live = false; };
+  }, [url]);
+  return { url, colors };
+}
+
 function SchoolColors() {
   const t = useAppT();
   const s = t.settings;
   const { school, save, tryColors } = useData();
+  const fromLogo = useLogoColors(school.logo_path);
+  const logoIdea = parseColors(fromLogo.colors);
   const stored = school.colors;
   const [draft, setDraft] = useState<string | null>(stored ?? null);
   const [busy, setBusy] = useState(false);
@@ -228,6 +256,13 @@ function SchoolColors() {
     </div>
     <h4 className="pack-title">{s.colorIdeas}</h4>
     <div className="color-ideas" role="group" aria-label={s.colorIdeas}>
+      <button type="button" className={`color-logo${logoIdea && draft === fromLogo.colors ? " active" : ""}`} aria-pressed={Boolean(logoIdea) && draft === fromLogo.colors}
+        disabled={!logoIdea} title={logoIdea ? undefined : fromLogo.colors === undefined ? t.common.loading : !school.logo_path ? s.colorLogoNone : s.colorLogoBlank}
+        onClick={() => { if (fromLogo.colors) setDraft(fromLogo.colors); }}>
+        {fromLogo.url ? <img src={fromLogo.url} alt="" /> : <Icon name="building" size={14} />}
+        {logoIdea && <span className="color-dots" aria-hidden="true">{[logoIdea.main, logoIdea.accent, logoIdea.background].map((color, i) => <i key={i} style={{ background: color }} />)}</span>}
+        {s.colorLogo}
+      </button>
       {COLOR_IDEAS.map((idea) => {
         const value = idea.key === "default" ? null : formatColors(idea.colors);
         return <button type="button" key={idea.key} className={draft === value ? "active" : ""} aria-pressed={draft === value} onClick={() => setDraft(value)}>
@@ -235,6 +270,7 @@ function SchoolColors() {
         </button>;
       })}
     </div>
+    {fromLogo.colors === null && <p className="form-hint">{!school.logo_path ? s.colorLogoNone : s.colorLogoBlank}</p>}
     <p className="form-hint">{s.colorsAuto}</p>
     {changed && <p className="form-hint color-unsaved" role="status"><Icon name="warning" size={13} /> {s.colorsUnsaved}</p>}
     <div className="color-actions">
