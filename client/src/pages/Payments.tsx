@@ -157,9 +157,9 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
         <RecordList label={isSoutien ? t.so.tabThisMonth : p.tabMonthly}>{moreMonthly.visible.map((row) => <RecordCard key={row.enrollment.id} title={row.student?.full_name ?? "—"}
           onOpen={row.student ? () => openStudent(row.student!.id) : undefined} openLabel={t.simple.open}
           lines={[`${courseName(row.enrollment.course_id)} · ${p.colMonthly} : ${money(row.fee)}`,
-            row.monthly ? <>{t.so.month(row.current)} <Badge tone={row.state === "paid" ? "success" : row.state === "partly" ? "warning" : "danger"}>{row.state === "paid" ? t.so.paidOk : row.state === "partly" ? t.so.partly : t.so.notPaid}</Badge></> : p.monthOf(row.current, row.months),
+            row.monthly ? <>{t.so.month(row.current)} <Badge tone={row.state === "paid" ? "paid" : row.state === "partly" ? "warning" : "danger"}>{row.state === "paid" ? t.so.paidOk : row.state === "partly" ? t.so.partly : t.so.notPaid}</Badge></> : p.monthOf(row.current, row.months),
             `${p.colDue} : ${money(row.due)} · ${t.common.paid} : ${money(row.paid)}`]}
-          extra={row.behind ? <span className="record-amount"><small>{p.colBehind}</small><strong className="money-due">{money(row.behind)}</strong></span> : <Badge tone="success">{p.upToDate}</Badge>}
+          extra={row.behind ? <span className="record-amount"><small>{p.colBehind}</small><strong className="money-due">{money(row.behind)}</strong></span> : <Badge tone="paid">{p.upToDate}</Badge>}
           actions={row.behind > 0 ? <Button variant="outline" icon="wallet" onClick={() => setRecording({ enrollmentId: row.enrollment.id })}>{p.collect}</Button> : undefined} />)}</RecordList>
         {moreMonthly.button}
       </> : <EmptyState title={search ? p.emptySearch : p.emptyMonthly} text={search ? "" : p.emptyMonthlyText} />

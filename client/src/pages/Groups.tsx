@@ -7,7 +7,7 @@ import type { Group } from "../lib/queries";
 import { plannedSessions } from "../lib/finance";
 import { supabase } from "../lib/supabase";
 import { Drawer, useShowMore } from "../appUI";
-import { Badge, Button, COLORS, DAYS, tint, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, clampPercent, formatTime, initialsBadge, percent, statusTone, todayISO } from "../ui";
+import { Badge, Button, COLORS, DAYS, tint, tintSoft, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, clampPercent, formatTime, initialsBadge, percent, statusTone, todayISO } from "../ui";
 import { GroupForm } from "./forms";
 
 export const groupStatus = (group: Group, count: number) => (group.status === "Annulé" ? "Annulé" : count >= group.capacity ? "Complet" : "Ouvert");
@@ -243,7 +243,7 @@ export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
               const { from, to } = span(group);
               const top = clampPercent(((from - GRID_START) / GRID_HOURS) * 100);
               const height = Math.max(8, clampPercent(((to - GRID_START) / GRID_HOURS) * 100) - top);
-              return <div className="calendar-event" key={group.id} style={{ top: `${top}%`, height: `${height}%`, insetInlineStart: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)`, background: `${tint(group.color)}1f`, borderInlineStartColor: tint(group.color) }} onClick={() => openGroup(group.id)} title={group.name}>
+              return <div className="calendar-event" key={group.id} style={{ top: `${top}%`, height: `${height}%`, insetInlineStart: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)`, background: tintSoft(group.color, 12), borderInlineStartColor: tint(group.color) }} onClick={() => openGroup(group.id)} title={group.name}>
                 <strong>{group.name.split(" — ")[0]}</strong><span>{timeRange(group, t.common.noTime)} · {group.room || "—"}</span>
               </div>;
             })}

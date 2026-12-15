@@ -13,8 +13,11 @@ export default function Bg({ dark = false }: { dark?: boolean }) {
     if (!ctx) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const dpr = Math.min(devicePixelRatio, 2);
-    const line = dark ? "rgba(243,235,221,.07)" : "rgba(42,27,18,.075)";
-    const grain = dark ? "rgba(243,235,221,.22)" : "rgba(42,27,18,.22)";
+    // The stylesheet's colours: a canvas cannot read var() itself.
+    const tone = (name: string, alpha: number) => `rgba(${getComputedStyle(document.documentElement).getPropertyValue(`--${name}-rgb`)}, ${alpha})`;
+    const line = dark ? tone("sand", 0.07) : tone("umber", 0.075);
+    const grain = tone(dark ? "sand" : "umber", 0.22);
+    const accent = tone("sun", 0.3);
     let w = 0, h = 0, raf = 0;
     const grains = Array.from({ length: 36 }, () => ({ x: Math.random(), y: Math.random(), v: Math.random() * 0.00006 + 0.00002, p: Math.random() * 6 }));
     const draw = (t: number) => {
@@ -26,7 +29,7 @@ export default function Bg({ dark = false }: { dark?: boolean }) {
         ctx.beginPath();
         for (let px = 0; px <= w + 14; px += 14) ctx.lineTo(px, y0 + 12 * Math.sin(px * 0.0045 + t * 0.00025 + i * 0.45) + 7 * Math.sin(px * 0.012 - t * 0.0004 + i * 1.3));
         const sun = i % 6 === 0;
-        ctx.strokeStyle = sun ? "rgba(242,161,4,.3)" : line;
+        ctx.strokeStyle = sun ? accent : line;
         ctx.lineWidth = sun ? 1.6 : 1.2;
         ctx.stroke();
       }

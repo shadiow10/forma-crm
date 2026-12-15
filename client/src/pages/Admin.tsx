@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { ROLES } from "../auth";
 import type { Role } from "../auth";
 import { label as labelOf, useAppT } from "../appCopy";
@@ -8,6 +9,8 @@ import { friendlyError, useData } from "../data";
 import { LANGS } from "../i18n";
 import { locale, setLang, useLang } from "../lang";
 import type { Lang } from "../lang";
+import { CLASSTRA, formatColors, logoColors, parseColors } from "../lib/colors";
+import type { SchoolColors as Colors } from "../lib/colors";
 import { EXTRA_PACKS, PLANS } from "../lib/plans";
 import type { PlanId } from "../lib/plans";
 import type { MemberRow } from "../lib/queries";
@@ -17,6 +20,7 @@ import { supabase } from "../lib/supabase";
 import { FormModal, ShowMore } from "../appUI";
 import { Badge, Button, COLORS, EmptyState, Icon, PageHeader, Panel, formatDate, initialsBadge, todayISO, variants } from "../ui";
 import type { IconName } from "../ui";
+import { OwnCertificate, useOwnCertificate } from "./OwnCertificate";
 import { BUCKET, shrinkImage, useSignedUrl } from "./StudentCard";
 
 // ---------------------------------------------------------------- Certificates
@@ -24,7 +28,7 @@ import { BUCKET, shrinkImage, useSignedUrl } from "./StudentCard";
 export function Certificates() {
   const t = useAppT();
   const c = t.certificates;
-  const { enrollments, studentById, courses, balanceOf, attendanceRate, school, me } = useData();
+  const { enrollments, studentById, courses, balanceOf, attendanceRate, school, me, isDirector } = useData();
   const eligible = enrollments.filter((enrollment) => {
     const rate = attendanceRate(enrollment.student_id, enrollment.group_id ?? undefined);
     return enrollment.status === "Terminé" && balanceOf(enrollment.id).balance === 0 && rate !== null && rate >= 75;
@@ -36,8 +40,48 @@ export function Certificates() {
   const rate = selected ? attendanceRate(selected.student_id, selected.group_id ?? undefined) : null;
   const number = selected ? `${school.slug.slice(0, 4).toUpperCase()}-${selected.enrolled_on.slice(0, 4)}-${String(selected.id).padStart(5, "0")}` : "—";
 
+  // Two designs to choose from: Classtra's, or the school's own picture. The choice is remembered on
+  // this device; until someone chooses, a school that uploaded its design gets it.
+  const own = useOwnCertificate();
+  const choiceKey = `classtra-certificate-${school.id}`;
+  const [choice, setChoice] = useState<"classtra" | "own" | null>(() => {
+    try { const value = localStorage.getItem(choiceKey); return value === "classtra" || value === "own" ? value : null; } catch { return null; }
+  });
+  const design = choice ?? (own.design ? "own" : "classtra");
+  const choose = (next: "classtra" | "own") => {
+    setChoice(next);
+    try { localStorage.setItem(choiceKey, next); } catch { /* private window: the choice just doesn't stick */ }
+  };
+  const printable = Boolean(selected) && (design === "classtra" || Boolean(own.design));
+
+  // Classtra's certificate: a framed sheet with the school at the top, the student's name in the
+  // middle, and the seal between the date and the signature.
+  const sheet = (
+    <div className="formal-document cert">
+      <div className="cert-frame" aria-hidden="true"><i /><i /><i /><i /></div>
+      <div className="cert-head">
+        <div className="document-logo"><span>{school.name[0]}</span><div><strong>{school.name}</strong><small>{school.address || c.defaultAddress}</small></div></div>
+        <div className="cert-no"><span>{c.number}</span><strong>{number}</strong></div>
+      </div>
+      <p className="formal-kicker"><i />{c.kicker}<i /></p>
+      <p className="formal-intro">{c.intro}</p>
+      <h2>{student?.full_name ?? c.studentPlaceholder}</h2>
+      <p className="formal-copy">{c.copy}</p>
+      <h3>{course?.name ?? c.coursePlaceholder}</h3>
+      <div className="document-stats">
+        <div><span>{c.duration}</span><strong>{course ? t.v.months(Number(course.duration.split(" ")[0]) || 0) : "—"}</strong></div>
+        <div><span>{c.attendance}</span><strong>{rate === null ? "—" : `${rate}%`}</strong></div>
+      </div>
+      <div className="document-bottom">
+        <div className="cert-date"><span>{c.madeOn(formatDate(todayISO(), "long"))}</span></div>
+        <div className="cert-seal" aria-hidden="true"><span>{school.name[0]}</span><Icon name="check" size={14} /></div>
+        <div className="cert-sign"><div className="signature">{me.full_name ?? ""}</div><strong>{c.direction}</strong></div>
+      </div>
+    </div>
+  );
+
   return <>
-    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={selected ? c.action : undefined} actionIcon="print" onAction={() => window.print()} />
+    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={printable ? c.action : undefined} actionIcon="print" onAction={() => window.print()} />
     <div className="document-layout">
       <Panel>
         <div className="eligibility-banner"><span className="metric-icon" style={{ color: COLORS.teal, background: COLORS.tealLight }}><Icon name="checkCircle" size={17} /></span><div><strong>{c.available(eligible.length)}</strong><span>{c.rule}</span></div></div>
@@ -49,23 +93,17 @@ export function Certificates() {
         })}</div>}</ShowMore> : <EmptyState title={c.empty} text={c.emptyText} />}
       </Panel>
       <div className="certificate-preview">
-        <div className="preview-toolbar"><div><span>{c.preview}</span><strong>{c.previewTitle}</strong></div>{selected && <Button variant="outline" icon="print" onClick={() => window.print()}>{t.common.print}</Button>}</div>
-        <div className="formal-document">
-          <div className="document-corner" />
-          <div className="document-logo"><span>{school.name[0]}</span><div><strong>{school.name}</strong><small>{school.address || c.defaultAddress}</small></div></div>
-          <div className="document-rule" />
-          <p className="formal-kicker">{c.kicker}</p>
-          <p className="formal-intro">{c.intro}</p>
-          <h2>{student?.full_name ?? c.studentPlaceholder}</h2>
-          <p className="formal-copy">{c.copy}</p>
-          <h3>{course?.name ?? c.coursePlaceholder}</h3>
-          <div className="document-stats">
-            <div><span>{c.duration}</span><strong>{course ? t.v.months(Number(course.duration.split(" ")[0]) || 0) : "—"}</strong></div>
-            <div><span>{c.attendance}</span><strong>{rate === null ? "—" : `${rate}%`}</strong></div>
-            <div><span>{c.number}</span><strong>{number}</strong></div>
-          </div>
-          <div className="document-bottom"><div><span>{c.madeOn(formatDate(todayISO(), "long"))}</span><strong>{c.direction}</strong></div><div className="signature">{me.full_name ?? ""}</div></div>
+        <div className="preview-toolbar"><div><span>{c.preview}</span><strong>{c.previewTitle}</strong></div>{printable && <Button variant="outline" icon="print" onClick={() => window.print()}>{t.common.print}</Button>}</div>
+        <div className="tabs choice-row cert-choice" role="group" aria-label={c.choose}>
+          {(["classtra", "own"] as const).map((item) => <button type="button" key={item} className={design === item ? "active" : ""} aria-pressed={design === item} onClick={() => choose(item)}><Icon name={item === "own" ? "upload" : "award"} size={15} />{item === "own" ? c.designOwn : c.designClasstra}</button>)}
         </div>
+        {design === "own" ? <OwnCertificate own={own} canEdit={isDirector} values={{
+          name: student?.full_name ?? c.studentPlaceholder, course: course?.name ?? c.coursePlaceholder, date: formatDate(todayISO(), "long"), number,
+        }} /> : <>
+          {sheet}
+          {/* The printed copy: alone on one A4 sheet. */}
+          {createPortal(<div className="print-cert"><style>{"@page { size: A4 landscape; margin: 0; }"}</style>{sheet}</div>, document.body)}
+        </>}
       </div>
     </div>
   </>;
@@ -80,13 +118,13 @@ export function Settings({ userId, signedInAs, onSignOut, tab }: { userId: strin
   const s = t.settings;
   const { isDirector, ask } = useData();
   // Signing out on a shared computer by mistake is costly to undo: ask first.
-  const signOut = async () => { if (await ask({ title: s.signOutTitle, text: s.signOutText, confirmLabel: t.common.signOut, icon: "logout" })) onSignOut(); };
+  const signOut = async () => { if (await ask({ title: s.signOutTitle, text: s.signOutText, confirmLabel: t.common.signOut, icon: "logout", danger: true })) onSignOut(); };
   // The three sections are chosen from the sidebar (task list); the language moved to the sidebar too.
   return <>
     <PageHeader eyebrow={s.eyebrow} title={s.title} description={s.description} />
     <div className="settings-layout">
-      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><StudentLimit /><DangerZone /></>) : null}
-        <div className="settings-account panel">
+      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><StudentLimit /><DangerZone /></>) : null}
+        <div className="settings-account danger-zone panel">
           <span>{s.signedInAs(signedInAs)}</span>
           <button className="settings-logout" onClick={signOut}><Icon name="logout" size={16} />{t.common.signOut}</button>
         </div>
@@ -99,7 +137,7 @@ export function Settings({ userId, signedInAs, onSignOut, tab }: { userId: strin
 function SchoolSettings() {
   const t = useAppT();
   const s = t.settings;
-  const { school, save, subscription, notify, blocked } = useData();
+  const { school, save, subscription, notify, blocked, ask } = useData();
   const logo = useSignedUrl(school.logo_path);
   const [uploading, setUploading] = useState(false);
   // <school>/0/logo-….png: a new file each time, the old one removed once the school points to the new one.
@@ -113,6 +151,15 @@ function SchoolSettings() {
     const old = school.logo_path;
     const ok = await save(() => supabase.from("schools").update({ logo_path: path }).eq("id", school.id), s.logoSaved);
     await supabase.storage.from(BUCKET).remove([ok ? old : path].filter((item): item is string => Boolean(item)));
+    setUploading(false);
+  };
+  // The school stops pointing to it first; the file goes only once that is saved.
+  const removeLogo = async () => {
+    const old = school.logo_path;
+    if (!old || blocked()) return;
+    if (!await ask({ title: s.logoRemoveTitle, text: s.logoRemoveText, confirmLabel: t.common.remove, icon: "trash", danger: true })) return;
+    setUploading(true);
+    if (await save(() => supabase.from("schools").update({ logo_path: null }).eq("id", school.id), s.logoRemoved)) await supabase.storage.from(BUCKET).remove([old]);
     setUploading(false);
   };
   const [values, setValues] = useState({ name: school.name, phone: school.phone ?? "", email: school.email ?? "", address: school.address ?? "", currency: school.currency });
@@ -140,13 +187,110 @@ function SchoolSettings() {
       <div className="settings-logo">
         <span className="settings-logo-box">{logo ? <img src={logo} alt={s.logo} /> : <Icon name="building" size={20} />}</span>
         <div><strong>{s.logo}</strong><span className="form-hint">{s.logoHint}</span></div>
-        <label className="button small" style={{ ...variants.outline, cursor: "pointer", opacity: uploading ? 0.5 : 1 }}>{school.logo_path ? s.logoChange : s.logoAdd}
-          <input type="file" hidden accept="image/png,image/jpeg" disabled={uploading} onChange={(event) => { void uploadLogo(event.target.files?.[0]); event.target.value = ""; }} /></label>
+        <div className="settings-logo-actions">
+          <label className="button small" style={{ ...variants.outline, cursor: "pointer", opacity: uploading ? 0.5 : 1 }}>{school.logo_path ? s.logoChange : s.logoAdd}
+            <input type="file" hidden accept="image/png,image/jpeg" disabled={uploading} onChange={(event) => { void uploadLogo(event.target.files?.[0]); event.target.value = ""; }} /></label>
+          {school.logo_path && <button type="button" className="settings-logo-remove" disabled={uploading} onClick={() => void removeLogo()}><Icon name="trash" size={14} /> {t.common.remove}</button>}
+        </div>
       </div>
       <p className="form-hint">{s.hint(school.slug)}</p>
       {school.paid_until && <p className="form-hint"><Icon name="calendar" size={13} /> {s.subscription(school.billing === "trial" ? s.trial : school.billing === "yearly" ? s.yearly : school.billing === "semester" ? s.semester : s.monthly, subscription.state === "frozen" ? s.expired : s.valid, formatDate(school.paid_until))}</p>}
       <Button type="submit" icon="check" disabled={busy}>{busy ? t.common.saving : t.common.save}</Button>
     </form>
+  </Panel>;
+}
+
+// The school's own colours (0035): three picked here, every shade worked out from them
+// (lib/colors.ts). The whole app shows them while they are being tried; leaving without saving
+// brings the saved ones back.
+const COLOR_IDEAS: { key: "default" | "sahara" | "ruby" | "violet" | "slate"; colors: Colors }[] = [
+  { key: "default", colors: CLASSTRA }, // stored as null: follows Classtra's palette if it changes
+  { key: "sahara", colors: { main: "#1f6b4f", accent: "#f2a104", background: "#f3ebdd" } }, // Classtra's first colours
+  { key: "ruby", colors: { main: "#8c1c3a", accent: "#e8a33d", background: "#faf1ee" } },
+  { key: "violet", colors: { main: "#5b3a9e", accent: "#f2b84b", background: "#f4f1fa" } },
+  { key: "slate", colors: { main: "#334155", accent: "#38bdf8", background: "#f5f7fa" } },
+];
+// The logo's own colours (lib/colors.ts logoColors), read from a small copy of it in the browser.
+// undefined while it loads, null when there is no logo or it has no colour to read.
+function useLogoColors(path: string | null) {
+  const url = useSignedUrl(path);
+  const [colors, setColors] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!url) { setColors(url === null ? null : undefined); return; }
+    let live = true;
+    const image = new Image();
+    image.onload = () => {
+      if (!live) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 96;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) return setColors(null);
+      // Real pixels of the logo, not blends of neighbours made by shrinking it.
+      context.imageSmoothingEnabled = false;
+      context.drawImage(image, 0, 0, 96, 96);
+      const found = logoColors(context.getImageData(0, 0, 96, 96).data);
+      setColors(found ? formatColors(found) : null);
+    };
+    image.onerror = () => { if (live) setColors(null); };
+    image.src = url;
+    return () => { live = false; };
+  }, [url]);
+  return { url, colors };
+}
+
+function SchoolColors() {
+  const t = useAppT();
+  const s = t.settings;
+  const { school, save, tryColors } = useData();
+  const fromLogo = useLogoColors(school.logo_path);
+  const logoIdea = parseColors(fromLogo.colors);
+  const stored = school.colors;
+  const [draft, setDraft] = useState<string | null>(stored ?? null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setDraft(stored ?? null); }, [stored]);
+  useEffect(() => { tryColors(draft === (stored ?? null) ? undefined : draft); }, [draft, stored, tryColors]);
+  useEffect(() => () => tryColors(undefined), [tryColors]);
+  // The database does not have the column yet (0035): nothing to offer.
+  if (stored === undefined) return null;
+  const colors = parseColors(draft) ?? CLASSTRA;
+  const changed = draft !== stored;
+  const submit = async () => {
+    setBusy(true);
+    await save(() => supabase.from("schools").update({ colors: draft }).eq("id", school.id), s.colorsSaved);
+    setBusy(false);
+  };
+  return <Panel title={s.colorsTitle} className="school-colors">
+    <p className="form-hint">{s.colorsHint}</p>
+    <div className="color-picks">
+      {([["main", s.colorMain, s.colorMainHint], ["accent", s.colorAccent, s.colorAccentHint], ["background", s.colorBackground, s.colorBackgroundHint]] as const).map(([key, label, hint]) =>
+        <label key={key}>
+          <input type="color" value={colors[key]} onChange={(event) => setDraft(formatColors({ ...colors, [key]: event.target.value }))} />
+          <span><strong>{label}</strong><small>{hint}</small></span>
+        </label>)}
+    </div>
+    <h4 className="pack-title">{s.colorIdeas}</h4>
+    <div className="color-ideas" role="group" aria-label={s.colorIdeas}>
+      <button type="button" className={`color-logo${logoIdea && draft === fromLogo.colors ? " active" : ""}`} aria-pressed={Boolean(logoIdea) && draft === fromLogo.colors}
+        disabled={!logoIdea} title={logoIdea ? undefined : fromLogo.colors === undefined ? t.common.loading : !school.logo_path ? s.colorLogoNone : s.colorLogoBlank}
+        onClick={() => { if (fromLogo.colors) setDraft(fromLogo.colors); }}>
+        {fromLogo.url ? <img src={fromLogo.url} alt="" /> : <Icon name="building" size={14} />}
+        {logoIdea && <span className="color-dots" aria-hidden="true">{[logoIdea.main, logoIdea.accent, logoIdea.background].map((color, i) => <i key={i} style={{ background: color }} />)}</span>}
+        {s.colorLogo}
+      </button>
+      {COLOR_IDEAS.map((idea) => {
+        const value = idea.key === "default" ? null : formatColors(idea.colors);
+        return <button type="button" key={idea.key} className={draft === value ? "active" : ""} aria-pressed={draft === value} onClick={() => setDraft(value)}>
+          <span className="color-dots" aria-hidden="true">{[idea.colors.main, idea.colors.accent, idea.colors.background].map((color) => <i key={color} style={{ background: color }} />)}</span>{s.colorNames[idea.key]}
+        </button>;
+      })}
+    </div>
+    {fromLogo.colors === null && <p className="form-hint">{!school.logo_path ? s.colorLogoNone : s.colorLogoBlank}</p>}
+    <p className="form-hint">{s.colorsAuto}</p>
+    {changed && <p className="form-hint color-unsaved" role="status"><Icon name="warning" size={13} /> {s.colorsUnsaved}</p>}
+    <div className="color-actions">
+      <Button icon="check" disabled={busy || !changed} onClick={submit}>{busy ? t.common.saving : t.common.save}</Button>
+      {changed && <Button variant="outline" disabled={busy} onClick={() => setDraft(stored)}>{t.common.cancel}</Button>}
+    </div>
   </Panel>;
 }
 
@@ -299,7 +443,7 @@ function DangerZone() {
     notify(s.deleteCancelled);
   };
 
-  return <Panel title={s.dangerTitle}>
+  return <Panel className="danger-zone" title={s.dangerTitle}>
     <div className="danger-row">
       <div><strong>{s.exportTitle}</strong><p className="form-hint">{s.exportText}</p></div>
       <Button variant="outline" icon="download" disabled={exporting} onClick={exportAll}>{s.exportTitle}</Button>

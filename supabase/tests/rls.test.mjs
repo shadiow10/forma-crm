@@ -180,6 +180,15 @@ assert.ok(await fails("D", "insert into activity_log (school_id, table_name, act
 assert.equal((await as("D", "delete from activity_log returning id")).length, 0, "nobody erases the log");
 // Hardening: school address and demo flag, row ids and creation times, what a student owes.
 assert.equal((await as("D", "update schools set phone = '0555' where id = 1 returning id")).length, 1, "director edits contact details");
+// 0035: the school's colours.
+const COLOURS = "#1d4ed8,#f59e0b,#f1f5fb";
+assert.equal((await as("D", `update schools set colors = '${COLOURS}' where id = 1 returning id`)).length, 1, "director picks the school's colours");
+assert.equal((await as("S", "update schools set colors = null where id = 1 returning id")).length, 0, "the office cannot change them");
+assert.equal((await as("T", "update schools set colors = null where id = 1 returning id")).length, 0, "nor a teacher");
+assert.equal((await as("D2", "update schools set colors = null where id = 1 returning id")).length, 0, "nor another school's director");
+for (const who of ["S", "T"]) assert.equal((await as(who, "select colors from schools where id = 1"))[0].colors, COLOURS, "the whole team sees them");
+for (const bad of ["red", "#fff,#000,#fff", `${COLOURS};background:url(//x)`]) assert.ok(await fails("D", `update schools set colors = '${bad}' where id = 1`), `refused as colours: ${bad}`);
+assert.equal((await as("D", "update schools set colors = null where id = 1 returning id")).length, 1, "and can go back to Classtra's");
 assert.ok(await fails("D", "update schools set slug = 'hijack' where id = 1"), "director cannot change the subdomain");
 assert.ok(await fails("D", "update schools set custom_domain = 'x.dz' where id = 1"), "director cannot claim a domain");
 assert.ok(await fails("D", "update schools set is_demo = true where id = 1"), "director cannot flip the demo flag");
