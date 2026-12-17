@@ -221,6 +221,13 @@ await db.exec(`insert into auth.users (id, email) values ('${U.O}', 'parti@ecole
 assert.equal((await db.query(`select public.orphan_user_id('PARTI@ecole.dz') as id`)).rows[0].id, U.O, "finds the removed login, ignoring case");
 assert.equal((await db.query(`select public.orphan_user_id('demo@formaplus.test') as id`)).rows[0].id, null, "a login that still belongs to a school is not orphan");
 assert.ok(await fails("D", "select public.orphan_user_id('parti@ecole.dz')"), "a director cannot look up logins");
+// 0036: invite-user only takes back a login that this same school removed.
+const former = async (school) => (await db.query(`select public.former_member_id(${school}, ' Parti@Ecole.dz ') as id`)).rows[0].id;
+assert.equal(await former(1), null, "a login with no school but no past here is nobody's to take");
+await db.exec(`insert into school_members (school_id, user_id, role) values (1, '${U.O}', 'secretaire'); delete from school_members where user_id = '${U.O}';`);
+assert.equal(await former(1), U.O, "the school that removed it may bring it back");
+assert.equal(await former(2), null, "another school may not");
+assert.ok(await fails("D", "select public.former_member_id(1, 'parti@ecole.dz')"), "and a director cannot call it");
 
 // Default deny: every table keeps row security on, and a signed-out visitor reads nothing anywhere.
 // Supabase grants anon the same table rights as authenticated; only the policies keep it out.
@@ -425,6 +432,19 @@ select place_order('École Semestre', 'Centre de formation', 'Oran', 'Directeur 
 update orders set status = 'payé' where school_name = 'École Semestre';`);
 const semester = (await db.query(`select paid_until = current_date + interval '6 months' as six_months, student_limit, billing from schools where name = 'École Semestre'`)).rows[0];
 assert.deepEqual(semester, { six_months: true, student_limit: 1000, billing: "semester" });
+
+// 0036: no single cap a stranger can fill for everyone. Five an hour per connection...
+const fromIp = async (ip, email) => { await db.exec(`set request.headers = '{"cf-connecting-ip": "${ip}"}'`);
+  try { return !(await anonFails(`select place_order('École IP', null, 'Alger', 'Visiteur', '${email}', '0555000200', 'standard', 'monthly', null)`)); }
+  finally { await db.exec(`reset request.headers`); } };
+for (let i = 0; i < 5; i++) assert.ok(await fromIp("192.0.2.1", `ip${i}@ecole.dz`), "five orders from one connection");
+assert.ok(!(await fromIp("192.0.2.1", "ip5@ecole.dz")), "the sixth from that connection is refused");
+assert.ok(await fromIp("192.0.2.2", "ip6@ecole.dz"), "another connection still gets through");
+assert.equal((await db.query(`select count(*)::int n from orders where ip_hash is not null`)).rows[0].n, 6, "the connection is kept, hashed");
+// ...and a flood of orders past the platform ceiling no longer stops free trials (checked just below).
+await db.exec(`insert into orders (school_name, wilaya, director_name, email, phone, plan, billing)
+  select 'Flood', 'Alger', 'Directeur Flood', 'flood' || g || '@x.dz', '0555000300', 'standard', 'monthly' from generate_series(1, 300) g`);
+await assert.rejects(anon("select place_order('École Flood', null, 'Alger', 'Visiteur', 'apres@ecole.dz', '0555000301', 'standard', 'monthly', null)"), /en ce moment/, "past 300 orders an hour, orders wait");
 
 // 0033: the free trial. Only a confirmed address, once per email and per phone, 15 days, 500 students.
 await db.exec(`insert into auth.users (id, email, email_confirmed_at) values

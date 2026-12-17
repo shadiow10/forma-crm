@@ -89,9 +89,11 @@ Deno.serve(async (req) => {
       return reply({ error: "L'invitation n'a pas pu être envoyée. Réessayez dans un instant." }, 400);
     }
     // Removing someone's access leaves their login in place, so a new invitation bounces here.
-    // Attach it again when it belongs to no school at all; they keep their existing password.
+    // Attach it again only when this school removed it and it belongs to no school now; they keep
+    // their existing password. Any other login with no school (a new sign-up, a client waiting for
+    // their order) is refused like one that belongs elsewhere: no school may take it (0036).
     // ponytail: one school per login for now; joining a second school comes with multi-school support.
-    const { data: orphan } = await admin.rpc("orphan_user_id", { p_email: cleanEmail });
+    const { data: orphan } = await admin.rpc("former_member_id", { p_school_id: schoolId, p_email: cleanEmail });
     if (!orphan) {
       // The login exists but belongs to a school. Naming that is fine when it is this school —
       // the director can already see their own members — but saying it for any address would
