@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useAppT } from "./appCopy";
 import { Button, COLORS, DAYS, Icon } from "./ui";
 import type { FieldDef, IconName, Option } from "./ui";
+import { LIMITS, checkEmail, checkName, checkPhone, checkText, checkWhole } from "./lib/validate";
 
 // The pieces only the signed-in app uses. They live apart from ui.tsx so that the app copy
 // they read is downloaded with the app, not with the landing page.
@@ -46,6 +47,17 @@ export function ConfirmDialog({ question, onAnswer }: { question: Question; onAn
   </div>;
 }
 
+// Every typed value is checked by the kind of field it is in; selects, dates and times are not typed.
+const checkField = (field: FieldDef, value: string) => {
+  if (field.type === "number") return checkWhole(value, field.min ?? 0, field.max);
+  if (field.type === "email") return checkEmail(value);
+  if (field.type === "tel") return checkPhone(value);
+  if (field.name) return checkName(value);
+  if (field.type === "textarea") return checkText(value, LIMITS.textarea);
+  if (!field.type || field.type === "text") return checkText(value, LIMITS.text);
+  return null;
+};
+
 export function FormModal({ title, subtitle, fields, initial, submitLabel, onClose, onSubmit, validate }: {
   title: string; subtitle?: string; fields: FieldDef[] | ((values: Record<string, string>) => FieldDef[]); initial: Record<string, string>; submitLabel: string;
   onClose: () => void; onSubmit: (values: Record<string, string>) => Promise<boolean> | boolean;
@@ -62,8 +74,10 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
     for (const field of visibleFields) {
       const value = String(values[field.key] ?? "").trim();
       if (field.required && !value) next[field.key] = t.common.required;
-      else if (field.type === "number" && value && (!Number.isFinite(Number(value)) || Number(value) < (field.min ?? 0))) next[field.key] = t.common.numberMin(field.min ?? 0);
-      else if (field.type === "email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) next[field.key] = t.common.invalidEmail;
+      else if (value) {
+        const problem = checkField(field, value);
+        if (problem) next[field.key] = t.common.wrong(problem);
+      }
     }
     Object.assign(next, validate?.(values) ?? {});
     if (Object.values(next).some(Boolean)) { setErrors(next); return; }
@@ -88,7 +102,8 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
         <input type="checkbox" checked={selected.includes(optionValue(option))} onChange={() => toggle(optionValue(option))} />{optionLabel(option)}
       </label>)}</div>;
     }
-    return <input className="field" type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
+    return <input className="field" type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} step={field.type === "number" ? 1 : undefined}
+      autoComplete={field.type === "tel" ? "tel" : field.type === "email" ? "email" : undefined} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
   };
   return <div className="drawer-layer" onClick={onClose}><div className="form-modal" role="dialog" aria-label={title} onClick={(event) => event.stopPropagation()}>
     <div className="form-modal-head"><div><span className="eyebrow">{subtitle || t.common.form}</span><h2>{title}</h2></div><button className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>

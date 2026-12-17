@@ -1,5 +1,8 @@
 import { useLang } from "./lang";
 import type { Lang } from "./lang";
+import type { Problem } from "./lib/validate";
+
+const num = (n: number) => n.toLocaleString("fr-FR");
 
 // Copy for the signed-in app, in the same three languages as the public site. It lives in its
 // own file so a visitor reading the landing page never downloads it.
@@ -38,7 +41,12 @@ const fr = {
     search: "Rechercher…", export: "Exporter", cancel: "Annuler", save: "Enregistrer", saving: "Enregistrement…",
     add: "Ajouter", edit: "Modifier", remove: "Retirer", del: "Supprimer", close: "Fermer", confirm: "Confirmer", showMore: (left: number) => `Afficher plus (${left} restant${left > 1 ? "s" : ""})`,
     all: "Tous", allF: "Toutes", loading: "Chargement…", required: "Requis", form: "Formulaire",
-    numberMin: (min: number) => `Nombre ≥ ${min}`, invalidEmail: "Email invalide",
+    wrong: (p: Problem) => p.kind === "name" ? "Nom incorrect. Il doit contenir uniquement des lettres, avec espaces, - ou ' (2 caractères minimum). Exemple : Mahfoud Djalal"
+      : p.kind === "phone" ? "Numéro incorrect. Il doit être comme ceci : 0555 12 34 56 (mobile : 10 chiffres commençant par 05, 06 ou 07) ou 021 12 34 56 (fixe)."
+      : p.kind === "email" ? "Email incorrect. Il doit être comme ceci : nom@exemple.com"
+      : p.kind === "whole" ? `Nombre incorrect. Il doit être un nombre entier entre ${num(p.min)} et ${num(p.max)}, sans lettres, espaces ni virgule. Exemple : 2000`
+      : p.kind === "tooLong" ? `Trop long. Il doit faire au maximum ${p.max} caractères.`
+      : "Caractères non autorisés. Utilisez uniquement du texte normal.",
     detail: "FICHE DÉTAILLÉE", signOut: "Se déconnecter", openMenu: "Ouvrir le menu", closeMenu: "Fermer le menu",
     noResult: "Aucun résultat", searchLabel: "Rechercher un étudiant ou un groupe", searchPlaceholder: "Rechercher un étudiant, un groupe…",
     student: "Étudiant", students: (n: number) => `${n} étudiant${n > 1 ? "s" : ""}`,
@@ -492,7 +500,12 @@ const en: AppCopy = {
     search: "Search…", export: "Export", cancel: "Cancel", save: "Save", saving: "Saving…",
     add: "Add", edit: "Edit", remove: "Remove", del: "Delete", close: "Close", confirm: "Confirm", showMore: (left: number) => `Show more (${left} left)`,
     all: "All", allF: "All", loading: "Loading…", required: "Required", form: "Form",
-    numberMin: (min: number) => `Number ≥ ${min}`, invalidEmail: "Invalid email",
+    wrong: (p: Problem) => p.kind === "name" ? "Wrong name. It must contain letters only, with spaces, - or ' (at least 2 characters). Example: Mahfoud Djalal"
+      : p.kind === "phone" ? "Wrong phone number. It must be like this: 0555 12 34 56 (mobile: 10 digits starting with 05, 06 or 07) or 021 12 34 56 (landline)."
+      : p.kind === "email" ? "Wrong email. It must be like this: name@example.com"
+      : p.kind === "whole" ? `Wrong number. It must be a whole number between ${num(p.min)} and ${num(p.max)}, with no letters, spaces or commas. Example: 2000`
+      : p.kind === "tooLong" ? `Too long. It must be at most ${p.max} characters.`
+      : "Characters not allowed. Use plain text only.",
     detail: "RECORD", signOut: "Sign out", openMenu: "Open the menu", closeMenu: "Close the menu",
     noResult: "No result", searchLabel: "Search for a student or a group", searchPlaceholder: "Search a student, a group…",
     student: "Student", students: (n: number) => `${n} student${n > 1 ? "s" : ""}`,
@@ -940,7 +953,12 @@ const ar: AppCopy = {
     search: "بحث…", export: "تصدير", cancel: "إلغاء", save: "حفظ", saving: "جارٍ الحفظ…",
     add: "إضافة", edit: "تعديل", remove: "إزالة", del: "حذف", close: "إغلاق", confirm: "تأكيد", showMore: (left: number) => `عرض المزيد (${left} متبقٍ)`,
     all: "الكل", allF: "الكل", loading: "جارٍ التحميل…", required: "مطلوب", form: "استمارة",
-    numberMin: (min: number) => `رقم ≥ ${min}`, invalidEmail: "بريد إلكتروني غير صالح",
+    wrong: (p: Problem) => p.kind === "name" ? "اسم غير صحيح. يجب أن يحتوي على حروف فقط، مع مسافات أو - أو ' (حرفان على الأقل). مثال: محفوظ جلال"
+      : p.kind === "phone" ? "رقم هاتف غير صحيح. يجب أن يكون هكذا: ⁦0555 12 34 56⁩ (جوال: 10 أرقام تبدأ بـ 05 أو 06 أو 07) أو ⁦021 12 34 56⁩ (ثابت)."
+      : p.kind === "email" ? "بريد إلكتروني غير صحيح. يجب أن يكون هكذا: name@example.com"
+      : p.kind === "whole" ? `رقم غير صحيح. يجب أن يكون عددًا صحيحًا بين ${num(p.min)} و ${num(p.max)}، دون حروف أو مسافات أو فواصل. مثال: 2000`
+      : p.kind === "tooLong" ? `طويل جدًا. يجب ألا يتجاوز ${p.max} حرفًا.`
+      : "أحرف غير مسموح بها. استخدم نصًا عاديًا فقط.",
     detail: "بطاقة مفصّلة", signOut: "تسجيل الخروج", openMenu: "فتح القائمة", closeMenu: "إغلاق القائمة",
     noResult: "لا نتيجة", searchLabel: "ابحث عن طالب أو فوج", searchPlaceholder: "ابحث عن طالب أو فوج…",
     student: "الطالب", students: (n: number) => `${n} طالب`,

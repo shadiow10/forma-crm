@@ -117,11 +117,11 @@ function TeacherForm({ teacher, onClose }: { teacher?: Teacher; onClose: () => v
     initial={{ full_name: teacher?.full_name ?? "", subject: teacher?.subject ?? courses[0]?.name ?? "", phone: teacher?.phone ?? "", email: teacher?.email ?? "", contract: teacher?.contract ?? "Temps partiel",
       pay_mode: teacher?.pay_mode ?? "hour", hourly_rate: String(teacher?.hourly_rate ?? 2000), monthly_salary: teacher?.monthly_salary == null ? "" : String(teacher.monthly_salary), per_student_rate: teacher?.per_student_rate == null ? "" : String(teacher.per_student_rate) }}
     fields={(values) => [
-      { key: "full_name", label: w.fName, required: true, full: true },
+      { key: "full_name", label: w.fName, required: true, full: true, name: true, placeholder: t.student.fNamePlaceholder },
       { key: "subject", label: w.fSpecialty, placeholder: w.fSpecialtyPlaceholder },
       { key: "contract", label: w.fContract, type: "select", options: CONTRACTS.map((value) => ({ value, label: labelOf(t.v.contract, value) })) },
-      { key: "phone", label: t.common.phone },
-      { key: "email", label: t.common.email, type: "email" },
+      { key: "phone", label: t.common.phone, type: "tel", placeholder: t.student.fPhonePlaceholder },
+      { key: "email", label: t.common.email, type: "email", placeholder: t.student.fEmailPlaceholder },
       { key: "pay_mode", label: w.fPayMode, type: "select", options: PAY_MODES.map((value) => ({ value, label: w.payModes[value] })) },
       values.pay_mode === "month" ? { key: "monthly_salary", label: t.so.fSalary(school.currency), type: "number", required: true, min: 0 }
         : values.pay_mode === "student" ? { key: "per_student_rate", label: w.fPerStudent(school.currency), type: "number", required: true, min: 0 }

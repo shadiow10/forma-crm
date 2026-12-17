@@ -31,12 +31,12 @@ export function StudentForm({ student, onClose, onSaved }: { student?: Student; 
       level: student?.level ?? "", filiere: student?.filiere ?? "", parent_name: student?.parent_name ?? "", parent_phone: student?.parent_phone ?? "",
     }}
     fields={(values) => [
-      { key: "last_name", label: f.fLast, required: true, placeholder: f.fLastPlaceholder },
-      { key: "first_name", label: f.fFirst, required: true, placeholder: f.fFirstPlaceholder },
-      { key: "phone", label: t.common.phone, required: true, placeholder: f.fPhonePlaceholder },
+      { key: "last_name", label: f.fLast, required: true, name: true, placeholder: f.fLastPlaceholder },
+      { key: "first_name", label: f.fFirst, required: true, name: true, placeholder: f.fFirstPlaceholder },
+      { key: "phone", label: t.common.phone, type: "tel", required: true, placeholder: f.fPhonePlaceholder },
       ...(isSoutien ? [
-        { key: "parent_phone", label: t.so.fParentPhone, placeholder: f.fPhonePlaceholder },
-        { key: "parent_name", label: t.so.fParentName },
+        { key: "parent_phone", label: t.so.fParentPhone, type: "tel" as const, placeholder: f.fPhonePlaceholder },
+        { key: "parent_name", label: t.so.fParentName, name: true },
         { key: "level", label: t.so.fLevel, type: "select" as const, options: levelOptions("—") },
         ...(values.level.endsWith("AS") ? [{ key: "filiere", label: t.so.fFiliere, type: "select" as const, options: [{ value: "", label: "—" }, ...FILIERES] }] : []),
       ] : []),

@@ -159,12 +159,14 @@ export type Option = string | { value: string; label: string };
 export type FieldDef = {
   key: string;
   label: string;
-  type?: "text" | "number" | "email" | "date" | "time" | "select" | "textarea" | "days" | "checks"; // checks: several options, stored "a,b,c"
+  type?: "text" | "number" | "email" | "tel" | "date" | "time" | "select" | "textarea" | "days" | "checks"; // checks: several options, stored "a,b,c"
+  name?: boolean; // a person's name: letters, spaces, - and ' only
   options?: Option[];
   placeholder?: string;
   required?: boolean;
   full?: boolean;
   min?: number;
+  max?: number;
 };
 
 // Light or dark, remembered per browser. The dark rules only cover the public site and the
