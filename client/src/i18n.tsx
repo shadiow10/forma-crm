@@ -41,7 +41,7 @@ const fr = {
     more: "Et le dossier complet de chaque étudiant : coordonnées, inscriptions, documents scannés et notes de suivi.",
     // The proof band under the hero.
     proofLabel: "Nos garanties",
-    proof: ["Essai gratuit de 15 jours", "Données séparées de chaque école", "Export Excel à tout moment", "Paiement Edahabia, CIB ou CCP"],
+    proof: ["Essai gratuit de 15 jours", "Données séparées de chaque école", "Export Excel à tout moment", "Paiement en main propre, virement ou CCP"],
   },
   shots: { title: "Tous les écrans de l'école, au même endroit.", screens: ["Tableau de bord", "Étudiants", "Paiements", "Planning", "Groupes", "Certificats"] },
   features: {
@@ -86,7 +86,7 @@ const fr = {
     ],
   },
   pricing: {
-    buySteps: ["Choisissez la durée", "Payez : Edahabia, CIB ou CCP", "Recevez votre accès"],
+    buySteps: ["Choisissez la durée", "Payez : en main propre, virement ou CCP", "Recevez votre accès"],
     eyebrow: "Tarifs",
     title: "Une seule offre. Choisissez la durée.",
     text: "Toutes les fonctionnalités, 500 étudiants et des utilisateurs illimités, quelle que soit la durée.",
@@ -100,7 +100,7 @@ const fr = {
     extraLine: (count: number, amount: string) => `+${count} étudiants : ${amount}`,
     extraQuote: "Au-delà de 1 000 étudiants en plus : sur devis",
     extrasNote: "Les packs s'ajoutent à la formule choisie, en option.",
-    note: "Paiement Edahabia, CIB ou virement CCP.",
+    note: "Paiement en main propre, par virement ou par CCP. Paiement en ligne Edahabia / CIB : bientôt.",
   },
   plans: {
     monthly: { name: "1 mois", tagline: "Pour démarrer sans engagement" },
@@ -312,7 +312,7 @@ const en: Copy = {
     solution3: "Everything online, exportable at any time",
     more: "And each student's full record: contact details, enrolments, scanned documents and follow-up notes.",
     proofLabel: "Our guarantees",
-    proof: ["15-day free trial", "Each school's data kept separate", "Excel export at any time", "Pay by Edahabia, CIB or CCP"],
+    proof: ["15-day free trial", "Each school's data kept separate", "Excel export at any time", "Pay in person, by transfer or CCP"],
   },
   shots: { title: "Every screen of the school, in one place.", screens: ["Dashboard", "Students", "Payments", "Timetable", "Groups", "Certificates"] },
   features: {
@@ -357,7 +357,7 @@ const en: Copy = {
     ],
   },
   pricing: {
-    buySteps: ["Choose the length", "Pay: Edahabia, CIB or CCP", "Get your access"],
+    buySteps: ["Choose the length", "Pay: in person, transfer or CCP", "Get your access"],
     eyebrow: "Pricing",
     title: "One offer. Choose how long.",
     text: "Every feature, 500 students and unlimited users, whatever the length.",
@@ -371,7 +371,7 @@ const en: Copy = {
     extraLine: (count: number, amount: string) => `+${count} students: ${amount}`,
     extraQuote: "More than 1,000 extra students: on quote",
     extrasNote: "Packs come on top of the plan you choose, as an option.",
-    note: "Pay by Edahabia, CIB or CCP transfer.",
+    note: "Pay in person, by bank transfer or by CCP. Online Edahabia / CIB payment: coming soon.",
   },
   plans: {
     monthly: { name: "1 month", tagline: "Start with no commitment" },
@@ -581,7 +581,7 @@ const ar: Copy = {
     solution3: "كل شيء على الإنترنت، قابل للتصدير في أي وقت",
     more: "وملف كامل لكل طالب: معلومات الاتصال، التسجيلات، الوثائق الممسوحة وملاحظات المتابعة.",
     proofLabel: "ضماناتنا",
-    proof: ["تجربة مجانية لمدة 15 يومًا", "بيانات كل مدرسة منفصلة", "تصدير إلى إكسل في أي وقت", "الدفع بالذهبية أو CIB أو CCP"],
+    proof: ["تجربة مجانية لمدة 15 يومًا", "بيانات كل مدرسة منفصلة", "تصدير إلى إكسل في أي وقت", "الدفع نقدًا أو بتحويل أو CCP"],
   },
   shots: { title: "كل شاشات المدرسة في مكان واحد.", screens: ["لوحة القيادة", "الطلبة", "المدفوعات", "البرنامج", "الأفواج", "الشهادات"] },
   features: {
@@ -626,7 +626,7 @@ const ar: Copy = {
     ],
   },
   pricing: {
-    buySteps: ["اختر المدة", "ادفع: الذهبية أو CIB أو CCP", "استلم حسابك"],
+    buySteps: ["اختر المدة", "ادفع: نقدًا أو بتحويل أو CCP", "استلم حسابك"],
     eyebrow: "الأسعار",
     title: "عرض واحد. اختر المدة.",
     text: "كل الميزات، 500 طالب ومستخدمون بلا حدّ، مهما كانت المدة.",
@@ -640,7 +640,7 @@ const ar: Copy = {
     extraLine: (count: number, amount: string) => `+${count} طالب: ${amount}`,
     extraQuote: "أكثر من 1 000 طالب إضافي: حسب عرض سعر",
     extrasNote: "تُضاف الحزم إلى الصيغة المختارة، كخيار.",
-    note: "الدفع بالذهبية أو CIB أو تحويل CCP.",
+    note: "الدفع نقدًا أو بتحويل بنكي أو CCP. الدفع عبر الإنترنت بالذهبية / CIB: قريبًا.",
   },
   plans: {
     monthly: { name: "شهر واحد", tagline: "للبدء دون التزام" },

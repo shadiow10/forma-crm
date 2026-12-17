@@ -29,7 +29,7 @@ const PAGES: Record<string, { title: string; body: ReactNode }> = {
       <h2>2. Formules et prix</h2>
       <p>Les formules et leurs prix sont affichés sur la page Tarifs, en dinars algériens, <Todo>HT ou TTC, taux de TVA</Todo>. Le prix applicable est celui affiché le jour de la commande. Une modification de prix ne s'applique qu'à la période suivante et est annoncée au moins 30 jours à l'avance.</p>
       <h2>3. Commande et paiement</h2>
-      <p>La commande est passée en ligne. Le paiement se fait par carte Edahabia ou CIB via <Todo>prestataire de paiement agréé</Todo>, ou par virement ou versement CCP. L'abonnement mensuel est payable chaque mois, l'abonnement annuel en une fois, d'avance.</p>
+      <p>La commande est passée en ligne. Le paiement se fait en main propre, par virement bancaire ou par versement CCP, après notre appel ; le paiement en ligne par carte Edahabia ou CIB sera proposé ultérieurement. Chaque formule (1 mois, 6 mois ou 1 an) se règle en une fois, d'avance.</p>
       <h2>4. Accès au service</h2>
       <p>L'espace de l'établissement est ouvert dès la confirmation du paiement ; le directeur reçoit par email un lien pour choisir son mot de passe. Pour un virement ou un versement CCP, l'accès est ouvert à réception des fonds.</p>
       <h2>5. Durée et résiliation</h2>

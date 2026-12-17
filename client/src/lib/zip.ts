@@ -2,8 +2,16 @@
 // uncompressed (method 0): CSVs of a school are small, and every unzipper reads stored entries.
 // ponytail: no compression and no ZIP64, so the archive must stay under 4 GB.
 
+// A cell that starts like a formula (=, +, -, @) is run by Excel when the file is opened: a student
+// named "=HYPERLINK(...)" would become a link in the director's spreadsheet. A leading apostrophe
+// keeps it text. Plain numbers (-500, +213 555...) are left alone.
+export const csvCell = (cell: string | number | boolean | null | undefined) => {
+  const text = String(cell ?? "");
+  const safe = /^[=+\-@\t\r]/.test(text) && !/^[+-]?[\d\s.,]+$/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
 export const toCSV = (rows: (string | number | boolean | null | undefined)[][]) =>
-  "﻿" + rows.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  "﻿" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;

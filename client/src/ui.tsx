@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from "react";
 import { locale } from "./lang";
 import { Mark } from "./Logo";
 import { Icon, type IconName } from "./icons";
+import { csvCell } from "./lib/zip";
 import type { CSSProperties, ReactNode } from "react";
 
 // Shared building blocks for every page: colors, icons, badges, buttons, panels, forms and drawers.
@@ -54,7 +55,7 @@ export const percent = (part: number, total: number) => (total > 0 ? Math.round(
 export const clampPercent = (value: number) => Math.max(0, Math.min(100, value));
 
 export const downloadCSV = (filename: string, rows: (string | number | null)[][]) => {
-  const content = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const content = rows.map((row) => row.map(csvCell).join(",")).join("\n");
   const url = URL.createObjectURL(new Blob(["﻿" + content], { type: "text/csv;charset=utf-8;" }));
   const link = document.createElement("a");
   link.href = url;

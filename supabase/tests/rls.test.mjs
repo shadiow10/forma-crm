@@ -63,8 +63,13 @@ assert.deepEqual((await as("T", "select full_name from group_roster(5)")).map((r
 assert.equal((await as("T", "select * from group_roster(1)")).length, 0, "teacher cannot list another teacher's group");
 assert.equal((await as("D2", "select * from group_roster(5)")).length, 0, "other school cannot list roster");
 assert.ok(await count("T", "attendance") > 0, "teacher sees own group attendance");
-assert.ok(!(await fails("T", "insert into attendance values (1, 5, 7, '2026-09-14', 'P')")), "teacher records attendance in own group");
-assert.equal((await as("T", "update attendance set status = 'A' where group_id = 5 and student_id = 7 returning 1")).length, 1, "teacher corrects own attendance");
+assert.ok(!(await fails("T", "insert into attendance values (1, 5, 7, current_date, 'P')")), "teacher records attendance in own group");
+assert.equal((await as("T", "update attendance set status = 'A' where group_id = 5 and student_id = 7 and session_date = current_date returning 1")).length, 1, "teacher corrects own attendance");
+// 0037: a teacher's register covers today and the 7 days before (their pay counts the days taken).
+assert.ok(!(await fails("T", "insert into attendance values (1, 5, 7, current_date - 7, 'P')")), "a register from last week can still be taken");
+await assert.rejects(as("T", "insert into attendance values (1, 5, 7, current_date + 2, 'P')"), /7 derniers jours/, "not a future day");
+await assert.rejects(as("T", "insert into attendance values (1, 5, 7, current_date - 30, 'P')"), /7 derniers jours/, "nor last month");
+assert.ok(!(await fails("S", "insert into attendance values (1, 5, 7, current_date - 30, 'P')")), "the office still can");
 assert.ok(await fails("T", "insert into attendance values (1, 1, 1, '2026-09-14', 'P')"), "teacher cannot record another group");
 assert.ok(await fails("T", "insert into attendance values (1, 5, 1, '2026-09-14', 'P')"), "teacher cannot record a student outside the group");
 assert.equal((await as("T", "delete from attendance returning 1")).length, 0, "teacher cannot delete attendance");
@@ -82,6 +87,10 @@ assert.ok(await fails("S", "insert into storage.objects (bucket_id, name) values
 for (const bad of ["1/../2/evil.pdf", "1/2", "1/2/sub/deep.pdf", "1//x.pdf", "1/2/"])
   assert.ok(await fails("S", `insert into storage.objects (bucket_id, name) values ('student-documents', '${bad}')`), `malformed path rejected: ${bad}`);
 assert.ok(!(await fails("S", "insert into storage.objects (bucket_id, name) values ('student-documents', '1/7/1700000000-carte.pdf')")), "a real upload path still works");
+// 0037: only the names the app makes; "?" or "#" would break the backup's download of every file.
+for (const bad of ["1/7/a?b.pdf", "1/7/a#b.pdf", "1/7/a b.pdf", "1/7/carte\u00e9.pdf"])
+  assert.ok(await fails("S", `insert into storage.objects (bucket_id, name) values ('student-documents', '${bad}')`), `odd file name rejected: ${bad}`);
+assert.ok(!(await fails("S", "insert into storage.objects (bucket_id, name) values ('student-documents', '1/0/certificate-1700000000-1.10.20.30_0.-5.20.30-102c51.jpg')")), "the certificate's name still works");
 
 // Every new table in public gets row security automatically, so one forgotten line cannot leave a
 // table open to the internet. The guard is in a migration now, not only on the live project (0018).
@@ -110,6 +119,7 @@ assert.ok(await fails("D2", "select create_enrollment(1, 7, 1, 1, null, 1, null,
 // Demo school: a copy of school 1 that its members can read but never change.
 await db.exec(`insert into auth.users (id, email) values ('${U.X}', 'demo@formaplus.test');
 select setval(pg_get_serial_sequence('schools', 'id'), 10);`);
+await db.exec("set test.uid = ''"); // the SQL editor, as in production
 await db.exec(fs.readFileSync(new URL("../demo.sql", import.meta.url), "utf8"));
 await db.exec(fs.readFileSync(new URL("../demo.sql", import.meta.url), "utf8")); // running it twice is harmless
 assert.equal(await count("X", "students"), await count("D", "students"), "demo sees the copied students");
@@ -197,7 +207,7 @@ assert.ok(await fails("D", "update students set id = 999 where id = 1"), "ids ar
 assert.ok(await fails("S", "update enrollments set total = 0 where id = 3"), "secretaire cannot lower what a student owes");
 assert.equal((await as("S", "update enrollments set status = 'En cours' where id = 3 returning id")).length, 1, "secretaire still updates status");
 assert.equal((await as("D", "update enrollments set total = total + 1 where id = 3 returning id")).length, 1, "director can change the total");
-assert.ok(!(await fails("T", `insert into attendance values (1, 5, 7, '2026-09-14', 'L') on conflict (group_id, student_id, session_date)
+assert.ok(!(await fails("T", `insert into attendance values (1, 5, 7, current_date, 'L') on conflict (group_id, student_id, session_date)
   do update set school_id = excluded.school_id, group_id = excluded.group_id, student_id = excluded.student_id, session_date = excluded.session_date, status = excluded.status`)), "attendance upsert (as the app sends it) still works");
 // A school keeps at least one director; swapping directors within one transaction is allowed.
 assert.ok(await fails("D", `delete from school_members where user_id = '${U.D}'`), "the last director cannot be removed");
@@ -487,6 +497,7 @@ await assert.rejects(as("TR", `select public.request_school_deletion(${trialScho
 await as("TR", `select public.request_school_deletion(${trialSchool}, '  école essai ')`); // case and spaces do not matter
 assert.equal((await db.query(`select delete_after = current_date + 30 as in30 from schools where id = ${trialSchool}`)).rows[0].in30, true, "deletion is set 30 days ahead");
 assert.ok(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Pendant', '0661000004')`), "the school is read-only meanwhile");
+assert.ok(await fails("TR", `insert into student_packs (school_id, pack) values (${trialSchool}, 500)`), "a read-only school asks no pack (0037)");
 assert.equal(await count("TR", `students where school_id = ${trialSchool}`), 2, "but still readable");
 await as("TR", `select public.cancel_school_deletion(${trialSchool})`);
 assert.ok(!(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Après annulation', '0661000005')`)), "cancelling makes it writable again");
