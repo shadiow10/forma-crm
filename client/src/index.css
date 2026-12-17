@@ -7193,7 +7193,7 @@ a.auth-submit {
 .cl-amount b {
   display: inline-block;
   font:
-    800 var(--p-font);
+    800 clamp(34px, 4.5vw, 52px) / 1.1 var(--p-font);
   letter-spacing: -0.015em;
   color: var(--sun);
   animation: cl-pop 0.35s ease;
