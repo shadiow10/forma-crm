@@ -2,7 +2,7 @@
 // not, which FormModal turns into a message that shows the expected shape. Empty values are not
 // checked here: "required" is FormModal's job.
 
-export const LIMITS = { name: 80, text: 120, textarea: 2000, email: 160, number: 100_000_000 } as const;
+export const LIMITS = { name: 80, text: 120, textarea: 2000, email: 160, address: 200, number: 100_000_000 } as const;
 
 export type Problem =
   | { kind: "name" }
@@ -21,8 +21,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 
-export const checkName = (value: string): Problem | null =>
-  value.length < 2 || !NAME.test(value) ? { kind: "name" } : value.length > LIMITS.name ? { kind: "tooLong", max: LIMITS.name } : null;
+export const checkName = (value: string, max: number = LIMITS.name): Problem | null =>
+  value.length < 2 || !NAME.test(value) ? { kind: "name" } : value.length > max ? { kind: "tooLong", max } : null;
 
 export const checkPhone = (value: string): Problem | null => (PHONE.test(value.replace(/[\s.\-()]/g, "")) ? null : { kind: "phone" });
 

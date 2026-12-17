@@ -1,3 +1,4 @@
+import { LIMITS, checkEmail, checkName, checkPhone } from "./validate.ts";
 // Reads the first sheet of an .xlsx file, or a .csv/.tsv export, as rows of text. No library: an
 // .xlsx is a zip of XML files, and the browser already ships the deflate decoder and the XML parser.
 // ponytail: no legacy .xls or .ods; Excel and LibreOffice both save as .xlsx or .csv.
@@ -120,6 +121,9 @@ const toLevel = (value: string) => { const match = value.toUpperCase().replace(/
 const personKey = (name: string, phone: string) => `${name.split(/\s+/).map(normalize).filter(Boolean).sort().join(" ")}|${phone.replace(/\D/g, "")}`;
 
 // Maps the header row to columns. Without a recognisable header, the columns are read as name, phone, email.
+// A wrong optional detail is dropped rather than refusing the whole row.
+const optional = (value: string, check: (value: string) => unknown) => (value && !check(value) ? value : null);
+
 export function studentsFromSheet(rows: string[][], existing: { full_name: string; phone: string }[]) {
   const header = (rows[0] ?? []).map(normalize);
   const taken = new Set<number>();
@@ -141,12 +145,13 @@ export function studentsFromSheet(rows: string[][], existing: { full_name: strin
     const split = !cell(row, "full");
     const last_name = split ? cell(row, "last").trim() || null : null, first_name = split ? cell(row, "first").trim() || null : null;
     const full_name = (cell(row, "full") || [last_name, first_name].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim();
-    const parent_phone = toPhone(cell(row, "parent_phone")) || null;
+    const parent_phone = optional(toPhone(cell(row, "parent_phone")), checkPhone);
     const phone = toPhone(cell(row, "phone")) || parent_phone || ""; // a pupil without a phone is reached through the parent
-    if (!full_name || !phone) { incomplete++; continue; }
+    // A row the database would refuse (0038) is skipped like an incomplete one, so it cannot sink the import.
+    if (!full_name || !phone || checkName(full_name, 161) || checkPhone(phone) || [last_name, first_name].some((name) => name && checkName(name))) { incomplete++; continue; }
     if (seen.has(personKey(full_name, phone))) { duplicates++; continue; }
     seen.add(personKey(full_name, phone));
-    students.push({ full_name, last_name, first_name, phone, email: cell(row, "email") || null, address: cell(row, "address") || null, dob: toISODate(cell(row, "dob")), level: toLevel(cell(row, "level")), parent_phone });
+    students.push({ full_name, last_name, first_name, phone, email: optional(cell(row, "email"), checkEmail), address: cell(row, "address").slice(0, LIMITS.address) || null, dob: toISODate(cell(row, "dob")), level: toLevel(cell(row, "level")), parent_phone });
   }
   return { students, incomplete, duplicates };
 }

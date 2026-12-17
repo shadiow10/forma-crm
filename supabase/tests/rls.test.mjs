@@ -21,7 +21,7 @@ const U = { D: "00000000-0000-0000-0000-00000000000d", S: "00000000-0000-0000-00
 await db.exec(`insert into auth.users values ('${U.D}'),('${U.S}'),('${U.T}'),('${U.D2}');
 insert into schools (id, name, slug) values (2, 'Autre École', 'autre-ecole');
 insert into courses (school_id, name, short_name, duration, price) values (2, 'Anglais', 'Anglais', '3 mois', 30000);
-insert into students (school_id, full_name, phone) values (2, 'Élève Autre', '0000');
+insert into students (school_id, full_name, phone) values (2, 'Élève Autre', '0555 00 00 01');
 insert into school_members (school_id, user_id, role, teacher_id) values
  (1, '${U.D}', 'director', null), (1, '${U.S}', 'secretaire', null), (1, '${U.T}', 'teacher', 2), (2, '${U.D2}', 'director', null);`);
 const as = async (who, sql) => { await db.exec(`reset role; set test.uid = '${U[who]}'; set role authenticated;`); try { return (await db.query(sql)).rows; } finally { await db.exec("reset role"); } };
@@ -41,11 +41,11 @@ assert.equal(await count("D2", "students"), 1, "other school sees only its own s
 assert.equal(await count("S", "school_members"), 1, "secretaire sees only own membership");
 assert.equal(await count("D", "school_members"), 3);
 
-assert.ok(!(await fails("S", "insert into students (school_id, full_name, phone) values (1, 'Nouveau', '0555')")), "secretaire can add student");
-assert.ok(await fails("S", "insert into students (school_id, full_name, phone) values (2, 'Intrus', '0555')"), "secretaire cannot write to another school");
+assert.ok(!(await fails("S", "insert into students (school_id, full_name, phone) values (1, 'Nouveau', '0555 00 00 02')")), "secretaire can add student");
+assert.ok(await fails("S", "insert into students (school_id, full_name, phone) values (2, 'Intrus', '0555 00 00 03')"), "secretaire cannot write to another school");
 assert.ok(await fails("S", `insert into school_members (school_id, user_id, role) values (1, '${U.S}', 'director')`), "secretaire cannot promote self");
-assert.ok(await fails("S", "insert into teachers (school_id, full_name) values (1, 'X')"), "secretaire cannot add teachers");
-assert.ok(await fails("T", "insert into students (school_id, full_name, phone) values (1, 'X', '0')"), "teacher cannot add students");
+assert.ok(await fails("S", "insert into teachers (school_id, full_name) values (1, 'Xavier')"), "secretaire cannot add teachers");
+assert.ok(await fails("T", "insert into students (school_id, full_name, phone) values (1, 'Xavier', '0555 00 00 04')"), "teacher cannot add students");
 assert.equal((await as("T", "update groups set room = 'hack' returning id")).length, 0, "teacher cannot edit groups");
 assert.equal((await as("D2", "delete from students where school_id = 1 returning id")).length, 0, "other director cannot delete school 1 data");
 const otherCourse = (await db.query("select id from courses where school_id = 2")).rows[0].id;
@@ -126,7 +126,7 @@ assert.equal(await count("X", "students"), await count("D", "students"), "demo s
 assert.ok(await count("X", "payments") > 0 && await count("X", "attendance_stats") > 0);
 assert.equal(await count("X", "students where school_id = 1"), 0, "demo cannot see the real school");
 const demo = (await db.query("select id from schools where slug = 'demo'")).rows[0].id;
-assert.ok(await fails("X", `insert into students (school_id, full_name, phone) values (${demo}, 'X', '0')`), "demo cannot add");
+assert.ok(await fails("X", `insert into students (school_id, full_name, phone) values (${demo}, 'Xavier', '0555 00 00 05')`), "demo cannot add");
 assert.equal((await as("X", "update students set full_name = 'X' returning id")).length, 0, "demo cannot edit");
 assert.equal((await as("X", "delete from payments returning id")).length, 0, "demo cannot delete");
 assert.equal((await as("X", "update schools set name = 'X' returning id")).length, 0, "demo cannot rename school");
@@ -315,7 +315,7 @@ assert.ok(!(await fails("N", "select place_order('École Test', null, 'Alger', '
 
 // Subscription: covered, then 15 days of grace, then read-only. School 1 belongs to D and S.
 const setPaid = (expr) => db.query(`update schools set paid_until = ${expr} where id = 1`);
-const canWrite = async () => !(await fails("S", "insert into students (school_id, full_name, phone) values (1, 'Test Abo', '0555')"));
+const canWrite = async () => !(await fails("S", "insert into students (school_id, full_name, phone) values (1, 'Test Abo', '0555 00 00 06')"));
 
 await setPaid("current_date + 3");                       // paid up
 assert.ok(await canWrite(), "a school in its paid period writes normally");
@@ -401,7 +401,7 @@ await db.exec("set test.uid = ''; update schools set student_limit = 3 where id 
 assert.ok(!(await fails("D2", "insert into students (school_id, full_name, phone) values (2, 'Troisième', '0550000003')")), "up to the limit");
 await assert.rejects(as("D2", "insert into students (school_id, full_name, phone) values (2, 'Quatrième', '0550000004')"), /Limite de 3/, "past the limit, with the reason");
 await db.exec("set test.uid = ''; update schools set student_limit = 4 where id = 2");
-await assert.rejects(as("D2", "insert into students (school_id, full_name, phone) values (2, 'A', '1'), (2, 'B', '2')"), /Limite/, "an import that crosses the limit is refused whole");
+await assert.rejects(as("D2", "insert into students (school_id, full_name, phone) values (2, 'Alpha', '0550000005'), (2, 'Bravo', '0550000006')"), /Limite/, "an import that crosses the limit is refused whole");
 assert.equal(await count("D2", "students"), 3, "and adds nobody");
 
 // Packs: the director asks, nobody in the school can mark one paid, payment raises the limit.
@@ -474,7 +474,7 @@ assert.ok(!(await fails("TQ", trial("TQ", "0555000104"))), "a different email an
 await db.exec(`set test.uid = ''; update schools set paid_until = current_date - 3 where id = ${trialSchool}`);
 assert.ok(!(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Élève Essai', '0661000001')`)), "still writable on the 3rd day of grace");
 await db.exec(`set test.uid = ''; update schools set paid_until = current_date - 4 where id = ${trialSchool}`);
-assert.ok(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Élève Essai 2', '0661000002')`), "read-only after it");
+assert.ok(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Élève Essai Bis', '0661000002')`), "read-only after it");
 assert.equal(await count("TR", `students where school_id = ${trialSchool}`), 1, "with its data still there");
 
 // Choosing a plan from Settings: only the director, one pending request, and payment extends the same school.
@@ -519,3 +519,16 @@ const kept = (await db.query(`select count(*)::int n, bool_and(email like 'suppr
 assert.deepEqual(kept, { n: 2, wiped: true }, "its trial and its paid order stay, without the person");
 
 console.log("all access checks passed");
+
+// Field limits (0038): the database refuses what the forms refuse, even when the API is called directly.
+const someStudent = "(select min(id) from students where school_id = 1)";
+for (const [sql, why] of [
+  ["update teachers set full_name = '''; drop table teachers; --' where id = 1", "a name with SQL in it"],
+  ["update teachers set phone = '12345' where id = 1", "a phone that is not Algerian"],
+  ["update teachers set email = 'nope' where id = 1", "an email without @"],
+  [`update students set full_name = 'Ali 2' where id = ${someStudent}`, "a student name with a digit"],
+  [`update students set parent_phone = '0555' where id = ${someStudent}`, "a short parent phone"],
+]) assert.ok(await fails("D", sql), `refuses ${why}`);
+assert.equal((await as("D", "update teachers set full_name = 'Aït-Ahmed Zoé', phone = '+213 661 20 38 11', email = 'zoe@ecole.dz' where id = 1 returning 1")).length, 1, "accepts a well-formed teacher");
+assert.equal((await as("D", `update students set full_name = 'محفوظ جلال', phone = '021 12 34 56' where id = ${someStudent} returning 1`)).length, 1, "accepts an Arabic name and a landline");
+console.log("field limits: ok");
