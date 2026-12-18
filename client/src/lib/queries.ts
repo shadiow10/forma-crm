@@ -16,7 +16,8 @@ export type GroupStudent = { group_id: number; student_id: number };
 export type Enrollment = { id: number; student_id: number; course_id: number; group_id: number | null; enrolled_on: string; status: EnrollmentStatus; total: number; notes: string | null; monthly_fee: number | null; ends_on: string | null };
 // total: for a monthly enrollment, what is owed so far (monthly_fee × months_due).
 export type Balance = { enrollment_id: number; total: number; paid: number; balance: number; months_due: number | null };
-export type Payment = { id: number; enrollment_id: number; amount: number; paid_on: string; method: string; created_at: string; month_no: number | null };
+// proof_path: the transfer slip or cheque scan (0040), in the student-documents bucket.
+export type Payment = { id: number; enrollment_id: number; amount: number; paid_on: string; method: string; created_at: string; month_no: number | null; proof_path?: string | null };
 export type AttendanceStat = { group_id: number; student_id: number; sessions: number; present: number; late: number; absent: number; excused: number };
 // One row per day a group met, from the registers taken. Teacher pay counts these, so a cancelled
 // session (no register) earns nothing — the same rule that already decides what a pupil owes.
@@ -77,7 +78,7 @@ export async function fetchAll<T>(build: () => any, order: string[]): Promise<T[
 // ponytail: whole school in memory; move lists to server-side paging when a school passes ~10k students.
 export async function loadSchoolData(client: SupabaseClient, schoolId: number): Promise<SchoolData> {
   const from = (table: string, columns: string) => () => client.from(table).select(columns).eq("school_id", schoolId);
-  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts] = await Promise.all([
+  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts, proofs] = await Promise.all([
     // On its own (0035): a database that does not have the column yet still opens the school.
     client.from("schools").select("colors").eq("id", schoolId).single().then(({ data, error }) => (error ? undefined : (data as { colors: string | null }).colors)),
     client.from("schools").select("id, name, slug, currency, phone, email, address, is_demo, paid_until, billing, kind, sessions_per_month, student_limit, logo_path, delete_after").eq("id", schoolId).single().then(({ data, error }) => {
@@ -99,13 +100,17 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
     fetchAll<Room>(from("rooms", "id, name, capacity"), ["name", "id"]),
     // On its own like colors: a database without 0039 yet still opens the school, with no discounts.
     fetchAll<CourseDiscount>(from("course_discounts", "id, course_id, label, percent, amount, active"), ["percent", "id"]).catch(() => [] as CourseDiscount[]),
+    // Same: only the payments that have a proof, and none before 0040.
+    fetchAll<{ id: number; proof_path: string }>(() => client.from("payments").select("id, proof_path").eq("school_id", schoolId).not("proof_path", "is", null), ["id"]).catch(() => []),
   ]);
+  const proofOf = new Map(proofs.map((row) => [row.id, row.proof_path]));
   const rates = new Map(pay.map((row) => [row.teacher_id, row]));
   // A monthly enrollment stores no total: what it owes so far comes from the balance view, and
   // every page that shows "Total" reads it from here.
   const owed = new Map(balances.map((row) => [row.enrollment_id, row.total]));
   return {
-    school: { ...school, colors }, courses, groups, students, groupStudents, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts,
+    school: { ...school, colors }, courses, groups, students, groupStudents, balances, attendanceStats,
+    payments: proofOf.size ? payments.map((payment) => ({ ...payment, proof_path: proofOf.get(payment.id) ?? null })) : payments, groupSessions, members, rooms, courseDiscounts,
     enrollments: enrollments.map((enrollment) => (enrollment.monthly_fee === null ? enrollment : { ...enrollment, total: owed.get(enrollment.id) ?? enrollment.monthly_fee })),
     teachers: teachers.map((teacher) => ({ ...teacher, hourly_rate: rates.get(teacher.id)?.hourly_rate ?? null, monthly_salary: rates.get(teacher.id)?.monthly_salary ?? null, pay_mode: rates.get(teacher.id)?.pay_mode ?? null, per_student_rate: rates.get(teacher.id)?.per_student_rate ?? null })),
   };

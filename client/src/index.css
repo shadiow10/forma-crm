@@ -11861,3 +11861,30 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   opacity: 0.7;
   cursor: not-allowed;
 }
+
+/* File field (payment proofs, 0040): a native file input dressed as a field. */
+.file-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.file-field input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-field span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}

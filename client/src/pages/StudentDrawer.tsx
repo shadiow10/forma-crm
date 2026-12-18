@@ -8,28 +8,13 @@ import { Badge, Button, EmptyState, Icon, formatDate, initials, statusTone } fro
 import { EnrollmentForm, PaymentForm, StudentForm } from "./forms";
 import { Receipt, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
+import { BUCKET, looksLikeItsType, openFile } from "../lib/files";
 
 type DocumentRow = { id: number; type: string; file_path: string; status: "Validé" | "À vérifier"; created_at: string };
 type NoteRow = { id: number; body: string; created_at: string };
 // Stored values, shown through the copy.
 const DOCUMENT_TYPES = ["Carte d'identité", "Photo d'identité", "Diplôme / justificatif", "Contrat", "Autre"];
 const STATUSES: EnrollmentStatus[] = ["Inscrit", "En cours", "Terminé", "Abandonné"];
-const BUCKET = "student-documents";
-
-// Magic bytes for the three formats the bucket accepts. A file's real type is its first few bytes,
-// not the Content-Type its uploader chose. ponytail: signature check only, no full parse — enough to
-// stop a renamed executable; a genuinely malformed PDF is the PDF reader's problem, not ours.
-const SIGNATURES: Record<string, string[]> = {
-  "application/pdf": ["25504446"],              // %PDF
-  "image/jpeg": ["ffd8ff"],                     // SOI marker
-  "image/png": ["89504e470d0a1a0a"],            // PNG signature
-};
-async function looksLikeItsType(file: File) {
-  const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-  const hex = [...head].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  return (SIGNATURES[file.type] ?? []).some((signature) => hex.startsWith(signature));
-}
-
 export function StudentDrawer({ studentId, onClose }: { studentId: number; onClose: () => void }) {
   const t = useAppT();
   const f = t.student;
@@ -202,6 +187,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       {studentPayments.length ? <ShowMore items={studentPayments}>{(list) => <div className="document-list">{list.map((payment) => <div className="document-row" key={payment.id}>
         <span className="document-icon"><Icon name="wallet" size={16} /></span>
         <div><strong>{money(payment.amount)}</strong><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}</span></div>
+        {payment.proof_path && <Button small variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(f.docMissing); }}>{t.payments.viewProof}</Button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyPayments} text={f.emptyPaymentsText} />}
     </div>
 

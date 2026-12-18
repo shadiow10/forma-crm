@@ -41,6 +41,7 @@ const fr = {
     search: "Rechercher…", export: "Exporter", cancel: "Annuler", save: "Enregistrer", saving: "Enregistrement…",
     add: "Ajouter", edit: "Modifier", remove: "Retirer", del: "Supprimer", close: "Fermer", confirm: "Confirmer", showMore: (left: number) => `Afficher plus (${left} restant${left > 1 ? "s" : ""})`,
     all: "Tous", allF: "Toutes", loading: "Chargement…", required: "Requis", form: "Formulaire",
+    fileRequired: "Joignez le fichier.", chooseFile: "Choisir un fichier (PDF, JPG ou PNG)",
     wrong: (p: Problem) => p.kind === "name" ? "Nom incorrect. Il doit contenir uniquement des lettres, avec espaces, - ou ' (2 caractères minimum). Exemple : Mahfoud Djalal"
       : p.kind === "phone" ? "Numéro incorrect. Il doit être comme ceci : 0555 12 34 56 (mobile : 10 chiffres commençant par 05, 06 ou 07) ou 021 12 34 56 (fixe)."
       : p.kind === "email" ? "Email incorrect. Il doit être comme ceci : nom@exemple.com"
@@ -244,7 +245,7 @@ const fr = {
     outstanding: "Solde à recouvrer", outstandingNote: (n: number) => `${n} inscription${n > 1 ? "s" : ""} avec un reste à payer`,
     nothingPaid: "Sans aucun versement", nothingPaidNote: "inscriptions à relancer en priorité",
     tabHistory: "Historique", tabUnpaid: "Impayés",
-    methodLabel: "Mode de paiement", sortLabel: "Trier",
+    fProof: "Preuve de paiement", proofHint: (method: string) => `Obligatoire pour un paiement par ${method.toLowerCase()} : photo ou scan du chèque ou de l'ordre de virement (PDF, JPG ou PNG, 5 Mo max).`, viewProof: "Preuve", noProof: "Sans preuve", methodLabel: "Mode de paiement", sortLabel: "Trier",
     sortBalance: "Plus gros reste", sortLast: "Plus ancien versement",
     shownTotal: (amount: string) => `Total affiché : ${amount}`,
     colReceipt: "N° reçu", colAmount: "Montant", colMethod: "Mode", colLast: "Dernier versement",
@@ -467,6 +468,7 @@ const fr = {
     demo: "Démonstration : les modifications ne sont pas enregistrées.",
     groupFull: "Ce groupe est complet. Augmentez sa capacité ou choisissez un autre groupe.",
     attendanceWindow: "Un formateur fait l'appel du jour et des 7 derniers jours. Pour une autre date, demandez au secrétariat.",
+    proofMissing: "Un virement ou un chèque doit être accompagné de sa preuve de paiement : joignez-la puis réessayez.", proofUpload: "La preuve de paiement n'a pas pu être envoyée. Vérifiez la connexion et réessayez.",
     studentLimit: "Limite d'étudiants atteinte. Le directeur peut ajouter un pack dans Paramètres → Établissement.",
     frozen: "Abonnement expiré : la saisie est suspendue. Vos données restent consultables et exportables.",
     deleting: "Suppression programmée : la saisie est suspendue. Le directeur peut l'annuler dans Paramètres.",
@@ -510,6 +512,7 @@ const en: AppCopy = {
     search: "Search…", export: "Export", cancel: "Cancel", save: "Save", saving: "Saving…",
     add: "Add", edit: "Edit", remove: "Remove", del: "Delete", close: "Close", confirm: "Confirm", showMore: (left: number) => `Show more (${left} left)`,
     all: "All", allF: "All", loading: "Loading…", required: "Required", form: "Form",
+    fileRequired: "Attach the file.", chooseFile: "Choose a file (PDF, JPG or PNG)",
     wrong: (p: Problem) => p.kind === "name" ? "Wrong name. It must contain letters only, with spaces, - or ' (at least 2 characters). Example: Mahfoud Djalal"
       : p.kind === "phone" ? "Wrong phone number. It must be like this: 0555 12 34 56 (mobile: 10 digits starting with 05, 06 or 07) or 021 12 34 56 (landline)."
       : p.kind === "email" ? "Wrong email. It must be like this: name@example.com"
@@ -713,7 +716,7 @@ const en: AppCopy = {
     outstanding: "Balance to collect", outstandingNote: (n: number) => `${n} enrolment${n > 1 ? "s" : ""} with something left to pay`,
     nothingPaid: "Nothing paid at all", nothingPaidNote: "enrolments to chase first",
     tabHistory: "History", tabUnpaid: "Unpaid",
-    methodLabel: "Payment method", sortLabel: "Sort",
+    fProof: "Proof of payment", proofHint: (method: string) => `Required for a payment by ${method.toLowerCase()}: a photo or scan of the cheque or transfer slip (PDF, JPG or PNG, 5 MB max).`, viewProof: "Proof", noProof: "No proof", methodLabel: "Payment method", sortLabel: "Sort",
     sortBalance: "Largest balance", sortLast: "Oldest payment",
     shownTotal: (amount: string) => `Shown total: ${amount}`,
     colReceipt: "Receipt no.", colAmount: "Amount", colMethod: "Method", colLast: "Last payment",
@@ -932,6 +935,7 @@ students: "Students", studentsOf: (count: number, cap: number) => `${count} / ${
     demo: "Demonstration: changes are not saved.",
     groupFull: "This group is full. Raise its capacity or choose another group.",
     attendanceWindow: "A teacher takes the register for today and the last 7 days. For another date, ask the office.",
+    proofMissing: "A transfer or cheque must come with its proof of payment: attach it and try again.", proofUpload: "The proof of payment could not be uploaded. Check the connection and try again.",
     studentLimit: "Student limit reached. The director can add a pack in Settings → School.",
     frozen: "Subscription expired: recording is suspended. Your data stays readable and exportable.",
     deleting: "Deletion scheduled: recording is suspended. The director can cancel it in Settings.",
@@ -973,6 +977,7 @@ const ar: AppCopy = {
     search: "بحث…", export: "تصدير", cancel: "إلغاء", save: "حفظ", saving: "جارٍ الحفظ…",
     add: "إضافة", edit: "تعديل", remove: "إزالة", del: "حذف", close: "إغلاق", confirm: "تأكيد", showMore: (left: number) => `عرض المزيد (${left} متبقٍ)`,
     all: "الكل", allF: "الكل", loading: "جارٍ التحميل…", required: "مطلوب", form: "استمارة",
+    fileRequired: "أرفق الملف.", chooseFile: "اختر ملفًا (PDF أو JPG أو PNG)",
     wrong: (p: Problem) => p.kind === "name" ? "اسم غير صحيح. يجب أن يحتوي على حروف فقط، مع مسافات أو - أو ' (حرفان على الأقل). مثال: محفوظ جلال"
       : p.kind === "phone" ? "رقم هاتف غير صحيح. يجب أن يكون هكذا: ⁦0555 12 34 56⁩ (جوال: 10 أرقام تبدأ بـ 05 أو 06 أو 07) أو ⁦021 12 34 56⁩ (ثابت)."
       : p.kind === "email" ? "بريد إلكتروني غير صحيح. يجب أن يكون هكذا: name@example.com"
@@ -1176,7 +1181,7 @@ const ar: AppCopy = {
     outstanding: "الرصيد المستحقّ", outstandingNote: (n: number) => `${n} تسجيل بمبلغ متبقٍّ`,
     nothingPaid: "بدون أي دفعة", nothingPaidNote: "تسجيلات تُتابَع أولًا",
     tabHistory: "السجلّ", tabUnpaid: "غير المسدَّد",
-    methodLabel: "طريقة الدفع", sortLabel: "ترتيب",
+    fProof: "إثبات الدفع", proofHint: (method: string) => `إلزامي للدفع عن طريق ${method}: صورة أو مسح للشيك أو لأمر التحويل (PDF أو JPG أو PNG، 5 ميغا كحد أقصى).`, viewProof: "الإثبات", noProof: "بدون إثبات", methodLabel: "طريقة الدفع", sortLabel: "ترتيب",
     sortBalance: "أكبر مبلغ متبقٍّ", sortLast: "أقدم دفعة",
     shownTotal: (amount: string) => `المجموع المعروض: ${amount}`,
     colReceipt: "رقم الوصل", colAmount: "المبلغ", colMethod: "الطريقة", colLast: "آخر دفعة",
@@ -1395,6 +1400,7 @@ students: "الطلبة", studentsOf: (count: number, cap: number) => `${count} 
     demo: "نسخة تجريبية: التعديلات لا تُحفظ.",
     groupFull: "هذا الفوج ممتلئ. ارفع طاقته أو اختر فوجًا آخر.",
     attendanceWindow: "يسجّل المكوّن حضور اليوم والأيام السبعة الماضية فقط. لتاريخ آخر، اطلب ذلك من الأمانة.",
+    proofMissing: "يجب إرفاق إثبات الدفع مع التحويل أو الشيك: أرفقه ثم أعد المحاولة.", proofUpload: "تعذّر إرسال إثبات الدفع. تحقق من الاتصال وأعد المحاولة.",
     studentLimit: "تم بلوغ حدّ الطلبة. يمكن للمدير إضافة حزمة من الإعدادات ← المؤسسة.",
     frozen: "الاشتراك منتهٍ: الإدخال موقوف. تبقى بياناتكم قابلة للاطّلاع والتصدير.",
     deleting: "حذف مبرمج: الإدخال موقوف. يمكن للمدير إلغاؤه من الإعدادات.",

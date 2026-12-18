@@ -2,6 +2,9 @@ import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
 import type { Course, Group, Student } from "../lib/queries";
 import { offLabel, priceOptions } from "../lib/discounts";
+import { removeFile, uploadProof } from "../lib/files";
+import type { AppCopy } from "../appCopy";
+import type { FieldDef } from "../ui";
 import { roomClashes, sameRoom } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal } from "../appUI";
@@ -10,6 +13,18 @@ import { DAYS, EmptyState, PALETTE, formatTime, todayISO } from "../ui";
 // Stored values; their labels are translated where they are shown.
 export const SOURCES = ["Walk-in", "Facebook", "Instagram", "TikTok", "Parrainage", "Site web", "Autre"];
 export const METHODS = ["Espèces", "Virement", "Chèque"];
+// A transfer or a cheque is recorded with its proof (0040); cash needs none.
+export const needsProof = (method: string) => method === "Virement" || method === "Chèque";
+const proofField = (t: AppCopy, method: string): FieldDef => ({ key: "proof", label: t.payments.fProof, type: "file", required: true, full: true, hint: t.payments.proofHint(labelOf(t.v.method, method)) });
+// Uploads the proof (when there is one), then records with its path; a refused record takes the file back.
+async function withProof<R extends { error: { code?: string; message: string } | null }>(schoolId: number, studentId: number, file: File | undefined, write: (proofPath: string | null) => PromiseLike<R>) {
+  if (!file) return write(null);
+  const stored = await uploadProof(schoolId, studentId, file);
+  if ("error" in stored) return { error: { code: "CL008", message: stored.error ?? "" } };
+  const result = await write(stored.path);
+  if (result.error) await removeFile(stored.path);
+  return result;
+}
 const text = (value: string | undefined) => value?.trim() || null;
 
 // École de soutien: the Algerian school years (primaire, CEM → BEM, lycée → BAC) and the lycée streams.
@@ -111,6 +126,7 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
           : []),
         { key: "first_payment", label: monthly ? t.so.firstMonth : e.firstPayment, type: "number", placeholder: "0" },
         { key: "method", label: t.payments.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+        ...(Number(values.first_payment || 0) > 0 && needsProof(values.method) ? [proofField(t, values.method)] : []),
         { key: "notes", label: e.notes, type: "textarea", full: true, placeholder: e.notesPlaceholder },
       ];
     }}
@@ -124,16 +140,19 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
         first_payment: Number(values.first_payment || 0) > total ? e.errPayment : "",
       };
     }}
-    onSubmit={(values) => {
+    onSubmit={(values, files) => {
       const course = courses.find((item) => String(item.id) === values.course)!;
       const student = students.find((item) => String(item.id) === (studentId ? String(studentId) : values.student));
       const price = priceOf(values, course);
-      return save(() => supabase.rpc("create_enrollment", {
-        p_school_id: school.id, p_student_id: Number(studentId ?? values.student), p_course_id: course.id, p_group_id: values.group ? Number(values.group) : null,
+      const pupil = Number(studentId ?? values.student);
+      return save(() => withProof(school.id, pupil, files.proof, (proofPath) => supabase.rpc("create_enrollment", {
+        p_school_id: school.id, p_student_id: pupil, p_course_id: course.id, p_group_id: values.group ? Number(values.group) : null,
         p_enrolled_on: values.enrolled_on, p_total: course.billing === "monthly" ? 0 : price, p_notes: values.notes,
         p_first_payment: Number(values.first_payment || 0), p_method: values.method,
         p_monthly_fee: course.billing === "monthly" ? price : null,
-      }), e.saved(student?.full_name ?? e.someone, course.name));
+        // Only sent with a proof, so a database without 0040 still takes cash enrollments.
+        ...(proofPath ? { p_proof_path: proofPath } : {}),
+      })), e.saved(student?.full_name ?? e.someone, course.name));
     }}
   />;
 }
@@ -177,17 +196,19 @@ export function PaymentForm({ enrollmentId, onClose }: { enrollmentId?: number; 
         { key: "amount", label: p.fAmount(school.currency), type: "number", required: true, min: 1, placeholder: fee ? String(fee) : undefined },
         { key: "paid_on", label: p.fDate, type: "date", required: true },
         { key: "method", label: p.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+        ...(needsProof(values.method) ? [proofField(t, values.method)] : []),
       ];
     }}
     validate={(values) => ({
       enrollment: values.enrollment ? "" : p.errNoEnrollment,
       amount: values.enrollment && Number(values.amount) > maxAmount(Number(values.enrollment)) ? p.errTooMuch(money(maxAmount(Number(values.enrollment)))) : "",
     })}
-    onSubmit={(values) => save(
-      () => supabase.from("payments").insert({
+    onSubmit={(values, files) => save(
+      () => withProof(school.id, enrollmentById.get(Number(values.enrollment))!.student_id, files.proof, (proofPath) => supabase.from("payments").insert({
         school_id: school.id, enrollment_id: Number(values.enrollment), amount: Number(values.amount), paid_on: values.paid_on, method: values.method,
         ...(isMonthly(Number(values.enrollment)) ? { month_no: Number(values.month_no || monthsOf(Number(values.enrollment))[0]) } : {}),
-      }),
+        ...(proofPath ? { proof_path: proofPath } : {}),
+      })),
       p.saved(money(Number(values.amount))),
     )}
   />;
@@ -224,17 +245,20 @@ export function MultiPaymentForm({ onClose, onPaid }: { onClose: () => void; onP
       }) },
       { key: "paid_on", label: t.payments.fDate, type: "date", required: true },
       { key: "method", label: t.payments.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+      // One cheque or transfer for the whole visit: the same proof goes on each subject's payment.
+      ...(needsProof(values.method) ? [proofField(t, values.method)] : []),
     ]}
     validate={(values) => ({ ticks: values.ticks ? "" : s.multiNone })}
-    onSubmit={async (values) => {
+    onSubmit={async (values, files) => {
       const rows = values.ticks.split(",").filter(Boolean).map(Number)
         .filter((id) => subjectsOf(values.student).some((enrollment) => enrollment.id === id))
         .map((id) => ({ school_id: school.id, enrollment_id: id, amount: nextMonth(id).amount, month_no: nextMonth(id).n, paid_on: values.paid_on, method: values.method }));
       const total = rows.reduce((sum, row) => sum + row.amount, 0);
       let ids: number[] = [];
       const ok = await save(async () => {
-        const result = await supabase.from("payments").insert(rows).select("id");
-        ids = (result.data ?? []).map((row: { id: number }) => row.id);
+        const result = await withProof(school.id, Number(values.student), files.proof, (proofPath) =>
+          supabase.from("payments").insert(proofPath ? rows.map((row) => ({ ...row, proof_path: proofPath })) : rows).select("id"));
+        ids = (("data" in result ? result.data : null) ?? []).map((row: { id: number }) => row.id);
         return result;
       }, s.multiSaved(rows.length, money(total)));
       if (ok) onPaid(ids);

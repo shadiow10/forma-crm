@@ -9,6 +9,7 @@ import { supabase } from "../lib/supabase";
 import { Badge, Button, COLORS, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, todayISO } from "../ui";
 import { payRate } from "./Catalog";
 import { METHODS, MultiPaymentForm, PaymentForm } from "./forms";
+import { openFile, removeFile } from "../lib/files";
 
 export const receiptNumber = (payment: Payment) => `R-${payment.paid_on.slice(0, 4)}-${String(payment.id).padStart(6, "0")}`;
 
@@ -29,7 +30,7 @@ export function usePrintReceipt() {
 export function Payments({ openStudent }: { openStudent: (id: number) => void }) {
   const t = useAppT();
   const p = t.payments;
-  const { payments, enrollments, studentById, courses, groups, teachers, groupSessions, groupStudents, school, balanceOf, money, isDirector, isSoutien, save, ask } = useData();
+  const { payments, enrollments, studentById, courses, groups, teachers, groupSessions, groupStudents, school, balanceOf, money, isDirector, isSoutien, save, ask, notify } = useData();
   // An école de soutien opens on this month's fees: that is the question at the desk.
   const [tab, setTab] = useState<"history" | "unpaid" | "monthly" | "teachers">(isSoutien ? "monthly" : "history");
   const [recording, setRecording] = useState<{ enrollmentId?: number } | null>(null);
@@ -101,7 +102,10 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
     ]);
   const remove = async (id: number, amount: number) => {
     const sure = await ask({ title: p.deleteTitle(money(amount)), danger: true, confirmLabel: t.common.del, text: p.deleteText });
-    if (sure) await save(() => supabase.from("payments").delete().eq("id", id), p.deleted);
+    const proof = payments.find((payment) => payment.id === id)?.proof_path;
+    // A proof shared by several payments (one cheque, several subjects) stays while one still uses it.
+    if (sure && await save(() => supabase.from("payments").delete().eq("id", id), p.deleted)
+      && proof && !payments.some((payment) => payment.id !== id && payment.proof_path === proof)) await removeFile(proof);
   };
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
   // Each tab's list shows 15 rows at a time.
@@ -148,6 +152,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
           extra={<strong className="money-ok">{money(payment.amount)}</strong>}
           actions={<>
             <Button variant="outline" icon="print" onClick={() => setReceipt([payment.id])}>{p.printReceipt}</Button>
+            {payment.proof_path && <Button variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(t.student.docMissing); }}>{p.viewProof}</Button>}
             {isDirector && <Button variant="danger" icon="trash" onClick={() => remove(payment.id, payment.amount)}>{p.deletePayment}</Button>}
           </>} />)}</RecordList>
         {moreHistory.button}

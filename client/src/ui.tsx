@@ -159,7 +159,8 @@ export type Option = string | { value: string; label: string };
 export type FieldDef = {
   key: string;
   label: string;
-  type?: "text" | "number" | "email" | "tel" | "date" | "time" | "select" | "textarea" | "days" | "checks"; // checks: several options, stored "a,b,c"
+  type?: "text" | "number" | "email" | "tel" | "date" | "time" | "select" | "textarea" | "days" | "checks" | "file"; // checks: several options, stored "a,b,c"; file: PDF/JPEG/PNG, passed to onSubmit
+  hint?: string; // a line under the field
   name?: boolean; // a person's name: letters, spaces, - and ' only
   options?: Option[];
   placeholder?: string;

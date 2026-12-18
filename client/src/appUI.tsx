@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useAppT } from "./appCopy";
 import { Button, COLORS, DAYS, Icon } from "./ui";
 import type { FieldDef, IconName, Option } from "./ui";
+import { FILE_TYPES, fileProblem } from "./lib/files";
 import { LIMITS, checkEmail, checkName, checkPhone, checkText, checkWhole } from "./lib/validate";
 
 // The pieces only the signed-in app uses. They live apart from ui.tsx so that the app copy
@@ -60,19 +61,27 @@ const checkField = (field: FieldDef, value: string) => {
 
 export function FormModal({ title, subtitle, fields, initial, submitLabel, onClose, onSubmit, validate }: {
   title: string; subtitle?: string; fields: FieldDef[] | ((values: Record<string, string>) => FieldDef[]); initial: Record<string, string>; submitLabel: string;
-  onClose: () => void; onSubmit: (values: Record<string, string>) => Promise<boolean> | boolean;
+  onClose: () => void; onSubmit: (values: Record<string, string>, files: Record<string, File>) => Promise<boolean> | boolean;
   validate?: (values: Record<string, string>) => Record<string, string>;
 }) {
   const t = useAppT();
   const [values, setValues] = useState<Record<string, string>>(initial);
   const visibleFields = typeof fields === "function" ? fields(values) : fields;
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [files, setFiles] = useState<Record<string, File>>({});
   const [busy, setBusy] = useState(false);
   const set = (key: string, value: string) => { setValues((prev) => ({ ...prev, [key]: value })); setErrors((prev) => ({ ...prev, [key]: "" })); };
   const submit = async () => {
     const next: Record<string, string> = {};
     for (const field of visibleFields) {
       if (field.disabled) continue;
+      if (field.type === "file") {
+        const file = files[field.key];
+        const problem = file ? await fileProblem(file) : null;
+        if (field.required && !file) next[field.key] = t.common.fileRequired;
+        else if (problem) next[field.key] = t.student[problem];
+        continue;
+      }
       const value = String(values[field.key] ?? "").trim();
       if (field.required && !value) next[field.key] = t.common.required;
       else if (value) {
@@ -83,13 +92,18 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
     Object.assign(next, validate?.(values) ?? {});
     if (Object.values(next).some(Boolean)) { setErrors(next); return; }
     setBusy(true);
-    const ok = await onSubmit(values);
+    // Only the files of fields still shown: a proof picked before switching to cash is not sent.
+    const ok = await onSubmit(values, Object.fromEntries(visibleFields.filter((field) => field.type === "file" && files[field.key]).map((field) => [field.key, files[field.key]])));
     setBusy(false);
     if (ok) onClose();
   };
   const input = (field: FieldDef) => {
     const value = values[field.key] ?? "";
     if (field.type === "select") return <select className="field" disabled={field.disabled} value={value} onChange={(event) => set(field.key, event.target.value)}>{(field.options ?? []).map((option) => <option key={optionValue(option)} value={optionValue(option)}>{optionLabel(option)}</option>)}</select>;
+    if (field.type === "file") return <label className="field file-field">
+      <input type="file" accept={FILE_TYPES.join(",")} onChange={(event) => { const file = event.target.files?.[0]; setFiles((prev) => { const next = { ...prev }; if (file) next[field.key] = file; else delete next[field.key]; return next; }); setErrors((prev) => ({ ...prev, [field.key]: "" })); }} />
+      <Icon name="upload" size={16} /><span>{files[field.key]?.name ?? field.placeholder ?? t.common.chooseFile}</span>
+    </label>;
     if (field.type === "textarea") return <textarea className="field textarea" value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
     if (field.type === "days") {
       const selected = value ? value.split(",") : [];
@@ -111,6 +125,7 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
     <div className="form-modal-body"><div className="form-modal-grid">{visibleFields.map((field) => <div className={`form-field ${field.full ? "full" : ""}`} key={field.key}>
       <label>{field.label}{field.required && " *"}</label>
       {input(field)}
+      {field.hint && <span className="field-hint">{field.hint}</span>}
       {errors[field.key] && <span className="field-error">{errors[field.key]}</span>}
     </div>)}</div></div>
     <div className="form-modal-foot"><Button variant="outline" onClick={onClose}>{t.common.cancel}</Button><Button icon="check" disabled={busy} onClick={submit}>{busy ? t.common.saving : submitLabel}</Button></div>

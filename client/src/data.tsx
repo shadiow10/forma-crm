@@ -86,6 +86,8 @@ export function friendlyError(error: { code?: string; message: string }, e: AppC
   if (error.code === "23514") return e.invalid;
   if (error.code === "CL001") return e.studentLimit; // 0027: the school reached its student limit
   if (error.code === "CL002") return e.groupFull; // 0029: the group has no seat left
+  if (error.code === "CL007") return e.proofMissing; // 0040: a transfer or cheque needs its proof
+  if (error.code === "CL008") return e.proofUpload; // the proof file could not be uploaded
   if (error.code === "CL006") return e.attendanceWindow; // 0037: a teacher's register, today and the 7 days before
   if (/fetch|network/i.test(error.message)) return e.network;
   // Raw Postgres messages name tables, columns and constraints. Dev console only: in production the

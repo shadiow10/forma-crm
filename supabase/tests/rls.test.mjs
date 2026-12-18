@@ -566,3 +566,23 @@ console.log("field limits: ok");
   assert.ok(await count("S", "courses") > 0, "secretaire still reads the courses");
   console.log("course discounts: ok");
 }
+
+// Payment proofs (0040): a transfer or a cheque is recorded with an uploaded proof; cash needs none.
+{
+  const [{ id: enrollmentId, student_id: studentId }] = (await db.query("select id, student_id from enrollments where school_id = 1 and monthly_fee is null order by id limit 1")).rows;
+  const pay = (who, method, proof) => fails(who, `insert into payments (school_id, enrollment_id, amount, method, proof_path) values (1, ${enrollmentId}, 100, '${method}', ${proof ? `'${proof}'` : "null"})`);
+  const path = `1/${studentId}/proof-1-cheque.jpg`;
+  assert.ok(!(await pay("S", "Espèces", null)), "cash needs no proof");
+  assert.ok(await pay("S", "Virement", null), "a transfer without proof is refused");
+  assert.ok(await pay("S", "Chèque", null), "a cheque without proof is refused");
+  assert.ok(await pay("S", "Chèque", path), "a proof that was never uploaded is refused");
+  await db.exec(`insert into storage.objects (bucket_id, name) values ('student-documents', '${path}'), ('student-documents', '1/999999/proof-1-x.jpg')`);
+  assert.ok(!(await pay("S", "Chèque", path)), "a cheque with its uploaded proof is recorded");
+  assert.ok(await pay("S", "Virement", "1/999999/proof-1-x.jpg"), "another student's proof is refused");
+  assert.ok(await pay("D", "Virement", null), "the director needs a proof too");
+  const course = (await db.query("select id, price from courses where school_id = 1 and billing = 'total' order by id limit 1")).rows[0];
+  const viaForm = (proof) => fails("S", `select public.create_enrollment(1, ${studentId}, ${course.id}, null, current_date, ${course.price}, '', 1000, 'Virement', null, ${proof ? `'${proof}'` : "null"})`);
+  assert.ok(await viaForm(null), "an enrollment's first transfer needs its proof");
+  assert.ok(!(await viaForm(path)), "and is recorded with it");
+  console.log("payment proofs: ok");
+}
