@@ -18,7 +18,7 @@ import type { PlanId } from "../lib/plans";
 import type { Discount, MemberRow } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { offLabel } from "../lib/discounts";
-import { FormModal, ShowMore } from "../appUI";
+import { FormModal, ShowMore, StampLine } from "../appUI";
 import { Badge, Button, COLORS, EmptyState, Icon, PageHeader, Panel, formatDate, initialsBadge, todayISO, variants } from "../ui";
 import type { IconName } from "../ui";
 import { OwnCertificate, useOwnCertificate } from "./OwnCertificate";
@@ -577,7 +577,7 @@ function Discounts() {
   const t = useAppT();
   const s = t.settings;
   const c = t.courses;
-  const { school, discounts, money, save, ask } = useData();
+  const { stamps, school, discounts, money, save, ask } = useData();
   const [editing, setEditing] = useState<Discount | "new" | null>(null);
   const remove = async (discount: Discount) => {
     if (await ask({ title: s.discountDeleteTitle(discount.name), text: s.discountDeleteText, confirmLabel: t.common.del, danger: true })) {
@@ -588,7 +588,7 @@ function Discounts() {
     <p className="form-hint">{s.discountsHint}</p>
     {discounts.length ? <div className="document-list">{discounts.map((discount) => <div className="document-row" key={discount.id}>
       <span className="document-icon"><Icon name="wallet" size={16} /></span>
-      <div><strong>{discount.name}</strong><span>{offLabel(discount, money)}</span></div>
+      <div><strong>{discount.name}</strong><span>{offLabel(discount, money)}</span><StampLine stamp={stamps[`discounts:${discount.id}`]} /></div>
       <button type="button" className="badge-button" title={s.discountToggle} onClick={() => save(() => supabase.from("discounts").update({ active: !discount.active }).eq("id", discount.id), s.discountSaved)}>
         <Badge tone={discount.active ? "success" : "neutral"} dot>{discount.active ? s.discountActive : s.discountHidden}</Badge>
       </button>

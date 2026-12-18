@@ -57,7 +57,7 @@ function CourseForm({ course, onClose }: { course?: Course; onClose: () => void 
 export function Courses() {
   const t = useAppT();
   const c = t.courses;
-  const { school, courses, groups, enrollments, groupStudentIds, money, canEdit, isDirector, save, ask } = useData();
+  const { stamps, school, courses, groups, enrollments, groupStudentIds, money, canEdit, isDirector, save, ask } = useData();
   const [editing, setEditing] = useState<Course | "new" | null>(null);
   const stats = (course: Course) => {
     const active = enrollments.filter((enrollment) => enrollment.course_id === course.id && (enrollment.status === "Inscrit" || enrollment.status === "En cours")).length;
@@ -86,6 +86,7 @@ export function Courses() {
           <h3>{course.name}</h3>
           <p><Icon name="clock" size={14} /> {course.billing === "monthly" ? `${course.level ?? t.so.noLevel} · ${money(course.price)} ${t.so.perMonth} · ${t.so.sessionsShort(course.sessions_per_month ?? school.sessions_per_month)}` : `${t.v.months(monthsOf(course.duration))} · ${money(course.price)}`}</p>
           <p><Icon name="graduation" size={14} /> {c.enrollmentsCount(s.active)} · {c.groupsCount(s.groups)}</p>
+          <StampLine stamp={stamps[`courses:${course.id}`]} />
           <div className="capacity"><div><span>{c.seats}</span><strong>{s.seats ? `${s.filled}/${s.seats}` : c.noGroup}</strong></div><div className="capacity-track"><i style={{ width: `${fill}%`, background: fill >= 100 ? COLORS.coral : "var(--palm)" }} /></div></div>
         </div>
       </div>;

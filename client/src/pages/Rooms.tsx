@@ -5,7 +5,7 @@ import type { Room } from "../lib/queries";
 import { groupRunsOn } from "../lib/queries";
 import { groupInRoomAt, sameRoom, weeklyRoomHours } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
-import { FormModal, useShowMore } from "../appUI";
+import { FormModal, StampLine, useShowMore } from "../appUI";
 import { Badge, COLORS, DAYS, tint, EmptyState, Icon, MetricCard, PageHeader, Panel, todayISO } from "../ui";
 import { timeRange } from "./Groups";
 
@@ -14,7 +14,7 @@ import { timeRange } from "./Groups";
 export function Rooms({ openGroup }: { openGroup: (id: number) => void }) {
   const t = useAppT();
   const r = t.rooms;
-  const { rooms, groups, isDirector, save, ask } = useData();
+  const { stamps, rooms, groups, isDirector, save, ask } = useData();
   const [editing, setEditing] = useState<Room | "new" | null>(null);
   // "Right now" moves on by itself: re-read the clock every minute.
   const [now, setNow] = useState(() => new Date());
@@ -51,6 +51,7 @@ export function Rooms({ openGroup }: { openGroup: (id: number) => void }) {
           </div>
           <h3>{room.name}</h3>
           <p><Icon name="users" size={14} /> {room.capacity ? r.seats(room.capacity) : r.noSeats} · {r.weekly(Math.round(weeklyRoomHours(groups, room.name) * 10) / 10)}</p>
+          <StampLine stamp={stamps[`rooms:${room.id}`]} />
           <div className="room-groups">
             <span>{r.groups}</span>
             {inRoom.length ? inRoom.map((group) => <button key={group.id} className="room-group" aria-label={group.name} onClick={() => openGroup(group.id)}>

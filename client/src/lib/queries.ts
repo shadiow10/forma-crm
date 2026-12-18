@@ -43,7 +43,7 @@ export type MemberRow = { user_id: string; role: Role; full_name: string | null;
 
 // Who added a record and who last changed it (0054), keyed "table:id". None before that migration.
 export type Stamp = { created_at: string | null; created_by_name: string | null; updated_at: string | null; updated_by_name: string | null };
-export const STAMPED = ["students", "enrollments", "groups", "teachers", "courses"] as const;
+export const STAMPED = ["students", "enrollments", "groups", "teachers", "courses", "rooms", "discounts"] as const;
 export type StampedTable = typeof STAMPED[number];
 
 export type SchoolData = {
