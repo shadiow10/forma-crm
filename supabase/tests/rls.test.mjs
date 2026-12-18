@@ -17,6 +17,10 @@ await db.exec(`alter default privileges in schema public grant all on tables to 
 const migrations = new URL("../migrations/", import.meta.url);
 for (const file of fs.readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()) await db.exec(fs.readFileSync(new URL(file, migrations), "utf8"));
 await db.exec(fs.readFileSync(new URL("../seed.sql", import.meta.url), "utf8"));
+// The school's days are Algiers days (0037's register window, payment dates): "today" in these tests
+// is Algiers' today too. In UTC, from 23:00 to midnight, "7 days ago" was 8 days ago for the rule.
+await db.exec("set timezone = 'Africa/Algiers'");
+assert.equal((await db.query("select current_date = (now() at time zone 'Africa/Algiers')::date ok")).rows[0].ok, true, "tests count days like the app");
 const U = { D: "00000000-0000-0000-0000-00000000000d", S: "00000000-0000-0000-0000-00000000000s".replace("s","5"), T: "00000000-0000-0000-0000-00000000000e", D2: "00000000-0000-0000-0000-0000000000d2", X: "00000000-0000-0000-0000-0000000000de", O: "00000000-0000-0000-0000-0000000000a0" , N: "00000000-0000-0000-0000-0000000000a1" , L: "00000000-0000-0000-0000-0000000000a2" , U: "00000000-0000-0000-0000-0000000000a3", Y: "00000000-0000-0000-0000-0000000000a4", TR: "00000000-0000-0000-0000-0000000000b1", TU: "00000000-0000-0000-0000-0000000000b2", TP: "00000000-0000-0000-0000-0000000000b3", TQ: "00000000-0000-0000-0000-0000000000b4" };
 await db.exec(`insert into auth.users values ('${U.D}'),('${U.S}'),('${U.T}'),('${U.D2}');
 insert into schools (id, name, slug) values (2, 'Autre École', 'autre-ecole');
