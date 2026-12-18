@@ -9,8 +9,11 @@ const hhmm = (time: string | null) => (time ? time.slice(0, 5) : "");
 export const sameRoom = (a: string | null, b: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase() && (a ?? "").trim() !== "";
 
 // The open groups that use this room and would clash with these days and hours.
-export function roomClashes(groups: Group[], room: string, days: string[], start: string, end: string, exceptGroupId?: number) {
-  return groups.filter((group) => group.id !== exceptGroupId && group.status !== "Annulé" && sameRoom(group.room, room)
+// Two date ranges cross (an empty end runs on forever, an empty start since always).
+export const datesCross = (a: { starts_on: string | null; ends_on: string | null }, b: { starts_on: string | null; ends_on: string | null }) =>
+  (!a.starts_on || !b.ends_on || a.starts_on <= b.ends_on) && (!b.starts_on || !a.ends_on || b.starts_on <= a.ends_on);
+export function roomClashes(groups: Group[], room: string, days: string[], start: string, end: string, exceptGroupId?: number, dates: { starts_on: string | null; ends_on: string | null } = { starts_on: null, ends_on: null }) {
+  return groups.filter((group) => group.id !== exceptGroupId && group.status !== "Annulé" && sameRoom(group.room, room) && datesCross(group, dates)
     && group.start_time && group.end_time && group.days.some((day) => days.includes(day))
     && hhmm(group.start_time) < end && start < hhmm(group.end_time));
 }

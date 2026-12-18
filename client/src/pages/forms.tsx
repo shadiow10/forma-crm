@@ -1,7 +1,8 @@
 import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
 import type { Enrollment, Group, Payment, Student } from "../lib/queries";
-import { roomClashes, sameRoom } from "../lib/rooms";
+import { courseMonths } from "../lib/finance";
+import { datesCross, roomClashes, sameRoom } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal } from "../appUI";
 import { DAYS, EmptyState, PALETTE, formatTime, todayISO } from "../ui";
@@ -126,6 +127,13 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
 // exactly as the database checks it.
 export const discountedPrice = (price: number, percent: number | undefined) => Math.round(price * (100 - (percent ?? 0)) / 100);
 
+// The day before the same date N months later: a 3-month group starting on 1 Oct ends on 31 Dec.
+export function addMonths(isoDate: string, months: number) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const end = new Date(Date.UTC(y, m - 1 + months, d - 1));
+  return end.toISOString().slice(0, 10);
+}
+
 export const groupLabel = (group: Group, day: Record<string, string>) =>
   `${group.name}${group.days.length ? ` · ${group.days.map((item) => day[item] ?? item).join(" ")}` : ""}${group.start_time ? ` ${formatTime(group.start_time)}` : ""}`;
 
@@ -241,12 +249,22 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
   const roomOptions = (values: Record<string, string>) => [
     { value: "", label: t.rooms.none },
     ...rooms.filter((room) => sameRoom(room.name, group?.room ?? null) || values.start_time >= values.end_time
-        || !roomClashes(groups, room.name, values.days.split(",").filter(Boolean), values.start_time, values.end_time, group?.id).length)
+        || !roomClashes(groups, room.name, values.days.split(",").filter(Boolean), values.start_time, values.end_time, group?.id, datesOf(values)).length)
       .map((room) => ({ value: room.name, label: room.capacity ? `${room.name} · ${t.rooms.fullFor(room.capacity)}` : room.name })),
   ];
-  // Another open group on one of the same days whose hours cross these ones.
+  // An empty last day: the course's length for a course paid as a whole, otherwise no end.
+  const autoMonths = (values: Record<string, string>) => {
+    const course = courses.find((item) => String(item.id) === values.course);
+    return course && course.billing === "total" ? courseMonths(course) : null;
+  };
+  function datesOf(values: Record<string, string>) {
+    const months = autoMonths(values);
+    const end = values.ends_on || (values.starts_on && months ? addMonths(values.starts_on, months) : "");
+    return { starts_on: values.starts_on || null, ends_on: end || null };
+  }
+  // Another open group on one of the same days, over the same weeks, whose hours cross these ones.
   const clash = (values: Record<string, string>, same: (other: Group) => boolean) => groups.find((other) =>
-    other.id !== group?.id && other.status !== "Annulé" && other.start_time && other.end_time && same(other)
+    other.id !== group?.id && other.status !== "Annulé" && other.start_time && other.end_time && same(other) && datesCross(other, datesOf(values))
     && other.days.some((day) => values.days.split(",").includes(day))
     && formatTime(other.start_time) < values.end_time && values.start_time < formatTime(other.end_time));
   return <FormModal
@@ -255,6 +273,7 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       name: group?.name ?? "", course: String(group?.course_id ?? courses[0]?.id ?? ""), teacher: String(group?.teacher_id ?? ""), room: group?.room ?? "",
       days: (group?.days ?? []).join(","), start_time: formatTime(group?.start_time ?? "09:00"), end_time: formatTime(group?.end_time ?? "11:00"),
       capacity: String(group?.capacity ?? 15), status: group?.status === "Annulé" ? "Annulé" : "Ouvert", level: group?.level ?? "",
+      starts_on: group ? group.starts_on ?? "" : todayISO(), ends_on: group?.ends_on ?? "",
     }}
     fields={(values) => [
       { key: "name", label: g.fName, required: true, full: true, placeholder: g.fNamePlaceholder },
@@ -264,6 +283,8 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       { key: "days", label: g.fDays, type: "days", full: true },
       { key: "start_time", label: g.fStart, type: "time", required: true },
       { key: "end_time", label: g.fEnd, type: "time", required: true },
+      { key: "starts_on", label: g.fStartsOn, type: "date", required: true },
+      { key: "ends_on", label: g.fEndsOn, type: "date", hint: autoMonths(values) ? g.fEndsAuto(autoMonths(values)!) : g.fEndsOpen },
       rooms.length
         ? { key: "room", label: t.rooms.pickFree, type: "select" as const, options: roomOptions(values) }
         : { key: "room", label: g.fRoom, placeholder: g.fRoomPlaceholder },
@@ -278,6 +299,7 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       return {
         days: values.days ? "" : g.errDays,
         end_time: values.end_time && values.start_time && values.end_time <= values.start_time ? g.errEnd : "",
+        ends_on: values.ends_on && values.starts_on && values.ends_on < values.starts_on ? g.errEndsOn : "",
         room: roomClash ? t.so.conflictRoom(values.room.trim(), roomClash.name) : "",
         teacher: teacherClash ? t.so.conflictTeacher(teacherClash.name) : "",
       };
@@ -286,7 +308,7 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       const row = {
         name: values.name.trim(), course_id: values.course ? Number(values.course) : null, teacher_id: values.teacher ? Number(values.teacher) : null,
         room: text(values.room), days: DAYS.filter((day) => values.days.split(",").includes(day)), start_time: values.start_time, end_time: values.end_time,
-        capacity: Number(values.capacity), status: values.status,
+        capacity: Number(values.capacity), status: values.status, ...datesOf(values),
         ...(isSoutien ? { level: values.level || null } : {}),
       };
       return save(

@@ -3,6 +3,7 @@ import { label, useAppT } from "../appCopy";
 import { useData } from "../data";
 import { locale } from "../lang";
 import type { IconName } from "../ui";
+import { groupRunsOn } from "../lib/queries";
 import { Badge, Button, COLORS, tint, DAYS, EmptyState, Icon, MetricCard, Panel, formatDate, formatTime, initialsBadge, todayISO } from "../ui";
 
 export function Dashboard({ goTo, openStudent }: { goTo: (page: PageKey) => void; openStudent: (id: number) => void }) {
@@ -15,7 +16,7 @@ export function Dashboard({ goTo, openStudent }: { goTo: (page: PageKey) => void
 
   const activeEnrollments = enrollments.filter((enrollment) => enrollment.status === "Inscrit" || enrollment.status === "En cours");
   const openGroups = groups.filter((group) => group.status !== "Annulé");
-  const todayGroups = openGroups.filter((group) => group.days.includes(todayName)).sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? ""));
+  const todayGroups = openGroups.filter((group) => group.days.includes(todayName) && groupRunsOn(group, todayISO())).sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? ""));
   const sessions = attendanceStats.reduce((sum, stat) => sum + stat.sessions - (stat.excused ?? 0), 0);
   const presentRate = sessions ? Math.round((attendanceStats.reduce((sum, stat) => sum + stat.present + stat.late, 0) / sessions) * 100) : null;
   const owing = activeEnrollments.filter((enrollment) => balanceOf(enrollment.id).balance > 0);

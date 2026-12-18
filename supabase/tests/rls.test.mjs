@@ -465,6 +465,9 @@ assert.ok(!(await fails("D", "insert into storage.objects (bucket_id, name) valu
 assert.ok(await fails("S", "insert into storage.objects (bucket_id, name) values ('teacher-documents', '1/2/x.pdf')"), "secretary cannot upload teacher files");
 assert.equal((await as("S", "select name from storage.objects where bucket_id = 'teacher-documents'")).length, 0, "nor read them");
 assert.ok(await fails("D2", "insert into storage.objects (bucket_id, name) values ('teacher-documents', '1/2/x.pdf')"), "another school cannot upload into school 1");
+// 0039: a group runs between two dates, in order.
+assert.ok(!(await fails("S", "update groups set starts_on = '2026-09-01', ends_on = '2027-02-28' where school_id = 1 and id = 1")), "the office dates a group");
+assert.ok(await fails("S", "update groups set ends_on = '2026-08-01' where school_id = 1 and id = 1"), "a group cannot end before it starts");
 
 // Plans by duration: 6 months covered, 500 students + the pack.
 await db.exec(`insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a6', 'semestre@ecole.dz', now());

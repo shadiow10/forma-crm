@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { useAppT } from "../appCopy";
 import { useData } from "../data";
 import type { Room } from "../lib/queries";
+import { groupRunsOn } from "../lib/queries";
 import { groupInRoomAt, sameRoom, weeklyRoomHours } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { FormModal, useShowMore } from "../appUI";
-import { Badge, COLORS, DAYS, tint, EmptyState, Icon, MetricCard, PageHeader, Panel } from "../ui";
+import { Badge, COLORS, DAYS, tint, EmptyState, Icon, MetricCard, PageHeader, Panel, todayISO } from "../ui";
 import { timeRange } from "./Groups";
 
 // The school's rooms (0028): who studies where, and which rooms are in use right now.
@@ -20,7 +21,7 @@ export function Rooms({ openGroup }: { openGroup: (id: number) => void }) {
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60_000); return () => window.clearInterval(timer); }, []);
   const today = DAYS[now.getDay()];
   const time = now.toTimeString().slice(0, 5);
-  const busy = new Map(rooms.map((room) => [room.id, groupInRoomAt(groups, room.name, today, time)]));
+  const busy = new Map(rooms.map((room) => [room.id, groupInRoomAt(groups.filter((group) => groupRunsOn(group, todayISO())), room.name, today, time)]));
   const busyCount = [...busy.values()].filter(Boolean).length;
 
   const remove = async (room: Room) => await ask({ title: r.deleteTitle(room.name), danger: true, confirmLabel: t.common.del, text: r.deleteText })
