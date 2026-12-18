@@ -586,3 +586,26 @@ console.log("field limits: ok");
   assert.ok(!(await viaForm(path)), "and is recorded with it");
   console.log("payment proofs: ok");
 }
+
+// Changing a proof later (0041): only through change_payment_proof, with a reason, and every change kept.
+{
+  const [{ id: paymentId, student_id: studentId, proof_path: before }] = (await db.query(
+    "select p.id, e.student_id, p.proof_path from payments p join enrollments e on e.id = p.enrollment_id where p.school_id = 1 and p.proof_path is not null order by p.id limit 1")).rows;
+  const fresh = `1/${studentId}/proof-2-new.pdf`;
+  await db.exec(`insert into storage.objects (bucket_id, name) values ('student-documents', '${fresh}')`);
+  const change = (who, path, reason) => fails(who, `select public.change_payment_proof(${paymentId}, '${path}', '${reason}')`);
+  assert.ok(await change("S", fresh, ""), "a change needs its reason");
+  assert.ok(await change("S", fresh, "oups"), "a reason of at least 5 characters");
+  assert.ok(await change("S", `1/${studentId}/proof-9-never.pdf`, "Mauvais fichier joint"), "the new file must have been uploaded");
+  assert.ok(await change("T", fresh, "Mauvais fichier joint"), "a teacher cannot change a proof");
+  assert.ok(await change("D2", fresh, "Mauvais fichier joint"), "another school cannot either");
+  assert.ok(await fails("S", `update payments set proof_path = '${fresh}' where id = ${paymentId}`), "nor can the office write the column directly");
+  assert.ok(await fails("S", `insert into payment_proof_changes (school_id, payment_id, new_path, reason) values (1, ${paymentId}, '${fresh}', 'faux historique')`), "nor write the history");
+  assert.ok(!(await change("S", fresh, "Mauvais fichier joint")), "the secretary changes it with a reason");
+  const [row] = await as("S", `select old_path, new_path, reason, changed_by_name from payment_proof_changes where payment_id = ${paymentId}`);
+  assert.deepEqual([row.old_path, row.new_path, row.reason], [before, fresh, "Mauvais fichier joint"], "the history keeps the old file, the new one and why");
+  assert.equal((await db.query(`select proof_path from payments where id = ${paymentId}`)).rows[0].proof_path, fresh, "the payment now points to the new proof");
+  assert.equal((await as("T", "select count(*)::int n from payment_proof_changes"))[0].n, 0, "a teacher does not read the history");
+  assert.ok(await fails("S", `delete from payments where id = ${paymentId}`) || (await db.query(`select 1 from payments where id = ${paymentId}`)).rows.length === 1, "the secretary cannot delete a payment");
+  console.log("proof changes: ok");
+}

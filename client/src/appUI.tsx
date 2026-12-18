@@ -59,10 +59,11 @@ const checkField = (field: FieldDef, value: string) => {
   return null;
 };
 
-export function FormModal({ title, subtitle, fields, initial, submitLabel, onClose, onSubmit, validate }: {
+export function FormModal({ title, subtitle, fields, initial, submitLabel, onClose, onSubmit, validate, children }: {
   title: string; subtitle?: string; fields: FieldDef[] | ((values: Record<string, string>) => FieldDef[]); initial: Record<string, string>; submitLabel: string;
   onClose: () => void; onSubmit: (values: Record<string, string>, files: Record<string, File>) => Promise<boolean> | boolean;
   validate?: (values: Record<string, string>) => Record<string, string>;
+  children?: ReactNode; // shown under the fields, e.g. a history
 }) {
   const t = useAppT();
   const [values, setValues] = useState<Record<string, string>>(initial);
@@ -127,7 +128,7 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
       {input(field)}
       {field.hint && <span className="field-hint">{field.hint}</span>}
       {errors[field.key] && <span className="field-error">{errors[field.key]}</span>}
-    </div>)}</div></div>
+    </div>)}</div>{children}</div>
     <div className="form-modal-foot"><Button variant="outline" onClick={onClose}>{t.common.cancel}</Button><Button icon="check" disabled={busy} onClick={submit}>{busy ? t.common.saving : submitLabel}</Button></div>
   </div></div>;
 }

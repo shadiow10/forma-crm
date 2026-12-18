@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { label as labelOf, useAppT } from "../appCopy";
 import { friendlyError, useData } from "../data";
-import type { EnrollmentStatus } from "../lib/queries";
+import type { EnrollmentStatus, Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { Drawer, ShowMore } from "../appUI";
 import { Badge, Button, EmptyState, Icon, formatDate, initials, statusTone } from "../ui";
-import { EnrollmentForm, PaymentForm, StudentForm } from "./forms";
+import { EnrollmentForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
 import { Receipt, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
 import { BUCKET, looksLikeItsType, openFile } from "../lib/files";
@@ -19,9 +19,10 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const t = useAppT();
   const f = t.student;
   const store = useData();
-  const { studentById, summaryOf, courses, groupById, payments, money, save, notify, isDirector, school, balanceOf, attendanceRate, blocked, ask } = store;
+  const { studentById, summaryOf, courses, groupById, payments, money, save, notify, isDirector, canEdit, school, balanceOf, attendanceRate, blocked, ask } = store;
   const student = studentById.get(studentId);
   const [form, setForm] = useState<"edit" | "enroll" | "pay" | null>(null);
+  const [proofFor, setProofFor] = useState<Payment | null>(null);
   const [payFor, setPayFor] = useState<number>();
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
@@ -188,6 +189,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
         <span className="document-icon"><Icon name="wallet" size={16} /></span>
         <div><strong>{money(payment.amount)}</strong><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}</span></div>
         {payment.proof_path && <Button small variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(f.docMissing); }}>{t.payments.viewProof}</Button>}
+        {canEdit && <Button small variant="outline" icon="upload" onClick={() => setProofFor(payment)}>{payment.proof_path ? t.payments.changeProof : t.payments.addProof}</Button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyPayments} text={f.emptyPaymentsText} />}
     </div>
 
@@ -219,6 +221,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
     {form === "enroll" && <EnrollmentForm studentId={student.id} onClose={() => setForm(null)} />}
     {form === "pay" && <PaymentForm enrollmentId={payFor} onClose={() => setForm(null)} />}
     {receipt && <Receipt paymentIds={receipt} />}
+    {proofFor && <ProofDialog payment={proofFor} studentId={student.id} onClose={() => setProofFor(null)} />}
     {card && <StudentCardDialog student={student} onClose={closeCard} onPickPhoto={(file) => { void uploadPhoto(file); }} busy={uploading} />}
   </>;
 }

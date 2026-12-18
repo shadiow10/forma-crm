@@ -11888,3 +11888,11 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   color: var(--muted);
   font-size: 11px;
 }
+
+/* Proof history under the proof change form (0041). */
+.form-modal-body .proof-history {
+  margin-top: 14px;
+}
+.proof-history .note-row button {
+  margin-top: 6px;
+}

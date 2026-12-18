@@ -1,14 +1,15 @@
+import { useEffect, useState } from "react";
 import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
-import type { Course, Group, Student } from "../lib/queries";
+import type { Course, Group, Payment, Student } from "../lib/queries";
 import { offLabel, priceOptions } from "../lib/discounts";
-import { removeFile, uploadProof } from "../lib/files";
+import { openFile, removeFile, uploadProof } from "../lib/files";
 import type { AppCopy } from "../appCopy";
 import type { FieldDef } from "../ui";
 import { roomClashes, sameRoom } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal } from "../appUI";
-import { DAYS, EmptyState, PALETTE, formatTime, todayISO } from "../ui";
+import { Button, DAYS, EmptyState, PALETTE, formatDate, formatTime, todayISO } from "../ui";
 
 // Stored values; their labels are translated where they are shown.
 export const SOURCES = ["Walk-in", "Facebook", "Instagram", "TikTok", "Parrainage", "Site web", "Autre"];
@@ -331,4 +332,38 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       );
     }}
   />;
+}
+
+// Add or replace a payment's proof later (0041): a new file and the reason, both required. The
+// history below lists every earlier change, with a link to each replaced file (they are kept).
+type ProofChange = { id: number; old_path: string | null; reason: string; changed_by_name: string | null; changed_at: string };
+export function ProofDialog({ payment, studentId, onClose }: { payment: Payment; studentId: number; onClose: () => void }) {
+  const t = useAppT();
+  const p = t.payments;
+  const { school, save, notify } = useData();
+  const [history, setHistory] = useState<ProofChange[]>([]);
+  useEffect(() => {
+    void supabase.from("payment_proof_changes").select("id, old_path, reason, changed_by_name, changed_at").eq("payment_id", payment.id).order("changed_at", { ascending: false })
+      .then(({ data }) => setHistory((data as ProofChange[] | null) ?? []));
+  }, [payment.id]);
+  const open = async (path: string) => { if (!(await openFile(path))) notify(t.student.docMissing); };
+  return <FormModal title={payment.proof_path ? p.changeProof : p.addProof} subtitle={p.proofTitle} submitLabel={t.common.save} onClose={onClose}
+    initial={{ proof: "", reason: "" }}
+    fields={[
+      { key: "proof", label: p.fNewProof, type: "file", required: true, full: true },
+      { key: "reason", label: p.fReason, type: "textarea", required: true, full: true, placeholder: p.reasonPlaceholder, hint: p.reasonHint },
+    ]}
+    validate={(values) => ({ reason: values.reason.trim() && values.reason.trim().length < 5 ? p.reasonShort : "" })}
+    onSubmit={(values, files) => save(() => withProof(school.id, studentId, files.proof, (proofPath) =>
+      supabase.rpc("change_payment_proof", { p_payment_id: payment.id, p_proof_path: proofPath, p_reason: values.reason.trim() })), p.proofChanged)}>
+    <div className="drawer-section proof-history">
+      <h4>{p.proofHistory}</h4>
+      {payment.proof_path && <p><Button small variant="outline" icon="file" onClick={() => open(payment.proof_path!)}>{p.viewProof}</Button></p>}
+      {history.length ? history.map((change) => <div className="note-row" key={change.id}>
+        <span>{p.historyEntry(change.changed_by_name ?? p.someone, formatDate(change.changed_at, "long"))}</span>
+        <p>{change.reason}</p>
+        {change.old_path && <Button small variant="outline" icon="file" onClick={() => open(change.old_path!)}>{p.oldProof}</Button>}
+      </div>) : <p className="section-caption">{p.proofNoHistory}</p>}
+    </div>
+  </FormModal>;
 }
