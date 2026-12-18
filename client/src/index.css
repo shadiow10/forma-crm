@@ -11884,3 +11884,37 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   gap: 10px;
   margin-top: 16px;
 }
+
+/* Teacher record: pay for a month, split between the teacher and the school (0038). */
+.teacher-pay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.teacher-pay-head h4 { margin: 0; }
+.teacher-pay-head .field { width: auto; max-width: 170px; }
+.pay-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pay-split > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--paper);
+}
+.pay-split span { color: var(--muted); font-size: 11px; font-weight: 600; }
+.pay-split strong { color: var(--ink); font-size: 17px; }
+.pay-split small { color: var(--muted-2); font-size: 10.5px; line-height: 1.35; }
+.pay-split-teacher { box-shadow: inset 3px 0 0 var(--accent); }
+.pay-split-school { box-shadow: inset 3px 0 0 var(--good-fg, #1f8a4c); }
+.pay-split-school.negative { box-shadow: inset 3px 0 0 var(--bad-fg); }
+.pay-split-school.negative strong { color: var(--bad-fg); }
+@media (max-width: 520px) { .pay-split { grid-template-columns: 1fr; } }

@@ -260,7 +260,7 @@ assert.deepEqual((await db.query(`select relname from pg_class c join pg_namespa
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`)).rows, [], "a table without row security");
 assert.deepEqual((await db.query(`select tablename, policyname from pg_policies where schemaname = 'public' and 'anon' = any(roles)`)).rows, [], "a policy open to signed-out visitors");
 await db.exec(`grant all on all tables in schema public to anon;`); // worst case: anon has every table right Supabase could grant
-for (const table of [...tables, "activity_log", "teacher_pay", "student_notes", "student_documents", "group_students", "invite_attempts", "orders"]) {
+for (const table of [...tables, "activity_log", "teacher_pay", "student_notes", "student_documents", "teacher_documents", "discounts", "group_students", "invite_attempts", "orders"]) {
   const rows = await (async () => {
     await db.exec(`reset role; set test.uid = ''; set role anon;`);
     try { return (await db.query(`select * from ${table}`)).rows.length; } catch { return 0; } finally { await db.exec("reset role"); }
@@ -450,6 +450,21 @@ assert.ok(!(await fails("D", `insert into group_students (school_id, group_id, s
 assert.ok(!(await fails("D", "update teachers set pay_mode = 'student', per_student_rate = 800 where school_id = 1 and id = 2")), "the director sets per-student pay");
 assert.ok(await fails("D", "update teachers set pay_mode = 'piece' where school_id = 1 and id = 2"), "only the three modes exist");
 assert.deepEqual((await as("T", "select pay_mode, per_student_rate from teacher_pay")).map((r) => [r.pay_mode, r.per_student_rate]), [["student", 800]], "the teacher reads their own mode");
+// 0038: share of the fees, and teacher documents (director only).
+assert.ok(!(await fails("D", "update teachers set pay_mode = 'percent', revenue_share = 40 where school_id = 1 and id = 2")), "the director sets a share of the fees");
+assert.ok(await fails("D", "update teachers set revenue_share = 120 where school_id = 1 and id = 2"), "a share is at most 100 %");
+assert.ok(await fails("S", "select revenue_share from teachers"), "secretary cannot read the share");
+assert.deepEqual((await as("T", "select pay_mode, revenue_share from teacher_pay")).map((r) => [r.pay_mode, r.revenue_share]), [["percent", 40]], "the teacher reads their own share");
+await as("D", "update teachers set pay_mode = 'student' where school_id = 1 and id = 2");
+assert.equal((await as("D", "insert into teacher_documents (school_id, teacher_id, kind, name, file_path) values (1, 2, 'cv', 'CV', '1/2/cv.pdf') returning id")).length, 1, "director files a teacher document");
+assert.ok(await fails("S", "insert into teacher_documents (school_id, teacher_id, kind, name, file_path) values (1, 2, 'cv', 'CV', '1/2/x.pdf')"), "secretary cannot");
+assert.equal(await count("S", "teacher_documents"), 0, "secretary sees no teacher document");
+assert.equal(await count("T", "teacher_documents"), 0, "nor does the teacher");
+assert.equal(await count("D2", "teacher_documents"), 0, "nor another school");
+assert.ok(!(await fails("D", "insert into storage.objects (bucket_id, name) values ('teacher-documents', '1/2/cv.pdf')")), "director uploads the file");
+assert.ok(await fails("S", "insert into storage.objects (bucket_id, name) values ('teacher-documents', '1/2/x.pdf')"), "secretary cannot upload teacher files");
+assert.equal((await as("S", "select name from storage.objects where bucket_id = 'teacher-documents'")).length, 0, "nor read them");
+assert.ok(await fails("D2", "insert into storage.objects (bucket_id, name) values ('teacher-documents', '1/2/x.pdf')"), "another school cannot upload into school 1");
 
 // Plans by duration: 6 months covered, 500 students + the pack.
 await db.exec(`insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a6', 'semestre@ecole.dz', now());

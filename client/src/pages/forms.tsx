@@ -88,9 +88,8 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
         { key: "course", label: t.common.course, type: "select", required: true, options: courses.map((item) => ({ value: String(item.id), label: `${item.name} · ${money(item.price)}${item.billing === "monthly" ? ` ${t.so.perMonth}` : ""}` })) },
         { key: "group", label: t.common.group, type: "select", options: [{ value: "", label: e.noGroupYet }, ...groupsOf(values.course).map((group) => ({ value: String(group.id), label: groupLabel(group, t.v.day) }))] },
         { key: "enrolled_on", label: e.date, type: "date", required: true },
-        // The office picks a discount from the director's list; only the director types a price.
+        // Everyone picks a discount from the list the director keeps in Settings; nobody types a price.
         { key: "discount", label: e.discount, type: "select", hint: e.priceIs(`${money(applied)}${monthly ? ` ${t.so.perMonth}` : ""}`), options: [{ value: "", label: e.noDiscount }, ...offered.map((discount) => ({ value: String(discount.id), label: `${discount.name} · −${discount.percent} %` }))] },
-        ...(isDirector ? [{ key: "total", label: monthly ? `${t.so.fMonthlyFee(school.currency)} · ${e.customPrice}` : e.customPrice, type: "number" as const, placeholder: e.customPricePlaceholder }] : []),
         { key: "first_payment", label: monthly ? t.so.firstMonth : e.firstPayment, type: "number", placeholder: "0" },
         { key: "method", label: t.payments.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
         { key: "notes", label: e.notes, type: "textarea", full: true, placeholder: e.notesPlaceholder },
@@ -100,7 +99,7 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
       const course = courses.find((item) => String(item.id) === values.course);
       // Monthly: the first payment settles month 1, so it is capped at one month's fee.
       const percent = offered.find((discount) => String(discount.id) === values.discount)?.percent;
-      const total = isDirector && values.total ? Number(values.total) : discountedPrice(course?.price ?? 0, percent);
+      const total = discountedPrice(course?.price ?? 0, percent);
       return {
         student: values.student ? "" : e.errStudent,
         group: values.group && !groupsOf(values.course).some((group) => String(group.id) === values.group) ? e.errGroup : "",
@@ -111,7 +110,7 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
       const course = courses.find((item) => String(item.id) === values.course)!;
       const student = students.find((item) => String(item.id) === (studentId ? String(studentId) : values.student));
       const percent = offered.find((discount) => String(discount.id) === values.discount)?.percent;
-      const price = isDirector && values.total ? Number(values.total) : discountedPrice(course.price, percent);
+      const price = discountedPrice(course.price, percent);
       return save(() => supabase.rpc("create_enrollment", {
         p_school_id: school.id, p_student_id: Number(studentId ?? values.student), p_course_id: course.id, p_group_id: values.group ? Number(values.group) : null,
         p_enrolled_on: values.enrolled_on, p_total: course.billing === "monthly" ? 0 : price, p_notes: values.notes,
@@ -298,8 +297,7 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
   />;
 }
 
-// Edit an enrolment: date, notes and, for the director only (the database refuses anyone else),
-// the amount. The group is changed from the Groups page, which also moves the student's seat.
+// Edit an enrolment: date, notes and the discount; the price follows the course and the discount. The group is changed from the Groups page, which also moves the student's seat.
 export function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enrollment; onClose: () => void }) {
   const t = useAppT();
   const e = t.enrollForm;
@@ -311,25 +309,22 @@ export function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enroll
   const current = String(monthly ? enrollment.monthly_fee : enrollment.total);
   // The active discounts, plus the one this enrolment already has even if it is hidden now.
   const choices = discounts.filter((discount) => discount.active || discount.id === enrollment.discount_id);
-  // A new discount sets the price from the course; the director may type another one instead.
+  // Keeping the same discount keeps the price; a new one sets it from the course.
   const priceOf = (values: Record<string, string>) => {
-    if (isDirector && values.amount !== current) return Number(values.amount);
     if (values.discount === String(enrollment.discount_id ?? "")) return Number(current);
     return discountedPrice(coursePrice, choices.find((discount) => String(discount.id) === values.discount)?.percent);
   };
   return <FormModal
     title={f.enrollEdit} subtitle={e.subject} submitLabel={t.common.save} onClose={onClose}
-    initial={{ enrolled_on: enrollment.enrolled_on, discount: String(enrollment.discount_id ?? ""), amount: current, notes: enrollment.notes ?? "" }}
+    initial={{ enrolled_on: enrollment.enrolled_on, discount: String(enrollment.discount_id ?? ""), notes: enrollment.notes ?? "" }}
     fields={(values) => [
       { key: "enrolled_on", label: e.date, type: "date", required: true },
       { key: "discount", label: e.discount, type: "select", hint: e.priceIs(money(priceOf(values))), options: [{ value: "", label: e.noDiscount }, ...choices.map((discount) => ({ value: String(discount.id), label: `${discount.name} · −${discount.percent} %` }))] },
-      ...(isDirector ? [{ key: "amount", label: monthly ? t.so.fMonthlyFee(school.currency) : e.price, type: "number" as const, required: true, min: monthly ? 1 : 0 }] : []),
       { key: "notes", label: e.notes, type: "textarea", full: true, placeholder: e.notesPlaceholder },
     ]}
     validate={(values) => ({
       // A fixed price below what is already paid would show a negative balance.
-      amount: !monthly && priceOf(values) < paid ? f.enrollBelowPaid(money(paid)) : "",
-      discount: !isDirector && !monthly && priceOf(values) < paid ? f.enrollBelowPaid(money(paid)) : "",
+      discount: !monthly && priceOf(values) < paid ? f.enrollBelowPaid(money(paid)) : "",
     })}
     onSubmit={(values) => save(() => supabase.from("enrollments").update({
       enrolled_on: values.enrolled_on, notes: text(values.notes), discount_id: values.discount ? Number(values.discount) : null,

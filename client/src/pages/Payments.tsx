@@ -80,7 +80,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
     .filter((row) => (row.student?.full_name ?? "").toLowerCase().includes(search))
     .sort((a, b) => b.behind - a.behind);
   // Pay needs the hourly rates, which only the director can read.
-  const pay = isDirector ? teacherPay(month, { groups, teachers, enrollments, courses, groupSessions, groupStudents, schoolSessions: school.sessions_per_month }) : new Map() as ReturnType<typeof teacherPay>;
+  const pay = isDirector ? teacherPay(month, { groups, teachers, enrollments, courses, groupSessions, groupStudents, schoolSessions: school.sessions_per_month, payments }) : new Map() as ReturnType<typeof teacherPay>;
   const payRows = [...pay].map(([id, row]) => ({ teacher: teachers.find((item) => item.id === id)!, ...row })).sort((a, b) => b.amount - a.amount);
   const payTotal = totalPay(pay);
 

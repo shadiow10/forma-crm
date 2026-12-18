@@ -8,8 +8,10 @@ export type AttendanceStatus = "P" | "A" | "L" | "E"; // E: excused, the session
 export type School = { id: number; name: string; slug: string; currency: string; phone: string | null; email: string | null; address: string | null; is_demo: boolean; paid_until: string | null; billing: "monthly" | "semester" | "yearly" | "trial" | null; kind: "formation" | "soutien"; sessions_per_month: number; student_limit: number | null; logo_path: string | null; delete_after: string | null; colors?: string | null }; // colors: undefined = could not be read
 export type Course = { id: number; name: string; short_name: string; duration: string; price: number; color: string; billing: "total" | "monthly"; level: string | null; sessions_per_month: number | null };
 // hourly_rate comes from the teacher_pay view: null for a secretaire, who cannot read it.
-export type Teacher = { id: number; full_name: string; subject: string | null; phone: string | null; email: string | null; hourly_rate: number | null; monthly_salary: number | null; pay_mode: PayMode | null; per_student_rate: number | null; contract: string; color: string };
-export type PayMode = "hour" | "month" | "student";
+export type Teacher = { id: number; full_name: string; subject: string | null; phone: string | null; email: string | null; hourly_rate: number | null; monthly_salary: number | null; pay_mode: PayMode | null; per_student_rate: number | null; revenue_share: number | null; contract: string; color: string };
+export type PayMode = "hour" | "month" | "student" | "percent";
+// Papers handed in when a teacher was hired (0038), director only; loaded when the record opens.
+export type TeacherDocument = { id: number; teacher_id: number; kind: "cv" | "diploma" | "id" | "contract" | "other"; name: string; file_path: string; created_at: string };
 export type Group = { id: number; name: string; course_id: number | null; teacher_id: number | null; room: string | null; days: string[]; start_time: string | null; end_time: string | null; capacity: number; status: "Ouvert" | "Complet" | "Annulé"; color: string; level: string | null };
 export type Student = { id: number; full_name: string; phone: string; email: string | null; dob: string | null; created_at: string; level: string | null; filiere: string | null; parent_name: string | null; parent_phone: string | null; last_name: string | null; first_name: string | null; photo_path: string | null };
 export type GroupStudent = { group_id: number; student_id: number };
@@ -88,8 +90,8 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
       return data as School;
     }),
     fetchAll<Course>(from("courses", "id, name, short_name, duration, price, color, billing, level, sessions_per_month"), ["name", "id"]),
-    fetchAll<Omit<Teacher, "hourly_rate" | "monthly_salary" | "pay_mode" | "per_student_rate">>(from("teachers", "id, full_name, subject, phone, email, contract, color"), ["full_name", "id"]),
-    fetchAll<{ teacher_id: number; hourly_rate: number; monthly_salary: number | null; pay_mode: PayMode; per_student_rate: number | null }>(from("teacher_pay", "teacher_id, hourly_rate, monthly_salary, pay_mode, per_student_rate"), ["teacher_id"]),
+    fetchAll<Omit<Teacher, "hourly_rate" | "monthly_salary" | "pay_mode" | "per_student_rate" | "revenue_share">>(from("teachers", "id, full_name, subject, phone, email, contract, color"), ["full_name", "id"]),
+    fetchAll<{ teacher_id: number; hourly_rate: number; monthly_salary: number | null; pay_mode: PayMode; per_student_rate: number | null; revenue_share: number | null }>(from("teacher_pay", "teacher_id, hourly_rate, monthly_salary, pay_mode, per_student_rate, revenue_share"), ["teacher_id"]),
     fetchAll<Group>(from("groups", "id, name, course_id, teacher_id, room, days, start_time, end_time, capacity, status, color, level"), ["name", "id"]),
     fetchAll<Student>(from("students", "id, full_name, phone, email, dob, created_at, level, filiere, parent_name, parent_phone, last_name, first_name, photo_path"), ["full_name", "id"]),
     fetchAll<GroupStudent>(from("group_students", "group_id, student_id"), ["group_id", "student_id"]),
@@ -109,6 +111,6 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
   return {
     school: { ...school, colors }, courses, groups, students, groupStudents, balances, payments: payments.filter((payment) => payment.status !== "deleted"), paymentLog: payments, attendanceStats, groupSessions, members, rooms, discounts,
     enrollments: enrollments.map((enrollment) => (enrollment.monthly_fee === null ? enrollment : { ...enrollment, total: owed.get(enrollment.id) ?? enrollment.monthly_fee })),
-    teachers: teachers.map((teacher) => ({ ...teacher, hourly_rate: rates.get(teacher.id)?.hourly_rate ?? null, monthly_salary: rates.get(teacher.id)?.monthly_salary ?? null, pay_mode: rates.get(teacher.id)?.pay_mode ?? null, per_student_rate: rates.get(teacher.id)?.per_student_rate ?? null })),
+    teachers: teachers.map((teacher) => ({ ...teacher, hourly_rate: rates.get(teacher.id)?.hourly_rate ?? null, monthly_salary: rates.get(teacher.id)?.monthly_salary ?? null, pay_mode: rates.get(teacher.id)?.pay_mode ?? null, per_student_rate: rates.get(teacher.id)?.per_student_rate ?? null, revenue_share: rates.get(teacher.id)?.revenue_share ?? null })),
   };
 }
