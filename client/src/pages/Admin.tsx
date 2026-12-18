@@ -120,7 +120,7 @@ export function Settings({ userId, tab }: { userId: string; tab: SettingsTab }) 
   return <>
     <PageHeader eyebrow={s.eyebrow} title={s.title} description={s.description} />
     <div className="settings-layout">
-      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><Discounts /><StudentLimit /><SchoolRequests /></>) : null}
+      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><Discounts /><StudentLimit /><DataCopy /></>) : null}
       </div>
     </div>
   </>;
@@ -377,35 +377,22 @@ function StudentLimit() {
   </Panel>;
 }
 
-// A copy of the data and closing the school are services of the Classtra team (0040): the
-// director asks here, the team handles it. Only the team can schedule or cancel a deletion.
-function SchoolRequests() {
+// A copy of the school's data is a service of the Classtra team (0040): the director asks here and
+// the team emails a .zip. Closing a school is not offered in the app at all: only the team does it.
+function DataCopy() {
   const t = useAppT();
   const s = t.settings;
-  const { school, isDirector, save, ask } = useData();
-  const [pending, setPending] = useState<{ kind: string; created_at: string }[]>([]);
-  const load = () => supabase.from("school_requests").select("kind, created_at").eq("school_id", school.id).eq("status", "nouveau").order("created_at", { ascending: false })
-    .then(({ data }) => setPending(data ?? []));
+  const { school, isDirector, save } = useData();
+  const [since, setSince] = useState<string | null>(null);
+  const load = () => supabase.from("school_requests").select("created_at").eq("school_id", school.id).eq("kind", "data_copy").eq("status", "nouveau")
+    .order("created_at", { ascending: false }).limit(1).then(({ data }) => setSince(data?.[0]?.created_at?.slice(0, 10) ?? null));
   useEffect(() => { if (isDirector) void load(); }, [school.id, isDirector]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!isDirector) return null;
-  const since = (kind: string) => pending.find((item) => item.kind === kind)?.created_at.slice(0, 10);
-  const request = async (kind: "data_copy" | "close_school", done: string) => {
-    if (await save(() => supabase.from("school_requests").insert({ school_id: school.id, kind }), done)) await load();
+  const request = async () => {
+    if (await save(() => supabase.from("school_requests").insert({ school_id: school.id, kind: "data_copy" }), s.copySent)) await load();
   };
-  const askClose = async () => {
-    if (await ask({ title: s.closeConfirmTitle(school.name), text: s.closeConfirmText, confirmLabel: s.closeConfirm, danger: true })) await request("close_school", s.closeSent);
-  };
-  const copySince = since("data_copy");
-  const closeSince = since("close_school");
-  return <Panel className="danger-zone" title={s.requestsTitle}>
-    <div className="danger-row">
-      <div><strong>{s.copyTitle}</strong><p className="form-hint">{copySince ? s.copyPending(formatDate(copySince, "long")) : s.copyText}</p></div>
-      {!copySince && <Button variant="outline" icon="download" onClick={() => request("data_copy", s.copySent)}>{s.copyAction}</Button>}
-    </div>
-    <div className="danger-row">
-      <div><strong>{s.closeTitle}</strong><p className="form-hint">{school.delete_after ? s.closeScheduled(formatDate(school.delete_after, "long")) : closeSince ? s.closePending(formatDate(closeSince, "long")) : s.closeText}</p></div>
-      {!school.delete_after && !closeSince && <Button variant="danger" icon="trash" onClick={askClose}>{s.closeAction}</Button>}
-    </div>
+  return <Panel title={s.copyTitle} action={since ? undefined : <Button variant="outline" icon="download" onClick={request}>{s.copyAction}</Button>}>
+    <p className="form-hint">{since ? s.copyPending(formatDate(since, "long")) : s.copyText}</p>
   </Panel>;
 }
 
