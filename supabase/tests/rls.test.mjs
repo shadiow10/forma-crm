@@ -609,3 +609,23 @@ console.log("field limits: ok");
   assert.ok(await fails("S", `delete from payments where id = ${paymentId}`) || (await db.query(`select 1 from payments where id = ${paymentId}`)).rows.length === 1, "the secretary cannot delete a payment");
   console.log("proof changes: ok");
 }
+
+// Who recorded a payment and when (0042): stamped by the server, not by the browser, and fixed.
+{
+  await db.exec(`update school_members set full_name = 'Amina Secrétaire' where user_id = '${U.S}'`);
+  const enrollmentId = (await db.query("select id from enrollments where school_id = 1 and monthly_fee is null order by id limit 1")).rows[0].id;
+  const [row] = await as("S", `insert into payments (school_id, enrollment_id, amount, method, created_at, recorded_by_name, recorded_by_role)
+    values (1, ${enrollmentId}, 100, 'Espèces', '2020-01-01', 'Faux nom', 'director') returning id, created_at, recorded_by, recorded_by_name, recorded_by_role`);
+  assert.deepEqual([row.recorded_by, row.recorded_by_name, row.recorded_by_role], [U.S, "Amina Secrétaire", "secretaire"], "the author is the signed-in member, whatever the browser sends");
+  assert.ok(Date.now() - new Date(row.created_at).getTime() < 60_000, "and the time is now, not a typed one");
+  assert.ok(await fails("D", `update payments set recorded_by_name = 'Autre' where id = ${row.id}`), "not even the director changes the author");
+  assert.ok(await fails("D", `update payments set created_at = '2020-01-01' where id = ${row.id}`), "nor the time");
+  // Payments from before 0042 get their author back from the activity log.
+  // As the platform (no signed-in user), like a migration: the guard lets it through.
+  await db.exec(`set test.uid = ''; update payments set recorded_by = null, recorded_by_name = null, recorded_by_role = null where id = ${row.id}`);
+  const backfill = fs.readFileSync(new URL("../migrations/0042_payment_recorded_by.sql", import.meta.url), "utf8").split("-- Payments recorded before today")[1].split("\n").slice(1).join("\n");
+  await db.exec(backfill);
+  const [after] = (await db.query(`select recorded_by_name, recorded_by_role from payments where id = ${row.id}`)).rows;
+  assert.deepEqual([after.recorded_by_name, after.recorded_by_role], ["Amina Secrétaire", "secretaire"], "the backfill finds the author in the activity log");
+  console.log("payment author: ok");
+}

@@ -6,7 +6,7 @@ import { useShowMore } from "../appUI";
 import { courseMonths, monthNumber, monthStatus, monthlyFee, teacherPay, totalPay } from "../lib/finance";
 import type { Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
-import { Badge, Button, COLORS, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, todayISO } from "../ui";
+import { Badge, Button, COLORS, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, formatDateTime, todayISO } from "../ui";
 import { payRate } from "./Catalog";
 import { METHODS, MultiPaymentForm, PaymentForm, ProofDialog } from "./forms";
 import { openFile, proofFilesOf, removeFiles } from "../lib/files";
@@ -32,6 +32,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
   const p = t.payments;
   const { payments, enrollments, studentById, courses, groups, teachers, groupSessions, groupStudents, school, balanceOf, money, isDirector, isSoutien, save, ask, notify, canEdit } = useData();
   const [proofFor, setProofFor] = useState<{ payment: Payment; studentId: number } | null>(null);
+  const recorder = (payment: Payment) => payment.recorded_by_name ? p.receipt.who(payment.recorded_by_name, payment.recorded_by_role ? t.roles[payment.recorded_by_role] : "—") : null;
   // An école de soutien opens on this month's fees: that is the question at the desk.
   const [tab, setTab] = useState<"history" | "unpaid" | "monthly" | "teachers">(isSoutien ? "monthly" : "history");
   const [recording, setRecording] = useState<{ enrollmentId?: number } | null>(null);
@@ -87,7 +88,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
   const exportReport = () => tab === "history"
     ? downloadCSV(`paiements-${todayISO()}.csv`, [
       p.csvHistory,
-      ...filtered.map(({ payment, enrollment, student }) => [receiptNumber(payment), payment.paid_on, student?.full_name ?? "", courseName(enrollment?.course_id), payment.amount, labelOf(t.v.method, payment.method)]),
+      ...filtered.map(({ payment, enrollment, student }) => [receiptNumber(payment), payment.paid_on, student?.full_name ?? "", courseName(enrollment?.course_id), payment.amount, labelOf(t.v.method, payment.method), formatDateTime(payment.created_at), recorder(payment) ?? ""]),
     ])
     : tab === "unpaid" ? downloadCSV(`impayes-${todayISO()}.csv`, [
       p.csvUnpaid,
@@ -150,7 +151,8 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
         <p className="muted-copy table-note">{p.shownTotal(money(filtered.reduce((sum, row) => sum + row.payment.amount, 0)))}</p>
         <RecordList label={p.tabHistory}>{moreHistory.visible.map(({ payment, enrollment, student }) => <RecordCard key={payment.id} title={student?.full_name ?? "—"}
           onOpen={student ? () => openStudent(student.id) : undefined} openLabel={t.simple.open}
-          lines={[payment.month_no ? t.so.monthOf(payment.month_no, courseName(enrollment?.course_id)) : courseName(enrollment?.course_id), `${formatDate(payment.paid_on)} · ${receiptNumber(payment)}`]}
+          lines={[payment.month_no ? t.so.monthOf(payment.month_no, courseName(enrollment?.course_id)) : courseName(enrollment?.course_id), `${formatDate(payment.paid_on)} · ${receiptNumber(payment)}`,
+            p.recordedLine(formatDateTime(payment.created_at), recorder(payment))]}
           status={<Badge>{labelOf(t.v.method, payment.method)}</Badge>}
           extra={<strong className="money-ok">{money(payment.amount)}</strong>}
           actions={<>
@@ -224,6 +226,9 @@ export function Receipt({ paymentIds }: { paymentIds: number[] }) {
         ? <div><dt>{r.course}</dt><dd>{lineLabel(payment)}</dd></div>
         : lines.map((item) => <div key={item.id}><dt>{lineLabel(item)}</dt><dd>{money(item.amount)}</dd></div>)}
       <div><dt>{r.method}</dt><dd>{labelOf(t.v.method, payment.method)}</dd></div>
+      {/* The exact moment it was recorded, and by whom (0042): not the day it is printed. */}
+      <div><dt>{r.recordedAt}</dt><dd>{formatDateTime(payment.created_at)}</dd></div>
+      {payment.recorded_by_name && <div><dt>{r.recordedBy}</dt><dd>{r.who(payment.recorded_by_name, payment.recorded_by_role ? t.roles[payment.recorded_by_role] : "—")}</dd></div>}
     </dl>
     <p className="receipt-amount"><span>{r.amount}</span><strong>{money(lines.reduce((sum, item) => sum + item.amount, 0))}</strong></p>
     {enrollment && lines.length === 1 && <table>

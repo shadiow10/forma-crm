@@ -4,7 +4,7 @@ import { friendlyError, useData } from "../data";
 import type { EnrollmentStatus, Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { Drawer, ShowMore } from "../appUI";
-import { Badge, Button, EmptyState, Icon, formatDate, initials, statusTone } from "../ui";
+import { Badge, Button, EmptyState, Icon, formatDate, formatDateTime, initials, statusTone } from "../ui";
 import { EnrollmentForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
 import { Receipt, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
@@ -188,7 +188,8 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       <div className="drawer-section-head"><h4>{f.payments}</h4>{studentPayments.length > 0 && <Button small variant="outline" icon="print" onClick={() => printReceipt([studentPayments[0].id])}>{f.printLastReceipt}</Button>}</div>
       {studentPayments.length ? <ShowMore items={studentPayments}>{(list) => <div className="document-list">{list.map((payment) => <div className="document-row" key={payment.id}>
         <span className="document-icon"><Icon name="wallet" size={16} /></span>
-        <div><strong>{money(payment.amount)}</strong><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}</span></div>
+        <div><strong>{money(payment.amount)}</strong><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}</span>
+          <span>{t.payments.recordedLine(formatDateTime(payment.created_at), payment.recorded_by_name ? t.payments.receipt.who(payment.recorded_by_name, payment.recorded_by_role ? t.roles[payment.recorded_by_role] : "—") : null)}</span></div>
         {payment.proof_path && <Button small variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(f.docMissing); }}>{t.payments.viewProof}</Button>}
         {canEdit && <Button small variant="outline" icon="upload" onClick={() => setProofFor(payment)}>{payment.proof_path ? t.payments.changeProof : t.payments.addProof}</Button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyPayments} text={f.emptyPaymentsText} />}

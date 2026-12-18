@@ -51,6 +51,8 @@ export const todayISO = () => new Date().toLocaleDateString("sv-SE");
 export const formatDate = (iso: string | null | undefined, style: "short" | "long" = "short") =>
   iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(locale(), style === "long" ? { day: "numeric", month: "long", year: "numeric" } : { day: "2-digit", month: "short", year: "numeric" }) : "—";
 export const formatTime = (time: string | null) => (time ? time.slice(0, 5) : "");
+// A moment (timestamptz) as the person's local date and hour: "18 déc. 2026, 14:32".
+export const formatDateTime = (iso: string) => new Date(iso).toLocaleString(locale(), { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 export const percent = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0);
 export const clampPercent = (value: number) => Math.max(0, Math.min(100, value));
 
