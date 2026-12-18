@@ -11213,17 +11213,13 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   }
 }
 
-/* Logo: nib + name */
+/* Logo: icon + name */
 .logo.classtra .wm {
   font-weight: 700;
   color: var(--p-deep);
 }
 .logo.classtra.on-dark .wm {
   color: var(--p-white);
-}
-.logo.classtra .nib {
-  display: block;
-  flex: none;
 }
 .logo.classtra.stack {
   align-items: center;
