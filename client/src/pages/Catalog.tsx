@@ -3,7 +3,7 @@ import { label as labelOf, useAppT } from "../appCopy";
 import type { AppCopy } from "../appCopy";
 import { useData } from "../data";
 import type { Course, CourseDiscount, PayMode, Teacher } from "../lib/queries";
-import { discounted } from "../lib/discounts";
+import { discounted, offLabel } from "../lib/discounts";
 import { checkText, checkWhole } from "../lib/validate";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal, useShowMore } from "../appUI";
@@ -37,7 +37,7 @@ function CourseForm({ course, onClose }: { course?: Course; onClose: () => void 
       ...(values.billing === "monthly"
         ? [{ key: "level", label: t.so.fLevel, type: "select" as const, options: levelOptions(t.so.noLevel) },
            // A month of this subject = this many sessions, counted from the pupil's first session (0025).
-           { key: "sessions", label: t.so.fSessions, type: "number" as const, required: true, min: 1, placeholder: "4" }]
+           { key: "sessions", label: t.so.fSessions, type: "number" as const, required: true, min: 1, placeholder: "4", disabled: locked }]
         : [{ key: "duration", label: c.fDuration, type: "select" as const, options: (course && course.duration && !DURATIONS.includes(course.duration) ? [course.duration, ...DURATIONS] : DURATIONS).map((value) => ({ value, label: t.v.months(monthsOf(value)) })) }]),
       { key: "price", label: `${values.billing === "monthly" ? t.so.fMonthlyPrice(school.currency) : c.fPrice(school.currency)}${locked ? ` · ${c.priceDirectorOnly}` : ""}`, type: "number", required: true, full: true, disabled: locked, placeholder: values.billing === "monthly" ? "3000" : "45000" },
     ]}
@@ -60,17 +60,19 @@ function CourseDiscounts({ course, onClose }: { course: Course; onClose: () => v
   const c = t.courses;
   const { school, courseDiscounts, money, save, ask } = useData();
   const [label, setLabel] = useState("");
-  const [percentOff, setPercentOff] = useState("");
+  const [kind, setKind] = useState<"percent" | "amount">("percent");
+  const [percentOff, setPercentOff] = useState(""); // the percentage, or the amount when kind is "amount"
   const [errors, setErrors] = useState<{ label?: string; percent?: string }>({});
   const list = courseDiscounts.filter((discount) => discount.course_id === course.id);
   const add = async () => {
     const name = label.trim();
     const labelProblem = name.length < 2 ? { kind: "tooShort" as const } : checkText(name, 60);
-    const percentProblem = checkWhole(percentOff.trim(), 1, 100);
+    // A fixed amount stays below the course price, or the discount would make it free.
+    const percentProblem = kind === "percent" ? checkWhole(percentOff.trim(), 1, 100) : checkWhole(percentOff.trim(), 1, Math.max(course.price - 1, 1));
     const next = { label: !name ? t.common.required : labelProblem ? (labelProblem.kind === "tooShort" ? t.common.required : t.common.wrong(labelProblem)) : "", percent: !percentOff.trim() ? t.common.required : percentProblem ? t.common.wrong(percentProblem) : "" };
     setErrors(next);
     if (next.label || next.percent) return;
-    if (await save(() => supabase.from("course_discounts").insert({ school_id: school.id, course_id: course.id, label: name, percent: Number(percentOff) }), c.discountAdded(name))) { setLabel(""); setPercentOff(""); }
+    if (await save(() => supabase.from("course_discounts").insert({ school_id: school.id, course_id: course.id, label: name, percent: kind === "percent" ? Number(percentOff) : null, amount: kind === "amount" ? Number(percentOff) : null }), c.discountAdded(name))) { setLabel(""); setPercentOff(""); }
   };
   const toggle = (discount: CourseDiscount) => save(() => supabase.from("course_discounts").update({ active: !discount.active }).eq("id", discount.id), c.discountSaved);
   const remove = async (discount: CourseDiscount) => await ask({ title: c.discountRemoveTitle(discount.label), text: c.discountRemoveText, danger: true, confirmLabel: t.common.del })
@@ -80,7 +82,7 @@ function CourseDiscounts({ course, onClose }: { course: Course; onClose: () => v
       <p className="section-caption">{c.discountsHint}</p>
       {list.length ? list.map((discount) => <div className="note-row discount-row" key={discount.id}>
         <span><Badge tone={discount.active ? "success" : "neutral"} dot>{discount.active ? c.discountOpen : c.discountClosed}</Badge></span>
-        <p><strong>{discount.label}</strong> −{discount.percent} % {c.discountPrice(money(discounted(course.price, discount.percent)))}</p>
+        <p><strong>{discount.label}</strong> {offLabel(discount, money)} {c.discountPrice(money(discounted(course.price, discount)))}</p>
         <span className="card-actions">
           <Button small variant="outline" onClick={() => toggle(discount)}>{discount.active ? c.closeDiscount : c.reopenDiscount}</Button>
           <button className="row-menu" aria-label={t.common.del} onClick={() => remove(discount)}><Icon name="trash" size={15} /></button>
@@ -91,9 +93,12 @@ function CourseDiscounts({ course, onClose }: { course: Course; onClose: () => v
       <h4>{c.addDiscount}</h4>
       <label>{c.discountLabel}<input className="field" value={label} maxLength={60} onChange={(event) => { setLabel(event.target.value); setErrors((prev) => ({ ...prev, label: "" })); }} placeholder={c.discountLabelPlaceholder} /></label>
       {errors.label && <span className="field-error">{errors.label}</span>}
-      <label>{c.discountPercent}<input className="field" type="number" min={1} max={100} step={1} value={percentOff} onChange={(event) => { setPercentOff(event.target.value); setErrors((prev) => ({ ...prev, percent: "" })); }} placeholder="50" /></label>
+      <label>{c.discountKind}<select className="field" value={kind} onChange={(event) => { setKind(event.target.value as "percent" | "amount"); setErrors((prev) => ({ ...prev, percent: "" })); }}>
+        <option value="percent">{c.kindPercent}</option><option value="amount">{c.kindAmount}</option>
+      </select></label>
+      <label>{kind === "percent" ? c.discountPercent : c.discountAmount(school.currency)}<input className="field" type="number" min={1} max={kind === "percent" ? 100 : undefined} step={1} value={percentOff} onChange={(event) => { setPercentOff(event.target.value); setErrors((prev) => ({ ...prev, percent: "" })); }} placeholder={kind === "percent" ? "50" : "5000"} /></label>
       {errors.percent && <span className="field-error">{errors.percent}</span>}
-      {percentOff && !checkWhole(percentOff, 1, 100) && <p className="section-caption">{c.discountPrice(money(discounted(course.price, Number(percentOff))))}</p>}
+      {percentOff && !checkWhole(percentOff, 1, kind === "percent" ? 100 : Math.max(course.price - 1, 1)) && <p className="section-caption">{c.discountPrice(money(discounted(course.price, kind === "percent" ? { percent: Number(percentOff), amount: null } : { percent: null, amount: Number(percentOff) })))}</p>}
       <div className="drawer-note-footer"><span /><Button icon="plus" onClick={add}>{c.addDiscount}</Button></div>
     </div>
   </Drawer>;
@@ -118,7 +123,7 @@ export function Courses() {
 
   const more = useShowMore(courses);
   return <>
-    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={canEdit ? c.action : undefined} onAction={() => setEditing("new")}
+    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={isDirector ? c.action : undefined} onAction={() => setEditing("new")}
       extra={<Button variant="outline" icon="download" onClick={exportCatalogue}>{t.common.export}</Button>} />
     {courses.length ? <><div className="class-cards">{more.visible.map((course) => {
       const s = stats(course);
@@ -133,7 +138,7 @@ export function Courses() {
           <p><Icon name="clock" size={14} /> {course.billing === "monthly" ? `${course.level ?? t.so.noLevel} · ${money(course.price)} ${t.so.perMonth} · ${t.so.sessionsShort(course.sessions_per_month ?? school.sessions_per_month)}` : `${t.v.months(monthsOf(course.duration))} · ${money(course.price)}`}</p>
           <p><Icon name="graduation" size={14} /> {c.enrollmentsCount(s.active)} · {c.groupsCount(s.groups)}</p>
           {courseDiscounts.some((discount) => discount.course_id === course.id && discount.active) && <p className="course-discounts">{courseDiscounts.filter((discount) => discount.course_id === course.id && discount.active)
-            .map((discount) => <Badge key={discount.id} tone="warning">{`${discount.label} −${discount.percent} % · ${money(discounted(course.price, discount.percent))}`}</Badge>)}</p>}
+            .map((discount) => <Badge key={discount.id} tone="warning">{`${discount.label} ${offLabel(discount, money)} · ${money(discounted(course.price, discount))}`}</Badge>)}</p>}
           <div className="capacity"><div><span>{c.seats}</span><strong>{s.seats ? `${s.filled}/${s.seats}` : c.noGroup}</strong></div><div className="capacity-track"><i style={{ width: `${fill}%`, background: fill >= 100 ? COLORS.coral : "var(--palm)" }} /></div></div>
         </div>
       </div>;

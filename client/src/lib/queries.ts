@@ -22,7 +22,8 @@ export type AttendanceStat = { group_id: number; student_id: number; sessions: n
 // session (no register) earns nothing — the same rule that already decides what a pupil owes.
 export type GroupSession = { group_id: number; session_date: string };
 // A discount the director opens on a course (0039): the secretary may enroll at that price.
-export type CourseDiscount = { id: number; course_id: number; label: string; percent: number; active: boolean };
+// Exactly one of percent and amount is set: a percentage off, or a fixed amount off.
+export type CourseDiscount = { id: number; course_id: number; label: string; percent: number | null; amount: number | null; active: boolean };
 export type Room = { id: number; name: string; capacity: number | null };
 export type MemberRow = { user_id: string; role: Role; full_name: string | null; email: string | null; teacher_id: number | null };
 
@@ -97,7 +98,7 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
     fetchAll<MemberRow>(from("school_members", "user_id, role, full_name, email, teacher_id"), ["created_at", "user_id"]),
     fetchAll<Room>(from("rooms", "id, name, capacity"), ["name", "id"]),
     // On its own like colors: a database without 0039 yet still opens the school, with no discounts.
-    fetchAll<CourseDiscount>(from("course_discounts", "id, course_id, label, percent, active"), ["percent", "id"]).catch(() => [] as CourseDiscount[]),
+    fetchAll<CourseDiscount>(from("course_discounts", "id, course_id, label, percent, amount, active"), ["percent", "id"]).catch(() => [] as CourseDiscount[]),
   ]);
   const rates = new Map(pay.map((row) => [row.teacher_id, row]));
   // A monthly enrollment stores no total: what it owes so far comes from the balance view, and

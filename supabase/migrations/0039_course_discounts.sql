@@ -1,6 +1,7 @@
 -- The price of an enrollment is the director's decision. The secretary enrolls at the course price,
 -- or at one of the discounts the director has opened on that course ("Nouvel an −50 %"); only the
--- director may type another amount. Same for the course price itself: only the director changes it.
+-- director may type another amount. Same for the course price itself: only the director creates or
+-- deletes a course and changes its price; the office still edits its name and details.
 -- The platform (service role, SQL editor: no auth.uid()) is not restricted, as in 0005.
 
 -- ---------------------------------------------------------------------------- 1. Discounts
@@ -9,7 +10,10 @@ create table course_discounts (
   school_id bigint not null references schools(id) on delete cascade,
   course_id bigint not null,
   label text not null check (char_length(trim(label)) between 2 and 60 and label !~ '[[:cntrl:]]'),
-  percent integer not null check (percent between 1 and 100),
+  -- Either a percentage off or a fixed amount off ("−5 000 DA"), never both.
+  percent integer check (percent between 1 and 100),
+  amount integer check (amount > 0),
+  check ((percent is null) <> (amount is null)),
   active boolean not null default true,
   created_at timestamptz not null default now(),
   foreign key (school_id, course_id) references courses(school_id, id) on delete cascade,
@@ -27,14 +31,16 @@ create policy "frozen read-only update" on course_discounts as restrictive for u
 create policy "frozen read-only delete" on course_discounts as restrictive for delete to authenticated using (not private.is_frozen(school_id));
 grant select, insert, delete on course_discounts to authenticated;
 revoke update on course_discounts from anon, authenticated;
-grant update (label, percent, active) on course_discounts to authenticated;
+grant update (label, percent, amount, active) on course_discounts to authenticated;
 
--- What a discount brings the price to, rounded to the unit like the app (Math.round).
-create function private.discounted(p_price integer, p_percent integer) returns integer
+-- What a discount brings the price to: a percentage is rounded to the unit like the app
+-- (Math.round); a fixed amount never takes the price below 0.
+create function private.discounted(p_price integer, p_percent integer, p_amount integer) returns integer
 language sql immutable set search_path = '' as $$
-  select round(p_price * (100 - p_percent) / 100.0)::integer;
+  select case when p_percent is not null then round(p_price * (100 - p_percent) / 100.0)::integer
+              else greatest(p_price - p_amount, 0) end;
 $$;
-grant execute on function private.discounted(integer, integer) to authenticated;
+grant execute on function private.discounted(integer, integer, integer) to authenticated;
 
 -- ---------------------------------------------------------------------------- 2. Enrollment price
 -- The amount checked is the monthly fee for a monthly enrollment, the total otherwise.
@@ -47,7 +53,7 @@ begin
   if v_amount = v_price or exists (
     select 1 from public.course_discounts d
      where d.course_id = new.course_id and d.school_id = new.school_id and d.active
-       and private.discounted(v_price, d.percent) = v_amount) then
+       and private.discounted(v_price, d.percent, d.amount) = v_amount) then
     return new;
   end if;
   raise exception 'Seul le directeur peut fixer un autre prix que celui de la formation ou une remise prévue.' using errcode = '42501';
@@ -59,7 +65,9 @@ create trigger guard_enrollment_price before insert on enrollments
 create function private.guard_course_price()
 returns trigger language plpgsql set search_path = '' as $$
 begin
-  if (new.price is distinct from old.price or new.billing is distinct from old.billing)
+  -- sessions_per_month too: for a monthly course it decides how many sessions a month's fee buys.
+  if (new.price is distinct from old.price or new.billing is distinct from old.billing
+      or new.sessions_per_month is distinct from old.sessions_per_month)
      and auth.uid() is not null and not private.has_role(new.school_id, '{director}') then
     raise exception 'Seul le directeur peut modifier le prix d''une formation.' using errcode = '42501';
   end if;
@@ -67,3 +75,14 @@ begin
 end $$;
 create trigger guard_course_price before update on courses
   for each row execute function private.guard_course_price();
+
+-- ---------------------------------------------------------------------------- 4. Who creates courses
+-- A new course comes with a price, so only the director creates (or deletes) one. 0001 let the office
+-- do everything on courses; it keeps reading and editing them (the price guard above still applies).
+drop policy "office manages courses" on courses;
+create policy "director manages courses" on courses for all to authenticated
+  using (private.has_role(school_id, '{director}')) with check (private.has_role(school_id, '{director}'));
+create policy "office reads courses" on courses for select to authenticated
+  using (private.has_role(school_id, '{secretaire}'));
+create policy "office edits courses" on courses for update to authenticated
+  using (private.has_role(school_id, '{secretaire}')) with check (private.has_role(school_id, '{secretaire}'));

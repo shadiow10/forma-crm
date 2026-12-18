@@ -551,8 +551,18 @@ console.log("field limits: ok");
   assert.ok(!(await enroll("S", half)), "secretaire enrolls at the open discount");
   assert.ok(!(await fails("D", `update course_discounts set active = false where course_id = ${courseId}`)), "the director closes it");
   assert.ok(await enroll("S", half), "a closed discount is no longer allowed");
+  assert.ok(!(await fails("D", `insert into course_discounts (school_id, course_id, label, amount) values (1, ${courseId}, 'Remise fixe', 5000)`)), "a fixed amount off");
+  assert.ok(!(await enroll("S", price - 5000)), "secretaire enrolls at the fixed-amount discount");
+  assert.ok(await enroll("S", price - 4000), "but not at a nearby amount");
+  assert.ok(await fails("D", `insert into course_discounts (school_id, course_id, label, percent, amount) values (1, ${courseId}, 'Les deux', 10, 1000)`), "a discount is a percentage or an amount, not both");
+  assert.ok(await fails("D", `insert into course_discounts (school_id, course_id, label) values (1, ${courseId}, 'Aucun')`), "nor neither");
   assert.ok(await fails("S", `update courses set price = 1 where id = ${courseId}`), "secretaire cannot change a course price");
   assert.ok(!(await fails("S", `update courses set short_name = 'Court' where id = ${courseId}`)), "but still edits the rest of the course");
   assert.equal((await as("D", `update courses set price = ${price + 1000} where id = ${courseId} returning 1`)).length, 1, "the director changes the price");
+  assert.ok(await fails("S", `update courses set sessions_per_month = 8 where id = ${courseId}`), "nor how many sessions a month buys");
+  assert.ok(await fails("S", "insert into courses (school_id, name, short_name, duration, price) values (1, 'Copie pas chère', 'Copie', '3 mois', 100)"), "secretaire cannot create a course");
+  assert.equal((await as("S", `delete from courses where id = ${courseId} returning 1`)).length, 0, "nor delete one");
+  assert.ok(!(await fails("D", "insert into courses (school_id, name, short_name, duration, price) values (1, 'Nouvelle formation', 'Nouvelle', '3 mois', 30000)")), "the director creates courses");
+  assert.ok(await count("S", "courses") > 0, "secretaire still reads the courses");
   console.log("course discounts: ok");
 }

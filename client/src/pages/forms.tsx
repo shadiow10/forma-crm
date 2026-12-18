@@ -1,7 +1,7 @@
 import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
 import type { Course, Group, Student } from "../lib/queries";
-import { priceOptions } from "../lib/discounts";
+import { offLabel, priceOptions } from "../lib/discounts";
 import { roomClashes, sameRoom } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal } from "../appUI";
@@ -100,7 +100,7 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
         ...(course ? [{
           key: "price", label: monthly ? t.so.fMonthlyFee(school.currency) : e.price, type: "select" as const,
           options: [
-            ...choicesOf(course).map((option) => ({ value: String(option.discount?.id ?? "full"), label: option.discount ? e.discountOption(option.discount.label, option.discount.percent, money(option.price)) : e.fullPriceOption(money(option.price)) })),
+            ...choicesOf(course).map((option) => ({ value: String(option.discount?.id ?? "full"), label: option.discount ? e.discountOption(option.discount.label, offLabel(option.discount, money), money(option.price)) : e.fullPriceOption(money(option.price)) })),
             ...(isDirector ? [{ value: "custom", label: e.customPrice }] : []),
           ],
         }] : []),
