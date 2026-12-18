@@ -489,12 +489,17 @@ type LogRow = { id: number; at: string; actor: string | null; actor_name: string
 const LOG_KINDS = ["", "payments", "enrollments", "students", "school_members", "courses", "discounts", "teachers", "groups", "group_students", "attendance", "rooms", "student_documents", "student_notes", "complaints"];
 const LOG_ICONS: Record<string, IconName> = { payments: "wallet", enrollments: "enrol", students: "graduation", school_members: "lock", courses: "book", course_discounts: "wallet", discounts: "wallet", teachers: "teacher", groups: "users", group_students: "users", attendance: "check", rooms: "door", student_documents: "file", student_notes: "edit", complaints: "warning" };
 
+const STAMP_FIELDS = ["created_by_name", "updated_at", "updated_by_name"];
+
 function ActivityLog() {
   const t = useAppT();
   const s = t.settings;
   const { studentById, enrollments, courses, teachers, groupById, members, money, notify } = useData();
-  const changedFields = (changed: string[] | null) =>
-    changed?.length ? ` (${changed.map((field) => s.fields[field] ?? field).join(", ")})` : "";
+  // The "added by / changed by" stamps (0054) move with every change: not worth naming.
+  const changedFields = (changed: string[] | null) => {
+    const fields = (changed ?? []).filter((field) => !STAMP_FIELDS.includes(field));
+    return fields.length ? ` (${fields.map((field) => s.fields[field] ?? field).join(", ")})` : "";
+  };
   const [kind, setKind] = useState("");
   const [rows, setRows] = useState<LogRow[]>();
 

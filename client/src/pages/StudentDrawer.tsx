@@ -4,7 +4,7 @@ import { friendlyError, useData } from "../data";
 import type { Enrollment, EnrollmentStatus, Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { offLabel } from "../lib/discounts";
-import { Drawer, ShowMore } from "../appUI";
+import { Drawer, ShowMore, StampLine } from "../appUI";
 import { StudentComplaints } from "./Complaints";
 import { Badge, Button, EmptyState, Icon, formatDate, formatDateTime, initials, statusTone } from "../ui";
 import { EnrollmentEditForm, EnrollmentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
@@ -12,14 +12,14 @@ import { PaymentStatusBadge, Receipt, paymentChangeNote, usePrintReceipt } from 
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
 import { BUCKET, looksLikeItsType, openFile, studentFiles } from "../lib/files";
 
-type NoteRow = { id: number; body: string; created_at: string };
+type NoteRow = { id: number; body: string; created_at: string; created_by_name?: string | null; updated_at?: string | null; updated_by_name?: string | null };
 // Stored values, shown through the copy.
 const STATUSES: EnrollmentStatus[] = ["Inscrit", "En cours", "Terminé", "Abandonné"];
 export function StudentDrawer({ studentId, onClose }: { studentId: number; onClose: () => void }) {
   const t = useAppT();
   const f = t.student;
   const store = useData();
-  const { studentById, summaryOf, courses, groupById, paymentLog, money, save, notify, isDirector, canEdit, school, balanceOf, attendanceRate, blocked, ask } = store;
+  const { stamps, studentById, summaryOf, courses, groupById, paymentLog, money, save, notify, isDirector, canEdit, school, balanceOf, attendanceRate, blocked, ask } = store;
   const student = studentById.get(studentId);
   const [form, setForm] = useState<"edit" | "enroll" | "pay" | null>(null);
   const [proofFor, setProofFor] = useState<Payment | null>(null);
@@ -37,9 +37,12 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const photo = useSignedUrl(studentById.get(studentId)?.photo_path);
 
   const loadExtras = useCallback(async () => {
-    const { data, error } = await supabase.from("student_notes").select("id, body, created_at").eq("student_id", studentId).order("created_at", { ascending: false });
+    // With who wrote and last changed each note (0054); without them on an older database.
+    const notesOf = (columns: string) => supabase.from("student_notes").select(columns).eq("student_id", studentId).order("created_at", { ascending: false });
+    let { data, error } = await notesOf("id, body, created_at, created_by_name, updated_at, updated_by_name");
+    if (error) ({ data, error } = await notesOf("id, body, created_at"));
     if (error) notify(friendlyError(error, t.errors));
-    setNotes((data ?? []) as NoteRow[]);
+    setNotes((data ?? []) as unknown as NoteRow[]);
   }, [studentId, notify, t]);
   useEffect(() => { void loadExtras(); }, [loadExtras]);
 
@@ -137,7 +140,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
         <i><Icon name="edit" size={12} /></i>
       </label>
       {student.photo_path && <button type="button" className="photo-remove" onClick={() => { void removePhoto(); }} disabled={uploading} title={t.simple.removePhoto} aria-label={t.simple.removePhoto}><Icon name="trash" size={13} /></button>}
-      <div><h2>{student.full_name}</h2><div className="profile-subline"><span>{student.phone}</span><Badge tone={statusTone(summary.status)} dot>{labelOf(t.v.status, summary.status)}</Badge></div></div>
+      <div><h2>{student.full_name}</h2><div className="profile-subline"><span>{student.phone}</span><Badge tone={statusTone(summary.status)} dot>{labelOf(t.v.status, summary.status)}</Badge></div><StampLine stamp={stamps[`students:${student.id}`]} /></div>
       <div className="action-stack"><Button variant="outline" icon="edit" onClick={() => setForm("edit")}>{t.common.edit}</Button><Button variant="soft" icon="print" onClick={() => setCard(true)}>{f.card}</Button>{isDirector && (student.archived_at ? <Button variant="soft" icon="check" onClick={() => { void archiveStudent(false); }}>{f.restore}</Button>
         : studentPayments.length ? <Button variant="outline" icon="lock" onClick={() => { void archiveStudent(true); }}>{f.archive}</Button>
         : <Button variant="danger" icon="trash" onClick={deleteStudent}>{t.common.del}</Button>)}</div>
@@ -184,6 +187,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
             <span>{f.left} <strong className={balance > 0 ? "money-danger" : "money-ok"}>{money(balance)}</strong></span>
           </div>
           {enrollment.notes && <p className="muted-copy">{enrollment.notes}</p>}
+          <StampLine stamp={stamps[`enrollments:${enrollment.id}`]} />
           <div className="registration-actions">
             {balance > 0 && enrollment.status !== "Abandonné" && <Button variant="soft" icon="wallet" onClick={() => { setPayFor(enrollment.id); setForm("pay"); }}>{t.payments.collect}</Button>}
           </div>
@@ -219,6 +223,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
           <textarea className="field textarea" value={editNote.body} onChange={(event) => setEditNote({ id: item.id, body: event.target.value })} aria-label={t.common.edit} />
           <div className="drawer-note-footer"><Button variant="outline" onClick={() => setEditNote(null)}>{t.common.cancel}</Button><Button icon="check" disabled={!editNote.body.trim()} onClick={() => { void saveNote(); }}>{f.noteSave}</Button></div>
         </> : <p>{item.body}</p>}
+        <StampLine stamp={item} />
       </div>)}</ShowMore>
     </div>
 

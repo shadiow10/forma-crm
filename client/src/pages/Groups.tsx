@@ -7,7 +7,7 @@ import type { Group } from "../lib/queries";
 import { groupRunsOn } from "../lib/queries";
 import { plannedSessions } from "../lib/finance";
 import { supabase } from "../lib/supabase";
-import { Drawer, useShowMore } from "../appUI";
+import { Drawer, StampLine, useShowMore } from "../appUI";
 import { Badge, Button, COLORS, DAYS, tint, tintSoft, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, clampPercent, formatTime, initialsBadge, percent, statusTone, todayISO } from "../ui";
 import { GroupForm } from "./forms";
 
@@ -77,7 +77,7 @@ export function Groups({ openGroup }: { openGroup: (id: number) => void }) {
 export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClose: () => void; goTo: (page: PageKey, groupId?: number) => void }) {
   const t = useAppT();
   const g = t.groups;
-  const { groupById, teachers, courses, students, enrollments, groupStudentIds, attendanceRate, canEdit, isDirector, school, save, ask } = useData();
+  const { stamps, groupById, teachers, courses, students, enrollments, groupStudentIds, attendanceRate, canEdit, isDirector, school, save, ask } = useData();
   const group = groupById.get(groupId);
   const roster = useRoster(groupId);
   const moreRoster = useShowMore(roster);
@@ -137,6 +137,7 @@ export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClo
         <Badge tone={statusTone(status)} dot>{labelOf(t.v.status, status)}</Badge>
         <p>{teachers.find((teacher) => teacher.id === group.teacher_id)?.full_name ?? t.common.unassigned} · {group.room || t.common.noRoom}</p>
         <span>{courses.find((course) => course.id === group.course_id)?.name ?? g.noCourse} · {group.days.map((day) => t.v.day[day]).join(" · ") || t.common.noDays}, {timeRange(group, t.common.noTime)}</span>
+        <StampLine stamp={stamps[`groups:${group.id}`]} />
       </div>
     </div>
     <div className="drawer-section">

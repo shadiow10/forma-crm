@@ -811,3 +811,24 @@ console.log("field limits: ok");
 
   console.log("school details: ok");
 }
+
+// Who added and who last changed a record (0054): set by the database, never by the browser.
+{
+  await db.exec("set test.uid = ''");
+  await db.exec(`update school_members set full_name = 'Amina Secrétaire' where user_id = '${U.S}'`);
+  await db.exec(`update school_members set full_name = 'Karim Directeur' where user_id = '${U.D}'`);
+  const [added] = await as("S", "insert into students (school_id, full_name, phone, created_by_name, updated_by_name) values (1, 'Nadia Stamp', '0661 00 00 01', 'Quelqu''un', 'Faux') returning id, created_by_name, created_at, updated_by_name");
+  assert.deepEqual([added.created_by_name, added.updated_by_name], ["Amina Secrétaire", null], "the author is the member signed in, whatever the app sends");
+  assert.ok(Date.now() - new Date(added.created_at).getTime() < 60_000, "and the time is now");
+  const [changed] = await as("D", `update students set phone = '0661 00 00 02' where id = ${added.id} returning created_by_name, updated_by_name, updated_at`);
+  assert.deepEqual([changed.created_by_name, changed.updated_by_name], ["Amina Secrétaire", "Karim Directeur"], "a change keeps the author and stamps who changed it");
+  assert.ok(changed.updated_at, "and when");
+  await fails("S", `update students set created_by_name = 'Personne', updated_by_name = 'Personne' where id = ${added.id}`); // refused, or overwritten
+  const [kept] = await as("S", `select created_by_name, updated_by_name from students where id = ${added.id}`);
+  assert.deepEqual([kept.created_by_name, kept.updated_by_name], ["Amina Secrétaire", "Karim Directeur"], "nobody rewrites the stamps");
+  const [note] = await as("S", `insert into student_notes (school_id, student_id, body) values (1, ${added.id}, 'Appelé les parents') returning created_by_name`);
+  assert.equal(note.created_by_name, "Amina Secrétaire", "notes are stamped too");
+  const [log] = await as("D", `select changed from activity_log where table_name = 'students' and action = 'UPDATE' and (new_row ->> 'id')::bigint = ${added.id} order by id limit 1`);
+  assert.deepEqual(log.changed, ["phone"], "the log names the real change, not the stamps");
+  console.log("record stamps: ok");
+}

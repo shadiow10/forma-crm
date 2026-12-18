@@ -12084,3 +12084,6 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   :root:root .app-shell .account-button > .cx-icon { display: none; }
   :root:root .app-shell .account-button { padding: 4px; }
 }
+
+/* Who added / last changed a record (0054). */
+.stamp-line { margin: 4px 0 0; font-size: 12px; color: var(--muted, #6b7280); }

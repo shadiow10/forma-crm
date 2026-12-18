@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useAppT } from "./appCopy";
-import { Button, COLORS, DAYS, Icon } from "./ui";
+import { Button, COLORS, DAYS, Icon, formatDateTime } from "./ui";
 import type { FieldDef, IconName, Option } from "./ui";
 import { FILE_TYPES, fileProblem } from "./lib/files";
 import { LIMITS, checkEmail, checkName, checkPhone, checkText, checkWhole } from "./lib/validate";
@@ -140,3 +140,15 @@ export function Drawer({ title, eyebrow, actions, children, onClose, full = fals
 }
 
 
+
+// "Added by Amina on 12 Dec 2026, 10:42 · Changed by Karim on …" (0054). Shows nothing for a record
+// saved before that migration with no trace in the activity log.
+export function StampLine({ stamp }: { stamp?: { created_at?: string | null; created_by_name?: string | null; updated_at?: string | null; updated_by_name?: string | null } | null }) {
+  const c = useAppT().common;
+  if (!stamp) return null;
+  const parts = [
+    stamp.created_by_name && stamp.created_at ? c.addedBy(stamp.created_by_name, formatDateTime(stamp.created_at)) : "",
+    stamp.updated_by_name && stamp.updated_at ? c.changedBy(stamp.updated_by_name, formatDateTime(stamp.updated_at)) : "",
+  ].filter(Boolean);
+  return parts.length ? <p className="stamp-line">{parts.join(" · ")}</p> : null;
+}

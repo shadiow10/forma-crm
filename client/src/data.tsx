@@ -187,6 +187,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
       courseDiscounts: data.courseDiscounts ?? [], // a copy cached before 0039 has none
       paymentCorrections: data.paymentCorrections ?? [],
       archivedStudents: data.archivedStudents ?? [],
+      stamps: data.stamps ?? {}, // a copy cached before 0054 has none
       me: member,
       syncing,
       subscription,

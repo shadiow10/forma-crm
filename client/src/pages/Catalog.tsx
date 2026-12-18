@@ -5,7 +5,7 @@ import { useData } from "../data";
 import type { Course, PayMode, Teacher } from "../lib/queries";
 import { checkText, checkWhole } from "../lib/validate";
 import { supabase } from "../lib/supabase";
-import { Drawer, FormModal, useShowMore } from "../appUI";
+import { Drawer, FormModal, StampLine, useShowMore } from "../appUI";
 import { Badge, Button, COLORS, EmptyState, Icon, PALETTE, tint, tintSoft, PageHeader, Panel, clampPercent, downloadCSV, percent } from "../ui";
 import { timeRange } from "./Groups";
 import { levelOptions } from "./forms";
@@ -180,7 +180,7 @@ export function Teachers() {
 function TeacherDrawer({ teacherId, onClose, onEdit }: { teacherId: number; onClose: () => void; onEdit: (teacher: Teacher) => void }) {
   const t = useAppT();
   const w = t.teachers;
-  const { teachers, groups, members, money, save, notify, ask, isDirector } = useData();
+  const { stamps, teachers, groups, members, money, save, notify, ask, isDirector } = useData();
   const teacher = teachers.find((item) => item.id === teacherId);
   if (!teacher) return null;
   const own = groups.filter((group) => group.teacher_id === teacher.id);
@@ -198,6 +198,7 @@ function TeacherDrawer({ teacherId, onClose, onEdit }: { teacherId: number; onCl
   return <Drawer title={teacher.full_name} eyebrow={w.drawer} onClose={onClose}>
     <div className="drawer-section">
       <h4>{w.contact}</h4>
+      <StampLine stamp={stamps[`teachers:${teacher.id}`]} />
       <div className="info-grid">
         <div><span>{t.common.phone}</span><strong>{teacher.phone || "—"}</strong></div>
         <div><span>{t.common.email}</span><strong>{teacher.email || "—"}</strong></div>

@@ -41,7 +41,13 @@ export type PaymentCorrection = { id: number; payment_id: number; old_amount: nu
 export type Room = { id: number; name: string; capacity: number | null };
 export type MemberRow = { user_id: string; role: Role; full_name: string | null; email: string | null; teacher_id: number | null };
 
+// Who added a record and who last changed it (0054), keyed "table:id". None before that migration.
+export type Stamp = { created_at: string | null; created_by_name: string | null; updated_at: string | null; updated_by_name: string | null };
+export const STAMPED = ["students", "enrollments", "groups", "teachers", "courses"] as const;
+export type StampedTable = typeof STAMPED[number];
+
 export type SchoolData = {
+  stamps: Record<string, Stamp>;
   school: School;
   courses: Course[];
   teachers: Teacher[];
@@ -128,6 +134,11 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
     // Archived students (0044); none before that migration.
     fetchAll<{ id: number; archived_at: string; archived_by_name: string | null }>(() => client.from("students").select("id, archived_at, archived_by_name").eq("school_id", schoolId).not("archived_at", "is", null), ["id"]).catch(() => []),
   ]);
+  // One small request per table, each allowed to fail on a database without 0054.
+  const stampRows = await Promise.all(STAMPED.map((table) =>
+    fetchAll<Stamp & { id: number }>(from(table, "id, created_at, created_by_name, updated_at, updated_by_name"), ["id"]).catch(() => [])));
+  const stamps: Record<string, Stamp> = {};
+  STAMPED.forEach((table, index) => stampRows[index].forEach(({ id, ...stamp }) => { stamps[`${table}:${id}`] = stamp; }));
   const archivedOf = new Map(archived.map((row) => [row.id, row]));
   const withArchive = students.map((student) => ({ ...student, archived_at: archivedOf.get(student.id)?.archived_at ?? null, archived_by_name: archivedOf.get(student.id)?.archived_by_name ?? null }));
   const recorderOf = new Map(recorders.map((row) => [row.id, row]));
@@ -139,6 +150,7 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
   // every page that shows "Total" reads it from here.
   const owed = new Map(balances.map((row) => [row.enrollment_id, row.total]));
   return {
+    stamps,
     school: { ...school, colors }, courses, groups, groupStudents,
     // Lists, counts and forms see only active students; an archived one is still found by id.
     students: withArchive.filter((student) => !student.archived_at), archivedStudents: withArchive.filter((student) => student.archived_at), balances, attendanceStats,

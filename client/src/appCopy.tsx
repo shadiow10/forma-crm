@@ -37,7 +37,7 @@ const fr = {
     currency: { DA: "Dinar algérien (DA)", "€": "Euro (€)", MAD: "Dirham marocain (MAD)", TND: "Dinar tunisien (TND)" } as Record<string, string>,
   },
   common: {
-    search: "Rechercher…", export: "Exporter", cancel: "Annuler", save: "Enregistrer", saving: "Enregistrement…",
+    search: "Rechercher…", export: "Exporter", addedBy: (name: string, date: string) => `Ajouté par ${name} le ${date}`, changedBy: (name: string, date: string) => `Modifié par ${name} le ${date}`, cancel: "Annuler", save: "Enregistrer", saving: "Enregistrement…",
     add: "Ajouter", edit: "Modifier", remove: "Retirer", del: "Supprimer", close: "Fermer", confirm: "Confirmer", showMore: (left: number) => `Afficher plus (${left} restant${left > 1 ? "s" : ""})`,
     all: "Tous", allF: "Toutes", loading: "Chargement…", required: "Requis", form: "Formulaire",
     fileRequired: "Joignez le fichier.", chooseFile: "Choisir un fichier (PDF, JPG ou PNG)",
@@ -584,7 +584,7 @@ const en: AppCopy = {
     currency: { DA: "Algerian dinar (DA)", "€": "Euro (€)", MAD: "Moroccan dirham (MAD)", TND: "Tunisian dinar (TND)" },
   },
   common: {
-    search: "Search…", export: "Export", cancel: "Cancel", save: "Save", saving: "Saving…",
+    search: "Search…", export: "Export", addedBy: (name: string, date: string) => `Added by ${name} on ${date}`, changedBy: (name: string, date: string) => `Changed by ${name} on ${date}`, cancel: "Cancel", save: "Save", saving: "Saving…",
     add: "Add", edit: "Edit", remove: "Remove", del: "Delete", close: "Close", confirm: "Confirm", showMore: (left: number) => `Show more (${left} left)`,
     all: "All", allF: "All", loading: "Loading…", required: "Required", form: "Form",
     fileRequired: "Attach the file.", chooseFile: "Choose a file (PDF, JPG or PNG)",
@@ -1125,7 +1125,7 @@ const ar: AppCopy = {
     currency: { DA: "دينار جزائري (د.ج)", "€": "أورو (€)", MAD: "درهم مغربي (MAD)", TND: "دينار تونسي (TND)" },
   },
   common: {
-    search: "بحث…", export: "تصدير", cancel: "إلغاء", save: "حفظ", saving: "جارٍ الحفظ…",
+    search: "بحث…", export: "تصدير", addedBy: (name: string, date: string) => `أضافه ${name} يوم ${date}`, changedBy: (name: string, date: string) => `عدّله ${name} يوم ${date}`, cancel: "إلغاء", save: "حفظ", saving: "جارٍ الحفظ…",
     add: "إضافة", edit: "تعديل", remove: "إزالة", del: "حذف", close: "إغلاق", confirm: "تأكيد", showMore: (left: number) => `عرض المزيد (${left} متبقٍ)`,
     all: "الكل", allF: "الكل", loading: "جارٍ التحميل…", required: "مطلوب", form: "استمارة",
     fileRequired: "أرفق الملف.", chooseFile: "اختر ملفًا (PDF أو JPG أو PNG)",
