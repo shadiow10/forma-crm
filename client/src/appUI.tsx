@@ -95,6 +95,7 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
     <div className="form-modal-body"><div className="form-modal-grid">{visibleFields.map((field) => <div className={`form-field ${field.full ? "full" : ""}`} key={field.key}>
       <label>{field.label}{field.required && " *"}</label>
       {input(field)}
+      {field.hint && <span className="field-hint">{field.hint}</span>}
       {errors[field.key] && <span className="field-error">{errors[field.key]}</span>}
     </div>)}</div></div>
     <div className="form-modal-foot"><Button variant="outline" onClick={onClose}>{t.common.cancel}</Button><Button icon="check" disabled={busy} onClick={submit}>{busy ? t.common.saving : submitLabel}</Button></div>

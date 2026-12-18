@@ -4,7 +4,7 @@ import type { SchoolData } from "./queries";
 // replaces it a moment later (data.tsx). sessionStorage: kept only for this tab, gone when it closes,
 // and cleared on sign-out (auth.ts). Anything that goes wrong with it (private mode, storage full)
 // just means waiting for the server, as before.
-const CACHE = "classtra-school-v2-"; // v2: payments carry their status (0036)
+const CACHE = "classtra-school-v3-"; // v3: discounts (0037); v2: payment status (0036)
 
 export const readSchoolCache = (schoolId: number): SchoolData | undefined => {
   try { const raw = sessionStorage.getItem(CACHE + schoolId); return raw ? JSON.parse(raw) as SchoolData : undefined; } catch { return undefined; }

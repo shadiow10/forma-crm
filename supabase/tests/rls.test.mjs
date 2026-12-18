@@ -118,6 +118,21 @@ const newId = (await as("S", "select create_enrollment(1, 7, 1, 1, '2026-09-20',
 assert.equal(await count("S", `payments where enrollment_id = ${newId}`), 1);
 assert.equal(await count("S", "group_students where group_id = 1 and student_id = 7"), 1);
 assert.equal((await as("S", `select balance from enrollment_balances where enrollment_id = ${newId}`))[0].balance, 35000);
+// Discounts (0037): the director writes them, the secretary only picks one.
+assert.ok(await fails("S", "insert into discounts (school_id, name, percent) values (1, 'Moi', 90)"), "secretary cannot create a discount");
+const half = (await as("D", "insert into discounts (school_id, name, percent) values (1, 'Orphelins', 50) returning id"))[0].id;
+assert.equal(await count("S", "discounts"), 1, "secretary sees the discounts");
+assert.equal(await count("T", "discounts"), 0, "teacher does not");
+assert.ok(await fails("S", "select create_enrollment(1, 6, 1, null, '2026-09-20', 30000, '', 0, 'Espèces')"), "secretary cannot type her own price");
+const discounted = (await as("S", `select create_enrollment(1, 6, 1, null, '2026-09-20', 22500, '', 0, 'Espèces', null, ${half}) as id`))[0].id;
+assert.equal((await as("S", `select total, discount_id from enrollments where id = ${discounted}`))[0].discount_id, half, "the chosen discount is kept");
+assert.ok(await fails("S", `select create_enrollment(1, 6, 1, null, '2026-09-20', 10000, '', 0, 'Espèces', null, ${half})`), "the discount must match the price");
+assert.ok(await fails("S", `update enrollments set discount_id = null where id = ${discounted}`), "dropping the discount without the full price is refused");
+assert.equal((await as("S", `update enrollments set status = 'En cours' where id = ${discounted} returning id`)).length, 1, "a status change still works");
+assert.equal((await as("S", `update enrollments set discount_id = null, total = 45000 where id = ${discounted} returning id`)).length, 1, "secretary may switch back to the full price");
+await as("D", `update discounts set active = false where id = ${half}`);
+assert.ok(await fails("S", `select create_enrollment(1, 6, 1, null, '2026-09-20', 22500, '', 0, 'Espèces', null, ${half})`), "an inactive discount is no longer offered");
+assert.ok(!(await fails("D", "select create_enrollment(1, 6, 1, null, '2026-09-20', 12345, '', 0, 'Espèces')")), "the director sets any price");
 const before = await count("D", "enrollments");
 assert.ok(await fails("S", "select create_enrollment(1, 7, 1, 1, null, 45000, null, 5000, 'Bitcoin')"), "bad payment method rejected");
 assert.equal(await count("D", "enrollments"), before, "nothing saved when the payment fails");
@@ -126,6 +141,7 @@ assert.ok(await fails("D2", "select create_enrollment(1, 7, 1, 1, null, 1, null,
 // Demo school: a copy of school 1 that its members can read but never change.
 await db.exec(`insert into auth.users (id, email) values ('${U.X}', 'demo@formaplus.test');
 select setval(pg_get_serial_sequence('schools', 'id'), 10);`);
+await db.exec("set test.uid = ''"); // demo.sql runs from the SQL editor: no signed-in user
 await db.exec(fs.readFileSync(new URL("../demo.sql", import.meta.url), "utf8"));
 await db.exec(fs.readFileSync(new URL("../demo.sql", import.meta.url), "utf8")); // running it twice is harmless
 assert.equal(await count("X", "students"), await count("D", "students"), "demo sees the copied students");

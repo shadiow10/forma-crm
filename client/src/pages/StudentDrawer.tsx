@@ -59,6 +59,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   // Every payment, deleted ones included, with its status: nothing leaves the history.
   const studentPayments = paymentLog.filter((payment) => summary.enrollments.some((enrollment) => enrollment.id === payment.enrollment_id)).reverse();
   const lastReceipt = studentPayments.find((payment) => payment.status !== "deleted");
+  const discountById = new Map(store.discounts.map((discount) => [discount.id, discount]));
   const courseName = (id: number) => courses.find((course) => course.id === id)?.name ?? f.deletedCourse;
 
   const addNote = async () => {
@@ -181,6 +182,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
           <div className="registration-meta">
             <span>{f.enrolledOn} <strong>{formatDate(enrollment.enrolled_on)}</strong></span>
             <span>{t.common.total} <strong>{money(enrollment.total)}</strong></span>
+            {enrollment.discount_id !== null && discountById.get(enrollment.discount_id) && <span>{t.enrollForm.discount} <strong>{discountById.get(enrollment.discount_id)!.name} · −{discountById.get(enrollment.discount_id)!.percent} %</strong></span>}
             <span>{t.common.paid} <strong>{money(paid)}</strong></span>
             <span>{f.left} <strong className={balance > 0 ? "money-danger" : "money-ok"}>{money(balance)}</strong></span>
           </div>

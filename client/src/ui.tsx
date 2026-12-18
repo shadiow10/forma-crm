@@ -164,6 +164,7 @@ export type FieldDef = {
   required?: boolean;
   full?: boolean;
   min?: number;
+  hint?: string; // a line under the field, e.g. the price a choice gives
 };
 
 // Light or dark, remembered per browser. The dark rules only cover the public site and the

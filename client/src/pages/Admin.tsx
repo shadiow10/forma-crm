@@ -13,7 +13,7 @@ import { CLASSTRA, formatColors, logoColors, parseColors } from "../lib/colors";
 import type { SchoolColors as Colors } from "../lib/colors";
 import { EXTRA_PACKS, PLANS } from "../lib/plans";
 import type { PlanId } from "../lib/plans";
-import type { MemberRow } from "../lib/queries";
+import type { Discount, MemberRow } from "../lib/queries";
 import { fetchAll } from "../lib/queries";
 import { toCSV, zipFiles } from "../lib/zip";
 import { supabase } from "../lib/supabase";
@@ -123,7 +123,7 @@ export function Settings({ userId, signedInAs, onSignOut, tab }: { userId: strin
   return <>
     <PageHeader eyebrow={s.eyebrow} title={s.title} description={s.description} />
     <div className="settings-layout">
-      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><StudentLimit /><DangerZone /></>) : null}
+      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><Discounts /><StudentLimit /><DangerZone /></>) : null}
         <div className="settings-account danger-zone panel">
           <span>{s.signedInAs(signedInAs)}</span>
           <button className="settings-logout" onClick={signOut}><Icon name="logout" size={16} />{t.common.signOut}</button>
@@ -635,5 +635,42 @@ function ActivityLog() {
       <time dateTime={row.at}>{time(row.at)}</time>
     </div>)}</div>}</ShowMore> : <EmptyState title={s.emptyLog} text={s.emptyLogText} />}
     <p className="form-hint"><Icon name="lock" size={13} /> {s.logHint}</p>
+  </Panel>;
+}
+
+// Discounts (0037): the director's list. The office only picks one when enrolling; the database
+// refuses any other price from them. Hiding a discount keeps it on the enrolments that have it.
+function Discounts() {
+  const t = useAppT();
+  const s = t.settings;
+  const { school, discounts, save, ask } = useData();
+  const [editing, setEditing] = useState<Discount | "new" | null>(null);
+  const remove = async (discount: Discount) => {
+    if (await ask({ title: s.discountDeleteTitle(discount.name), text: s.discountDeleteText, confirmLabel: t.common.del, danger: true })) {
+      await save(() => supabase.from("discounts").delete().eq("id", discount.id), s.discountDeleted);
+    }
+  };
+  return <Panel title={s.discountsTitle} action={<Button icon="plus" onClick={() => setEditing("new")}>{s.discountAdd}</Button>}>
+    <p className="form-hint">{s.discountsHint}</p>
+    {discounts.length ? <div className="document-list">{discounts.map((discount) => <div className="document-row" key={discount.id}>
+      <span className="document-icon"><Icon name="wallet" size={16} /></span>
+      <div><strong>{discount.name}</strong><span>−{discount.percent} %</span></div>
+      <button type="button" className="badge-button" title={s.discountToggle} onClick={() => save(() => supabase.from("discounts").update({ active: !discount.active }).eq("id", discount.id), s.discountSaved)}>
+        <Badge tone={discount.active ? "success" : "neutral"} dot>{discount.active ? s.discountActive : s.discountHidden}</Badge>
+      </button>
+      <button type="button" className="row-menu" onClick={() => setEditing(discount)} aria-label={s.discountEdit} title={s.discountEdit}><Icon name="edit" size={15} /></button>
+      <button type="button" className="row-menu" onClick={() => { void remove(discount); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>
+    </div>)}</div> : <EmptyState title={s.discountEmpty} text={s.discountEmptyText} />}
+    {editing && <FormModal title={editing === "new" ? s.discountAdd : s.discountEdit} subtitle={s.discountsTitle} submitLabel={t.common.save} onClose={() => setEditing(null)}
+      initial={{ name: editing === "new" ? "" : editing.name, percent: editing === "new" ? "" : String(editing.percent) }}
+      fields={[
+        { key: "name", label: s.discountName, required: true, placeholder: s.discountNamePlaceholder },
+        { key: "percent", label: s.discountPercent, type: "number", required: true, min: 1 },
+      ]}
+      validate={(values) => ({ percent: Number(values.percent) >= 1 && Number(values.percent) <= 100 && Number.isInteger(Number(values.percent)) ? "" : s.discountErrPercent })}
+      onSubmit={(values) => {
+        const row = { name: values.name.trim(), percent: Number(values.percent) };
+        return save(() => editing === "new" ? supabase.from("discounts").insert({ ...row, school_id: school.id }) : supabase.from("discounts").update(row).eq("id", editing.id), s.discountSaved);
+      }} />}
   </Panel>;
 }
