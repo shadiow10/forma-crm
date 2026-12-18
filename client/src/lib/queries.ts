@@ -26,7 +26,7 @@ export type Discount = { id: number; name: string; percent: number | null; amoun
 export type Balance = { enrollment_id: number; total: number; paid: number; balance: number; months_due: number | null };
 // status (0036): a payment is never erased; an edit or a deletion is kept in its history.
 export type PaymentStatus = "ok" | "edited" | "deleted";
-export type PaymentChange = { action: "edited" | "deleted"; at: string; amount?: number; paid_on?: string; method?: string };
+export type PaymentChange = { action: "edited" | "deleted"; at: string; amount?: number; paid_on?: string; method?: string; reason?: string | null }; // reason: 0053
 // proof_path: the transfer slip or cheque scan (0040); created_at: when it was recorded (0042).
 export type Payment = { id: number; enrollment_id: number; amount: number; paid_on: string; method: string; created_at: string; month_no: number | null; status: PaymentStatus; changed_at: string | null; history: PaymentChange[]; proof_path?: string | null; recorded_by_name?: string | null; recorded_by_role?: Role | null };
 export type AttendanceStat = { group_id: number; student_id: number; sessions: number; present: number; late: number; absent: number; excused: number };

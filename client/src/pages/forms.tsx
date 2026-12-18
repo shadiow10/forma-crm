@@ -83,7 +83,7 @@ export function StudentForm({ student, onClose, onSaved }: { student?: Student; 
 export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onClose: () => void }) {
   const t = useAppT();
   const e = t.enrollForm;
-  const { school, courses, groups, students, groupStudentIds, save, money, discounts } = useData();
+  const { school, courses, groups, students, groupStudentIds, save, money, discounts, isDirector } = useData();
   const offered = discounts.filter((discount) => discount.active);
   if (!courses.length) {
     return <Drawer title={e.title} eyebrow={e.subject} onClose={onClose}>
@@ -93,11 +93,13 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
   // Only groups with a seat left: a full group takes no one else.
   const groupsOf = (courseId: string) => groups.filter((group) => String(group.course_id) === courseId && group.status !== "Annulé" && groupStudentIds(group.id).length < group.capacity);
   const firstCourse = String(courses[0].id);
-  // Everyone picks a discount from the list the director keeps in Settings; nobody types a price.
-  const priceOf = (values: Record<string, string>) => discountedPrice(courses.find((item) => String(item.id) === values.course)?.price ?? 0, offered.find((discount) => String(discount.id) === values.discount));
+  // The office picks a discount from the list the director keeps in Settings. Only the director may
+  // also type a price of their own (0053), which then replaces the discount.
+  const priceOf = (values: Record<string, string>) => customPrice(values, isDirector)
+    ?? discountedPrice(courses.find((item) => String(item.id) === values.course)?.price ?? 0, offered.find((discount) => String(discount.id) === values.discount));
   return <FormModal
     title={e.title} subtitle={e.subject} submitLabel={e.submit} onClose={onClose}
-    initial={{ student: String(studentId ?? students[0]?.id ?? ""), course: firstCourse, group: String(groupsOf(firstCourse)[0]?.id ?? ""), enrolled_on: todayISO(), discount: "", first_payment: "", method: "Espèces", notes: "" }}
+    initial={{ student: String(studentId ?? students[0]?.id ?? ""), course: firstCourse, group: String(groupsOf(firstCourse)[0]?.id ?? ""), enrolled_on: todayISO(), discount: "", custom_price: "", first_payment: "", method: "Espèces", notes: "" }}
     fields={(values) => {
       const course = courses.find((item) => String(item.id) === values.course);
       const monthly = course?.billing === "monthly";
@@ -107,6 +109,7 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
         { key: "group", label: t.common.group, type: "select", options: [{ value: "", label: e.noGroupYet }, ...groupsOf(values.course).map((group) => ({ value: String(group.id), label: groupLabel(group, t.v.day) }))] },
         { key: "enrolled_on", label: e.date, type: "date", required: true },
         { key: "discount", label: e.discount, type: "select", hint: e.priceIs(`${money(priceOf(values))}${monthly ? ` ${t.so.perMonth}` : ""}`), options: [{ value: "", label: e.noDiscount }, ...offered.map((discount) => ({ value: String(discount.id), label: `${discount.name} · ${offLabel(discount, money)}` }))] },
+        ...(isDirector ? [customPriceField(e)] : []),
         { key: "first_payment", label: monthly ? t.so.firstMonth : e.firstPayment, type: "number", placeholder: "0" },
         { key: "method", label: t.payments.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
         ...(Number(values.first_payment || 0) > 0 && needsProof(values.method) ? [proofField(t, values.method)] : []),
@@ -129,7 +132,7 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
         p_enrolled_on: values.enrolled_on, p_total: course.billing === "monthly" ? 0 : price, p_notes: values.notes,
         p_first_payment: Number(values.first_payment || 0), p_method: values.method,
         p_monthly_fee: course.billing === "monthly" ? price : null,
-        p_discount_id: values.discount ? Number(values.discount) : null,
+        p_discount_id: values.discount && customPrice(values, isDirector) === null ? Number(values.discount) : null,
         // Only sent with a proof, so a database without 0040 still takes cash enrollments.
         ...(proofPath ? { p_proof_path: proofPath } : {}),
       })), e.saved(student?.full_name ?? e.someone, course.name));
@@ -380,7 +383,7 @@ export function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enroll
   const t = useAppT();
   const e = t.enrollForm;
   const f = t.student;
-  const { balanceOf, money, save, discounts, courses } = useData();
+  const { balanceOf, money, save, discounts, courses, isDirector } = useData();
   const monthly = enrollment.monthly_fee != null;
   const { paid } = balanceOf(enrollment.id);
   const coursePrice = courses.find((course) => course.id === enrollment.course_id)?.price ?? 0;
@@ -388,20 +391,21 @@ export function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enroll
   // The active discounts, plus the one this enrolment already has even if it is hidden now.
   const choices = discounts.filter((discount) => discount.active || discount.id === enrollment.discount_id);
   // Keeping the discount keeps the price; another one sets it from the course price.
-  const priceOf = (values: Record<string, string>) => values.discount === String(enrollment.discount_id ?? "")
-    ? current : discountedPrice(coursePrice, choices.find((discount) => String(discount.id) === values.discount));
+  const priceOf = (values: Record<string, string>) => customPrice(values, isDirector) ?? (values.discount === String(enrollment.discount_id ?? "")
+    ? current : discountedPrice(coursePrice, choices.find((discount) => String(discount.id) === values.discount)));
   return <FormModal
     title={f.enrollEdit} subtitle={e.subject} submitLabel={t.common.save} onClose={onClose}
-    initial={{ enrolled_on: enrollment.enrolled_on, discount: String(enrollment.discount_id ?? ""), notes: enrollment.notes ?? "" }}
+    initial={{ enrolled_on: enrollment.enrolled_on, discount: String(enrollment.discount_id ?? ""), custom_price: "", notes: enrollment.notes ?? "" }}
     fields={(values) => [
       { key: "enrolled_on", label: e.date, type: "date", required: true },
       { key: "discount", label: e.discount, type: "select", hint: e.priceIs(money(priceOf(values))), options: [{ value: "", label: e.noDiscount }, ...choices.map((discount) => ({ value: String(discount.id), label: `${discount.name} · ${offLabel(discount, money)}` }))] },
+      ...(isDirector ? [customPriceField(e)] : []),
       { key: "notes", label: e.notes, type: "textarea", full: true, placeholder: e.notesPlaceholder },
     ]}
     // A fixed price below what is already paid would show a negative balance.
     validate={(values) => ({ discount: !monthly && priceOf(values) < paid ? f.enrollBelowPaid(money(paid)) : "" })}
     onSubmit={(values) => save(() => supabase.from("enrollments").update({
-      enrolled_on: values.enrolled_on, notes: text(values.notes), discount_id: values.discount ? Number(values.discount) : null,
+      enrolled_on: values.enrolled_on, notes: text(values.notes), discount_id: values.discount && customPrice(values, isDirector) === null ? Number(values.discount) : null,
       ...(monthly ? { monthly_fee: priceOf(values) } : { total: priceOf(values) }),
     }).eq("id", enrollment.id), f.enrollEdited)}
   />;
@@ -422,12 +426,35 @@ export function PaymentEditForm({ payment, onClose }: { payment: Payment; onClos
       { key: "amount", label: p.fAmount(school.currency), type: "number", required: true, min: 1 },
       { key: "paid_on", label: p.fDate, type: "date", required: true },
       { key: "method", label: p.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+      reasonField(p),
     ]}
     validate={(values) => ({
+      reason: reasonError(values.reason, p),
       amount: Number(values.amount) > max ? p.errTooMuch(money(max)) : "",
       // A transfer or a cheque needs its proof first (0040): "Add a proof" on the payment.
       method: needsProof(values.method) && !payment.proof_path ? p.correctProofFirst : "",
     })}
-    onSubmit={(values) => save(() => supabase.from("payments").update({ amount: Number(values.amount), paid_on: values.paid_on, method: values.method }).eq("id", payment.id), p.edited)}
+    onSubmit={(values) => save(() => supabase.from("payments").update({ amount: Number(values.amount), paid_on: values.paid_on, method: values.method, change_reason: values.reason.trim() }).eq("id", payment.id), p.edited)}
   />;
 }
+
+// Delete a payment (director): it stays in the history, marked Deleted, with the reason (0053).
+export function PaymentDeleteForm({ payment, onClose }: { payment: Payment; onClose: () => void }) {
+  const p = useAppT().payments;
+  const { money, save } = useData();
+  return <FormModal
+    title={p.deleteTitle(money(payment.amount))} subtitle={p.deleteText} submitLabel={p.deletePayment} onClose={onClose}
+    initial={{ reason: "" }}
+    fields={[reasonField(p)]}
+    validate={(values) => ({ reason: reasonError(values.reason, p) })}
+    onSubmit={(values) => save(() => supabase.from("payments").update({ status: "deleted", change_reason: values.reason.trim() }).eq("id", payment.id), p.deleted)}
+  />;
+}
+
+// The director's own price (0053): empty means the course price with the discount picked.
+const customPrice = (values: Record<string, string>, isDirector: boolean) => isDirector && (values.custom_price ?? "").trim() !== "" ? Math.max(0, Math.round(Number(values.custom_price))) : null;
+const customPriceField = (e: AppCopy["enrollForm"]): FieldDef => ({ key: "custom_price", label: e.customPrice, type: "number", min: 0, placeholder: e.customPricePlaceholder });
+
+// Every payment edit or deletion carries a reason, kept in its history (0053).
+const reasonField = (p: AppCopy["payments"]): FieldDef => ({ key: "reason", label: p.changeReason, type: "textarea", required: true, full: true, placeholder: p.changeReasonPlaceholder, hint: p.changeReasonHint });
+const reasonError = (reason: string | undefined, p: AppCopy["payments"]) => (reason ?? "").trim().length < 5 ? p.changeReasonShort : "";

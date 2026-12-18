@@ -63,15 +63,21 @@ assert.equal((await as("S", "update payments set amount = 1 returning id")).leng
 // A payment is never erased (0036): the director marks it deleted and it stays in the history.
 assert.ok(await fails("D", "delete from payments where amount = 1000"), "nobody erases a payment, not even the director");
 const before1000 = (await as("D", "select paid from enrollment_balances where enrollment_id = 3"))[0].paid;
-await as("D", "update payments set amount = 1200, method = 'Chèque' where amount = 1000");
+assert.ok(await fails("D", "update payments set amount = 1200 where amount = 1000"), "an edit needs a reason (0053)");
+assert.ok(await fails("D", "update payments set amount = 1200, change_reason = 'oups' where amount = 1000"), "of 5 characters at least");
+assert.ok(await fails("D", "update payments set amount = 99999999, change_reason = 'Erreur de saisie' where amount = 1000"), "an edit can't go above what is owed (0053)");
+await as("D", "update payments set amount = 1200, method = 'Chèque', change_reason = 'Erreur de saisie' where amount = 1000");
 const edited = (await as("D", "select status, changed_at, history from payments where amount = 1200"))[0];
 assert.equal(edited.status, "edited", "an edit marks the payment edited");
 assert.ok(edited.changed_at, "and dates it");
 assert.deepEqual([edited.history.length, edited.history[0].action, edited.history[0].amount, edited.history[0].method], [1, "edited", 1000, "Espèces"], "the old values are kept");
+assert.equal(edited.history[0].reason, "Erreur de saisie", "with the reason");
+assert.equal((await as("D", "select change_reason from payments where amount = 1200"))[0].change_reason, null, "the reason is not left on the row");
 assert.ok(await fails("D", "update payments set history = '[]' where amount = 1200"), "nobody rewrites the history");
 await as("D", "update payments set status = 'ok' where amount = 1200");
 assert.equal((await as("D", "select status from payments where amount = 1200"))[0].status, "edited", "the status cannot be reset by hand");
-await as("D", "update payments set status = 'deleted', amount = 5 where amount = 1200");
+assert.ok(await fails("D", "update payments set status = 'deleted' where amount = 1200"), "a deletion needs a reason too");
+await as("D", "update payments set status = 'deleted', amount = 5, change_reason = 'Paiement en double' where amount = 1200");
 const gone = (await as("D", "select status, amount, history from payments where history @> '[{\"action\": \"deleted\"}]'"))[0];
 assert.deepEqual([gone.status, gone.amount, gone.history.length], ["deleted", 1200, 2], "deleting keeps the row and its amount");
 assert.equal((await as("D", "select paid from enrollment_balances where enrollment_id = 3"))[0].paid, before1000 - 1000, "a deleted payment no longer counts");
@@ -145,8 +151,10 @@ assert.equal((await as("S", `update enrollments set status = 'En cours' where id
 assert.equal((await as("S", `update enrollments set discount_id = null, total = 45000 where id = ${discounted} returning id`)).length, 1, "secretary may switch back to the full price");
 await as("D", `update discounts set active = false where id = ${half}`);
 assert.ok(await fails("S", `select create_enrollment(1, 6, 1, null, '2026-09-20', 22500, '', 0, 'Espèces', null, null, ${half})`), "an inactive discount is no longer offered");
-assert.ok(await fails("D", "select create_enrollment(1, 6, 1, null, '2026-09-20', 12345, '', 0, 'Espèces')"), "the director types no price either");
+// 0053: the director, and only the director, may set a price of their own (with no discount).
+assert.ok(!(await fails("D", "select create_enrollment(1, 6, 1, null, '2026-09-20', 12345, '', 0, 'Espèces')")), "the director may type a price");
 const fixedOff = (await as("D", "insert into discounts (school_id, name, amount) values (1, 'Fratrie', 5000) returning id"))[0].id;
+assert.ok(await fails("D", `select create_enrollment(1, 6, 1, null, '2026-09-20', 12345, '', 0, 'Espèces', null, null, ${fixedOff})`), "but not with a discount that gives another price");
 assert.ok(!(await fails("S", `select create_enrollment(1, 6, 1, null, '2026-09-20', 40000, '', 0, 'Espèces', null, null, ${fixedOff})`)), "a fixed amount off gives the course price minus that amount");
 assert.ok(await fails("D", "insert into discounts (school_id, name, percent, amount) values (1, 'Les deux', 10, 1000)"), "a discount is a percentage or an amount, never both");
 const before = await count("D", "enrollments");
@@ -176,7 +184,7 @@ assert.ok(await fails("D", "update auth.users set encrypted_password = 'x' where
 // Activity log: written by triggers only, read by the director only.
 await db.exec(`update school_members set full_name = 'Sara Secrétaire' where user_id = '${U.S}'`);
 await as("S", "insert into payments (school_id, enrollment_id, amount, method) values (1, 3, 2500, 'Espèces')");
-await as("D", "update payments set status = 'deleted' where amount = 2500");
+await as("D", "update payments set status = 'deleted', change_reason = 'Paiement en double' where amount = 2500");
 const log = await as("D", "select actor_name, action, new_row->>'amount' amount from activity_log where actor is not null and table_name = 'payments' order by id");
 assert.deepEqual(log.slice(-2).map((r) => [r.action, r.actor_name]), [["INSERT", "Sara Secrétaire"], ["UPDATE", null]]);
 assert.equal(log.at(-2).amount, "2500");
@@ -246,7 +254,7 @@ assert.ok(await fails("D", "update payments set created_at = now() - interval '1
 assert.ok(await fails("D", "update students set id = 999 where id = 1"), "ids are fixed");
 assert.ok(await fails("S", "update enrollments set total = 0 where id = 3"), "secretaire cannot lower what a student owes");
 assert.equal((await as("S", "update enrollments set status = 'En cours' where id = 3 returning id")).length, 1, "secretaire still updates status");
-assert.ok(await fails("D", "update enrollments set total = total + 1 where id = 3"), "nobody types a price, the director included (0049)");
+assert.equal((await as("D", "update enrollments set total = total + 1 where id = 3 returning id")).length, 1, "the director may set a price of their own (0053)");
 assert.ok(!(await fails("T", `insert into attendance values (1, 5, 7, current_date, 'L') on conflict (group_id, student_id, session_date)
   do update set school_id = excluded.school_id, group_id = excluded.group_id, student_id = excluded.student_id, session_date = excluded.session_date, status = excluded.status`)), "attendance upsert (as the app sends it) still works");
 // A school keeps at least one director; swapping directors within one transaction is allowed.
@@ -603,7 +611,7 @@ console.log("field limits: ok");
   const enroll = (who, amount) => fails(who, `insert into enrollments (school_id, student_id, course_id, enrolled_on, status, total) values (1, ${studentId}, ${courseId}, current_date, 'Inscrit', ${amount})`);
   assert.ok(!(await enroll("S", price)), "secretaire enrolls at the course price");
   assert.ok(await enroll("S", price - 1000), "secretaire cannot type another price");
-  assert.ok(await enroll("D", price - 1000), "nor the director");
+  assert.ok(!(await enroll("D", price - 1000)), "the director can (0053)");
   assert.ok(await fails("S", `update courses set price = 1 where id = ${courseId}`), "secretaire cannot change a course price");
   assert.ok(!(await fails("S", `update courses set short_name = 'Court' where id = ${courseId}`)), "but still edits the rest of the course");
   assert.equal((await as("D", `update courses set price = ${price + 1000} where id = ${courseId} returning 1`)).length, 1, "the director changes the price");
@@ -676,27 +684,6 @@ console.log("field limits: ok");
   const [after] = (await db.query(`select recorded_by_name, recorded_by_role from payments where id = ${row.id}`)).rows;
   assert.deepEqual([after.recorded_by_name, after.recorded_by_role], ["Amina Secrétaire", "secretaire"], "the backfill finds the author in the activity log");
   console.log("payment author: ok");
-}
-
-// Correcting a payment (0043): the director, with a reason, never above what is owed, always tracked.
-{
-  await db.exec("set test.uid = ''");
-  const [{ id: enrollmentId, total }] = (await db.query("select e.id, e.total from enrollments e where e.school_id = 1 and e.monthly_fee is null and e.total > 30000 order by e.id limit 1")).rows;
-  const [{ id: paymentId }] = await as("S", `insert into payments (school_id, enrollment_id, amount, method) values (1, ${enrollmentId}, 2000, 'Espèces') returning id`);
-  const correct = (who, amount, method, reason) => fails(who, `select public.correct_payment(${paymentId}, ${amount}, current_date, '${method}', '${reason}')`);
-  assert.ok(await correct("S", 20000, "Espèces", "2 000 saisi au lieu de 20 000"), "the secretary cannot correct a payment");
-  assert.ok(await correct("D", 20000, "Espèces", ""), "a correction needs its reason");
-  assert.ok(await correct("D", 2000, "Espèces", "Rien à changer ici"), "a correction changes something");
-  assert.ok(await correct("D", 20000, "Chèque", "Payé par chèque en fait"), "a cheque needs its proof first");
-  assert.ok(await correct("D", total * 2, "Espèces", "Montant beaucoup trop grand"), "never more than the enrollment owes");
-  assert.ok(!(await correct("D", 20000, "Espèces", "2 000 saisi au lieu de 20 000")), "the director corrects it with a reason");
-  const [fix] = await as("S", `select old_amount, new_amount, reason from payment_corrections where payment_id = ${paymentId}`);
-  assert.deepEqual([fix.old_amount, fix.new_amount, fix.reason], [2000, 20000, "2 000 saisi au lieu de 20 000"], "the correction is kept, readable by the office");
-  const [after] = (await db.query(`select amount, recorded_by from payments where id = ${paymentId}`)).rows;
-  assert.deepEqual([after.amount, after.recorded_by], [20000, U.S], "same payment (same receipt), new amount, author unchanged");
-  assert.ok(await fails("D", `insert into payment_corrections (school_id, payment_id, old_amount, new_amount, old_paid_on, new_paid_on, old_method, new_method, reason) values (1, ${paymentId}, 1, 2, current_date, current_date, 'Espèces', 'Espèces', 'faux historique')`), "nobody writes the history directly");
-  assert.equal((await as("T", "select count(*)::int n from payment_corrections"))[0].n, 0, "a teacher does not read corrections");
-  console.log("payment corrections: ok");
 }
 
 // Records kept (0044): what holds history is cancelled or archived, not wiped; every change is logged.

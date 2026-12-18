@@ -8,7 +8,7 @@ import type { Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { Badge, Button, COLORS, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, formatDateTime, todayISO } from "../ui";
 import { payRate } from "./Catalog";
-import { METHODS, MultiPaymentForm, PaymentEditForm, PaymentForm, ProofDialog } from "./forms";
+import { METHODS, MultiPaymentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, ProofDialog } from "./forms";
 import { openFile, proofFilesOf, removeFiles } from "../lib/files";
 
 export const receiptNumber = (payment: Payment) => `R-${payment.paid_on.slice(0, 4)}-${String(payment.id).padStart(6, "0")}`;
@@ -37,6 +37,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
   const [tab, setTab] = useState<"history" | "unpaid" | "monthly" | "teachers">(isSoutien ? "monthly" : "history");
   const [recording, setRecording] = useState<{ enrollmentId?: number } | null>(null);
   const [editing, setEditing] = useState<Payment | null>(null);
+  const [removing, setRemoving] = useState<Payment | null>(null);
   const [receipt, setReceipt] = usePrintReceipt(); // payment ids printed on one sheet
   const [multi, setMulti] = useState(false);
   const [method, setMethod] = useState("Tous");
@@ -104,10 +105,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
       p.csvTeachers,
       ...payRows.map((row) => [row.teacher.full_name, row.groups.map((group) => group.name).join(", "), t.teachers.payModes[row.mode], row.hours, row.students, payRate(row.teacher, money, t), row.amount]),
     ]);
-  const remove = async (id: number, amount: number) => {
-    const sure = await ask({ title: p.deleteTitle(money(amount)), danger: true, confirmLabel: t.common.del, text: p.deleteText });
-    if (sure) await save(() => supabase.from("payments").update({ status: "deleted" }).eq("id", id), p.deleted);
-  };
+
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
   // Each tab's list shows 15 rows at a time.
   const moreHistory = useShowMore(filtered);
@@ -156,7 +154,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
             {payment.proof_path && <Button variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(t.student.docMissing); }}>{p.viewProof}</Button>}
             {canEdit && enrollment && <Button variant="outline" icon="upload" onClick={() => setProofFor({ payment, studentId: enrollment.student_id })}>{payment.proof_path ? p.changeProof : p.addProof}</Button>}
             {isDirector && <Button variant="outline" icon="edit" onClick={() => setEditing(payment)}>{p.editPayment}</Button>}
-            {isDirector && <Button variant="danger" icon="trash" onClick={() => remove(payment.id, payment.amount)}>{p.deletePayment}</Button>}
+            {isDirector && <Button variant="danger" icon="trash" onClick={() => setRemoving(payment)}>{p.deletePayment}</Button>}
           </>} />)}</RecordList>
         {moreHistory.button}
         {!filtered.length && <p className="table-empty">{p.emptyHistory}</p>}
@@ -188,6 +186,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
       <p className="form-hint table-note"><Icon name="lock" size={13} /> {isDirector ? p.hintDirector : p.hintOther}</p>
     </Panel>
     {editing && <PaymentEditForm payment={editing} onClose={() => setEditing(null)} />}
+    {removing && <PaymentDeleteForm payment={removing} onClose={() => setRemoving(null)} />}
     {recording && <PaymentForm enrollmentId={recording.enrollmentId} onClose={() => setRecording(null)} />}
     {multi && <MultiPaymentForm onClose={() => setMulti(false)} onPaid={(ids) => setReceipt(ids)} />}
     {receipt && <Receipt paymentIds={receipt} />}
@@ -253,7 +252,9 @@ export function PaymentStatusBadge({ payment }: { payment: Payment }) {
 // "Edited on 12 Dec (was 30 000 DA)" or "Deleted on 14 Dec".
 export function paymentChangeNote(payment: Payment, p: AppCopy["payments"], money: (amount: number) => string) {
   const date = formatDate(payment.changed_at);
-  if (payment.status === "deleted") return p.deletedOn(date);
+  const last = (payment.history ?? []).at(-1);
+  const reason = last?.reason ? ` · ${p.reasonNote(last.reason)}` : ""; // 0053: the reason of the last change
+  if (payment.status === "deleted") return p.deletedOn(date) + reason;
   const lastEdit = [...(payment.history ?? [])].reverse().find((change) => change.action === "edited");
-  return p.editedOn(date, money(lastEdit?.amount ?? payment.amount));
+  return p.editedOn(date, money(lastEdit?.amount ?? payment.amount)) + reason;
 }

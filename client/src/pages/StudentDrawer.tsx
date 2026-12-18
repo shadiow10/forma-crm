@@ -7,7 +7,7 @@ import { offLabel } from "../lib/discounts";
 import { Drawer, ShowMore } from "../appUI";
 import { StudentComplaints } from "./Complaints";
 import { Badge, Button, EmptyState, Icon, formatDate, formatDateTime, initials, statusTone } from "../ui";
-import { EnrollmentEditForm, EnrollmentForm, PaymentEditForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
+import { EnrollmentEditForm, EnrollmentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
 import { PaymentStatusBadge, Receipt, paymentChangeNote, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
 import { BUCKET, looksLikeItsType, openFile, studentFiles } from "../lib/files";
@@ -26,6 +26,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const [payFor, setPayFor] = useState<number>();
   const [editEnrollment, setEditEnrollment] = useState<Enrollment | null>(null);
   const [editPayment, setEditPayment] = useState<Payment | null>(null);
+  const [removePayment, setRemovePayment] = useState<Payment | null>(null);
   const [editNote, setEditNote] = useState<{ id: number; body: string } | null>(null);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [note, setNote] = useState("");
@@ -92,10 +93,8 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       return supabase.from("group_students").delete().eq("group_id", enrollment.group_id).eq("student_id", student.id);
     }, f.enrollDeleted);
   };
-  const deletePayment = async (payment: Payment) => {
-    if (blocked() || !(await ask({ title: t.payments.deleteTitle(money(payment.amount)), text: t.payments.deleteText, confirmLabel: t.common.del, danger: true }))) return;
-    await save(() => supabase.from("payments").update({ status: "deleted" }).eq("id", payment.id), t.payments.deleted);
-  };
+  // The reason is asked in PaymentDeleteForm (0053).
+  const deletePayment = (payment: Payment) => { if (!blocked()) setRemovePayment(payment); };
   const saveNote = async () => {
     if (!editNote?.body.trim() || blocked()) return;
     const { error } = await supabase.from("student_notes").update({ body: editNote.body.trim() }).eq("id", editNote.id);
@@ -203,7 +202,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
         {payment.proof_path && payment.status !== "deleted" && <Button small variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(f.docMissing); }}>{t.payments.viewProof}</Button>}
         {canEdit && payment.status !== "deleted" && <Button small variant="outline" icon="upload" onClick={() => setProofFor(payment)}>{payment.proof_path ? t.payments.changeProof : t.payments.addProof}</Button>}
         {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => setEditPayment(payment)} aria-label={t.payments.editTitle} title={t.payments.editTitle}><Icon name="edit" size={15} /></button>}
-        {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => { void deletePayment(payment); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
+        {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => deletePayment(payment)} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyPayments} text={f.emptyPaymentsText} />}
     </div>
 
@@ -231,6 +230,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
     {form === "pay" && <PaymentForm enrollmentId={payFor} onClose={() => setForm(null)} />}
     {editEnrollment && <EnrollmentEditForm enrollment={editEnrollment} onClose={() => setEditEnrollment(null)} />}
     {editPayment && <PaymentEditForm payment={editPayment} onClose={() => setEditPayment(null)} />}
+    {removePayment && <PaymentDeleteForm payment={removePayment} onClose={() => setRemovePayment(null)} />}
     {receipt && <Receipt paymentIds={receipt} />}
     {proofFor && <ProofDialog payment={proofFor} studentId={student.id} onClose={() => setProofFor(null)} />}
     {card && <StudentCardDialog student={student} onClose={closeCard} onPickPhoto={(file) => { void uploadPhoto(file); }} busy={uploading} />}
