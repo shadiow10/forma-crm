@@ -8,7 +8,7 @@ import type { Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { Badge, Button, COLORS, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, todayISO } from "../ui";
 import { payRate } from "./Catalog";
-import { METHODS, MultiPaymentForm, PaymentForm } from "./forms";
+import { METHODS, MultiPaymentForm, PaymentEditForm, PaymentForm } from "./forms";
 
 export const receiptNumber = (payment: Payment) => `R-${payment.paid_on.slice(0, 4)}-${String(payment.id).padStart(6, "0")}`;
 
@@ -33,6 +33,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
   // An école de soutien opens on this month's fees: that is the question at the desk.
   const [tab, setTab] = useState<"history" | "unpaid" | "monthly" | "teachers">(isSoutien ? "monthly" : "history");
   const [recording, setRecording] = useState<{ enrollmentId?: number } | null>(null);
+  const [editing, setEditing] = useState<Payment | null>(null);
   const [receipt, setReceipt] = usePrintReceipt(); // payment ids printed on one sheet
   const [multi, setMulti] = useState(false);
   const [method, setMethod] = useState("Tous");
@@ -148,6 +149,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
           extra={<strong className="money-ok">{money(payment.amount)}</strong>}
           actions={<>
             <Button variant="outline" icon="print" onClick={() => setReceipt([payment.id])}>{p.printReceipt}</Button>
+            {isDirector && <Button variant="outline" icon="edit" onClick={() => setEditing(payment)}>{p.editPayment}</Button>}
             {isDirector && <Button variant="danger" icon="trash" onClick={() => remove(payment.id, payment.amount)}>{p.deletePayment}</Button>}
           </>} />)}</RecordList>
         {moreHistory.button}
@@ -179,6 +181,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
         actions={<Button variant="outline" icon="wallet" onClick={() => setRecording({ enrollmentId: row.enrollment.id })}>{p.collect}</Button>} />)}</RecordList>{moreUnpaid.button}</> : <EmptyState title={search ? p.emptySearch : p.allPaid} text={search ? p.emptySearchText : p.allPaidText} />}
       <p className="form-hint table-note"><Icon name="lock" size={13} /> {isDirector ? p.hintDirector : p.hintOther}</p>
     </Panel>
+    {editing && <PaymentEditForm payment={editing} onClose={() => setEditing(null)} />}
     {recording && <PaymentForm enrollmentId={recording.enrollmentId} onClose={() => setRecording(null)} />}
     {multi && <MultiPaymentForm onClose={() => setMulti(false)} onPaid={(ids) => setReceipt(ids)} />}
     {receipt && <Receipt paymentIds={receipt} />}

@@ -2776,6 +2776,37 @@ tbody tr:hover {
   color: var(--muted);
   font-size: 10px;
 }
+.note-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.note-row-actions {
+  display: flex;
+  gap: 2px;
+}
+.note-row-actions .row-menu {
+  color: var(--muted);
+}
+.note-row .drawer-note-footer {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.registration-card-head > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.registration-card-head .row-menu {
+  align-self: center;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.registration-card-head .row-menu:hover,
+.note-row-actions .row-menu:hover {
+  color: var(--deep);
+  background: rgba(var(--umber-rgb), 0.08);
+}
 .note-row p {
   margin: 4px 0 0;
   color: var(--ink-2);

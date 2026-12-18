@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { label as labelOf, useAppT } from "../appCopy";
 import { friendlyError, useData } from "../data";
-import type { EnrollmentStatus } from "../lib/queries";
+import type { Enrollment, EnrollmentStatus, Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { Drawer, ShowMore } from "../appUI";
 import { Badge, Button, EmptyState, Icon, formatDate, initials, statusTone } from "../ui";
-import { EnrollmentForm, PaymentForm, StudentForm } from "./forms";
+import { EnrollmentEditForm, EnrollmentForm, PaymentEditForm, PaymentForm, StudentForm } from "./forms";
 import { Receipt, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
 
@@ -38,6 +38,9 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const student = studentById.get(studentId);
   const [form, setForm] = useState<"edit" | "enroll" | "pay" | null>(null);
   const [payFor, setPayFor] = useState<number>();
+  const [editEnrollment, setEditEnrollment] = useState<Enrollment | null>(null);
+  const [editPayment, setEditPayment] = useState<Payment | null>(null);
+  const [editNote, setEditNote] = useState<{ id: number; body: string } | null>(null);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [note, setNote] = useState("");
@@ -129,6 +132,35 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
     if (await save(() => supabase.from("students").update({ photo_path: null }).eq("id", student.id), t.simple.photoRemoved)) await supabase.storage.from(BUCKET).remove([old]);
     setUploading(false);
   };
+  // An enrolment goes with its payments (the database cascades) and the student's seat in its group.
+  const deleteEnrollment = async (enrollment: Enrollment) => {
+    const count = payments.filter((payment) => payment.enrollment_id === enrollment.id).length;
+    if (blocked() || !(await ask({ title: f.enrollDeleteTitle(courseName(enrollment.course_id)), text: f.enrollDeleteText(count), confirmLabel: t.common.del, danger: true }))) return;
+    const stillInGroup = enrollment.group_id !== null && summary.enrollments.some((other) => other.id !== enrollment.id && other.group_id === enrollment.group_id);
+    await save(async () => {
+      const removed = await supabase.from("enrollments").delete().eq("id", enrollment.id);
+      if (removed.error || enrollment.group_id === null || stillInGroup) return removed;
+      return supabase.from("group_students").delete().eq("group_id", enrollment.group_id).eq("student_id", student.id);
+    }, f.enrollDeleted);
+  };
+  const deletePayment = async (payment: Payment) => {
+    if (blocked() || !(await ask({ title: t.payments.deleteTitle(money(payment.amount)), text: t.payments.deleteText, confirmLabel: t.common.del, danger: true }))) return;
+    await save(() => supabase.from("payments").delete().eq("id", payment.id), t.payments.deleted);
+  };
+  const saveNote = async () => {
+    if (!editNote?.body.trim() || blocked()) return;
+    const { error } = await supabase.from("student_notes").update({ body: editNote.body.trim() }).eq("id", editNote.id);
+    if (error) return notify(friendlyError(error, t.errors));
+    setEditNote(null);
+    notify(f.noteEdited);
+    void loadExtras();
+  };
+  const deleteNote = async (id: number) => {
+    if (blocked() || !(await ask({ title: f.noteDeleteTitle, confirmLabel: t.common.del, danger: true }))) return;
+    const { error } = await supabase.from("student_notes").delete().eq("id", id);
+    notify(error ? friendlyError(error, t.errors) : f.noteDeleted);
+    void loadExtras();
+  };
   const deleteStudent = async () => {
     const sure = await ask({ title: f.deleteTitle(student.full_name), danger: true, confirmLabel: f.deleteConfirm, text: f.deleteText });
     if (!sure) return;
@@ -181,6 +213,8 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
             <select className="compact-select" aria-label={f.statusLabel} value={enrollment.status} onChange={(event) => save(() => supabase.from("enrollments").update({ status: event.target.value }).eq("id", enrollment.id), f.statusSaved)}>
               {STATUSES.map((status) => <option key={status} value={status}>{labelOf(t.v.status, status)}</option>)}
             </select>
+            <button type="button" className="row-menu" onClick={() => setEditEnrollment(enrollment)} aria-label={f.enrollEdit} title={f.enrollEdit}><Icon name="edit" size={15} /></button>
+            {isDirector && <button type="button" className="row-menu" onClick={() => { void deleteEnrollment(enrollment); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
           </div>
           <div className="registration-meta">
             <span>{f.enrolledOn} <strong>{formatDate(enrollment.enrolled_on)}</strong></span>
@@ -200,6 +234,8 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       {studentPayments.length ? <ShowMore items={studentPayments}>{(list) => <div className="document-list">{list.map((payment) => <div className="document-row" key={payment.id}>
         <span className="document-icon"><Icon name="wallet" size={16} /></span>
         <div><strong>{money(payment.amount)}</strong><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}</span></div>
+        {isDirector && <button type="button" className="row-menu" onClick={() => setEditPayment(payment)} aria-label={t.payments.editTitle} title={t.payments.editTitle}><Icon name="edit" size={15} /></button>}
+        {isDirector && <button type="button" className="row-menu" onClick={() => { void deletePayment(payment); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyPayments} text={f.emptyPaymentsText} />}
     </div>
 
@@ -223,13 +259,24 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       <h4>{f.notes}</h4>
       <textarea className="field textarea" value={note} onChange={(event) => setNote(event.target.value)} placeholder={f.notePlaceholder} />
       <div className="drawer-note-footer"><span>{f.noteVisible}</span><Button icon="check" disabled={!note.trim()} onClick={addNote}>{f.addNote}</Button></div>
-      <ShowMore items={notes}>{(list) => list.map((item) => <div className="note-row" key={item.id}><span>{formatDate(item.created_at)}</span><p>{item.body}</p></div>)}</ShowMore>
+      <ShowMore items={notes}>{(list) => list.map((item) => <div className="note-row" key={item.id}>
+        <div className="note-row-head"><span>{formatDate(item.created_at)}</span>{editNote?.id !== item.id && <span className="note-row-actions">
+          <button type="button" className="row-menu" onClick={() => setEditNote({ id: item.id, body: item.body })} aria-label={t.common.edit} title={t.common.edit}><Icon name="edit" size={14} /></button>
+          <button type="button" className="row-menu" onClick={() => { void deleteNote(item.id); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={14} /></button>
+        </span>}</div>
+        {editNote?.id === item.id ? <>
+          <textarea className="field textarea" value={editNote.body} onChange={(event) => setEditNote({ id: item.id, body: event.target.value })} aria-label={t.common.edit} />
+          <div className="drawer-note-footer"><Button variant="outline" onClick={() => setEditNote(null)}>{t.common.cancel}</Button><Button icon="check" disabled={!editNote.body.trim()} onClick={() => { void saveNote(); }}>{f.noteSave}</Button></div>
+        </> : <p>{item.body}</p>}
+      </div>)}</ShowMore>
     </div>
 
   </Drawer>
     {form === "edit" && <StudentForm student={student} onClose={() => setForm(null)} />}
     {form === "enroll" && <EnrollmentForm studentId={student.id} onClose={() => setForm(null)} />}
     {form === "pay" && <PaymentForm enrollmentId={payFor} onClose={() => setForm(null)} />}
+    {editEnrollment && <EnrollmentEditForm enrollment={editEnrollment} onClose={() => setEditEnrollment(null)} />}
+    {editPayment && <PaymentEditForm payment={editPayment} onClose={() => setEditPayment(null)} />}
     {receipt && <Receipt paymentIds={receipt} />}
     {card && <StudentCardDialog student={student} onClose={closeCard} onPickPhoto={(file) => { void uploadPhoto(file); }} busy={uploading} />}
   </>;

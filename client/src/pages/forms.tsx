@@ -1,6 +1,6 @@
 import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
-import type { Group, Student } from "../lib/queries";
+import type { Enrollment, Group, Payment, Student } from "../lib/queries";
 import { roomClashes, sameRoom } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal } from "../appUI";
@@ -285,5 +285,54 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
         group ? g.savedEdit : g.savedNew(row.name),
       );
     }}
+  />;
+}
+
+// Edit an enrolment: date, notes and, for the director only (the database refuses anyone else),
+// the amount. The group is changed from the Groups page, which also moves the student's seat.
+export function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enrollment; onClose: () => void }) {
+  const t = useAppT();
+  const e = t.enrollForm;
+  const f = t.student;
+  const { school, isDirector, balanceOf, money, save } = useData();
+  const monthly = enrollment.monthly_fee != null;
+  const { paid } = balanceOf(enrollment.id);
+  return <FormModal
+    title={f.enrollEdit} subtitle={e.subject} submitLabel={t.common.save} onClose={onClose}
+    initial={{ enrolled_on: enrollment.enrolled_on, amount: String(monthly ? enrollment.monthly_fee : enrollment.total), notes: enrollment.notes ?? "" }}
+    fields={[
+      { key: "enrolled_on", label: e.date, type: "date", required: true },
+      ...(isDirector ? [{ key: "amount", label: monthly ? t.so.fMonthlyFee(school.currency) : e.price, type: "number" as const, required: true, min: monthly ? 1 : 0 }] : []),
+      { key: "notes", label: e.notes, type: "textarea", full: true, placeholder: e.notesPlaceholder },
+    ]}
+    validate={(values) => ({
+      // A fixed price below what is already paid would show a negative balance.
+      amount: isDirector && !monthly && Number(values.amount) < paid ? f.enrollBelowPaid(money(paid)) : "",
+    })}
+    onSubmit={(values) => save(() => supabase.from("enrollments").update({
+      enrolled_on: values.enrolled_on, notes: text(values.notes),
+      ...(isDirector ? (monthly ? { monthly_fee: Number(values.amount) } : { total: Number(values.amount) }) : {}),
+    }).eq("id", enrollment.id), f.enrollEdited)}
+  />;
+}
+
+// Edit a payment: amount, date and method. Only the director can (the database refuses the secretary).
+export function PaymentEditForm({ payment, onClose }: { payment: Payment; onClose: () => void }) {
+  const t = useAppT();
+  const p = t.payments;
+  const { school, enrollments, balanceOf, money, save } = useData();
+  const enrollment = enrollments.find((item) => item.id === payment.enrollment_id);
+  // What this payment may grow to: its own amount plus what is still owed. Monthly: one month ahead too.
+  const max = payment.amount + balanceOf(payment.enrollment_id).balance + (enrollment?.monthly_fee ?? 0);
+  return <FormModal
+    title={p.editTitle} subtitle={p.formSubject} submitLabel={t.common.save} onClose={onClose}
+    initial={{ amount: String(payment.amount), paid_on: payment.paid_on, method: payment.method }}
+    fields={[
+      { key: "amount", label: p.fAmount(school.currency), type: "number", required: true, min: 1 },
+      { key: "paid_on", label: p.fDate, type: "date", required: true },
+      { key: "method", label: p.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+    ]}
+    validate={(values) => ({ amount: Number(values.amount) > max ? p.errTooMuch(money(max)) : "" })}
+    onSubmit={(values) => save(() => supabase.from("payments").update({ amount: Number(values.amount), paid_on: values.paid_on, method: values.method }).eq("id", payment.id), p.edited)}
   />;
 }
