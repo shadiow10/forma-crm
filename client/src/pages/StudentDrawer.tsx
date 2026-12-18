@@ -126,6 +126,12 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
     }
   };
 
+  // A student with payments is archived, never deleted (0044): their receipts must stay.
+  const archiveStudent = async (archive: boolean) => {
+    if (archive && !(await ask({ title: f.archiveTitle(student.full_name), confirmLabel: f.archive, text: f.archiveText }))) return;
+    await save(() => supabase.rpc("archive_student", { p_student_id: student.id, p_archive: archive }), archive ? f.archived(student.full_name) : f.restored(student.full_name));
+  };
+
   return <>
     <Drawer title={student.full_name} eyebrow={f.drawer} onClose={onClose} full>
     <div className="profile-hero">
@@ -136,8 +142,11 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       </label>
       {student.photo_path && <button type="button" className="photo-remove" onClick={() => { void removePhoto(); }} disabled={uploading} title={t.simple.removePhoto} aria-label={t.simple.removePhoto}><Icon name="trash" size={13} /></button>}
       <div><h2>{student.full_name}</h2><div className="profile-subline"><span>{student.phone}</span><Badge tone={statusTone(summary.status)} dot>{labelOf(t.v.status, summary.status)}</Badge></div></div>
-      <div className="action-stack"><Button variant="outline" icon="edit" onClick={() => setForm("edit")}>{t.common.edit}</Button><Button variant="soft" icon="print" onClick={() => setCard(true)}>{f.card}</Button>{isDirector && <Button variant="danger" icon="trash" onClick={deleteStudent}>{t.common.del}</Button>}</div>
+      <div className="action-stack"><Button variant="outline" icon="edit" onClick={() => setForm("edit")}>{t.common.edit}</Button><Button variant="soft" icon="print" onClick={() => setCard(true)}>{f.card}</Button>{isDirector && (student.archived_at ? <Button variant="soft" icon="check" onClick={() => { void archiveStudent(false); }}>{f.restore}</Button>
+        : studentPayments.length ? <Button variant="outline" icon="lock" onClick={() => { void archiveStudent(true); }}>{f.archive}</Button>
+        : <Button variant="danger" icon="trash" onClick={deleteStudent}>{t.common.del}</Button>)}</div>
     </div>
+    {student.archived_at && <div className="archived-banner"><Icon name="lock" size={15} />{f.archivedBanner(formatDateTime(student.archived_at), student.archived_by_name ?? "")}</div>}
 
     <div className="profile-summary-grid">
       <div><span>{f.attendance}</span><strong>{summary.attendance === null ? "—" : `${summary.attendance}%`}</strong><small>{summary.attendance === null ? f.noSession : f.sessionsNote}</small></div>
@@ -208,7 +217,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
         <div><strong>{labelOf(t.v.docType, doc.type)}</strong><span>{doc.file_path.split("/").pop()?.replace(/^\d+-/, "")}{f.addedOn(formatDate(doc.created_at))}</span></div>
         <button className="badge-button" onClick={() => setDocStatus(doc)} title={f.changeStatus}><Badge tone={doc.status === "Validé" ? "success" : "warning"}>{labelOf(t.v.status, doc.status)}</Badge></button>
         <button className="text-button" onClick={() => openDocument(doc)}>{f.view}</button>
-        <button className="row-menu" onClick={() => deleteDocument(doc)} aria-label={t.common.del}><Icon name="trash" size={15} /></button>
+        {isDirector && <button className="row-menu" onClick={() => deleteDocument(doc)} aria-label={t.common.del}><Icon name="trash" size={15} /></button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyDocuments} text={f.emptyDocumentsText} />}
     </div>
 

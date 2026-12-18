@@ -11903,3 +11903,16 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   font-size: 12px;
   font-style: italic;
 }
+
+/* An archived student's drawer (0044): their records stay, read under this notice. */
+.archived-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--warning-soft, #fff7e6);
+  color: var(--warning-text, #8a5a00);
+  font-size: 13px;
+}

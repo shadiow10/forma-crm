@@ -17,7 +17,7 @@ const matches = (query: string, ...values: (string | null | undefined)[]) => val
 export function Students({ openStudent }: { openStudent: (id: number) => void }) {
   const t = useAppT();
   const s = t.students;
-  const { students, courses, summaryOf, money, groupById, teachers, school, save, ask, notify, blocked, isSoutien } = useData();
+  const { students, archivedStudents, courses, summaryOf, money, groupById, teachers, school, save, ask, notify, blocked, isSoutien } = useData();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("Tous");
   const [course, setCourse] = useState("Toutes");
@@ -39,13 +39,16 @@ export function Students({ openStudent }: { openStudent: (id: number) => void })
     await save(() => supabase.from("students").insert(found.students.map((student) => ({ ...student, school_id: school.id }))), s.imported(found.students.length));
   };
 
+  const [showArchived, setShowArchived] = useState(false);
   const rows = students.map((student) => ({ student, summary: summaryOf(student.id) }));
+  // Archived students (0044) are listed only on request; the counts above stay on active students.
+  const listed = showArchived ? archivedStudents.map((student) => ({ student, summary: summaryOf(student.id) })) : rows;
   const courseName = (id?: number) => courses.find((item) => item.id === id)?.name ?? "—";
   const teacherOf = (groupId: number | null | undefined) => {
     const group = groupId ? groupById.get(groupId) : undefined;
     return teachers.find((teacher) => teacher.id === group?.teacher_id)?.full_name;
   };
-  const filtered = rows.filter(({ student, summary }) =>
+  const filtered = listed.filter(({ student, summary }) =>
     matches(query, student.full_name, student.email, student.phone, courseName(summary.latest?.course_id))
     && (status === "Tous" || summary.status === status)
     && (course === "Toutes" || summary.enrollments.some((enrollment) => String(enrollment.course_id) === course))
@@ -67,7 +70,7 @@ export function Students({ openStudent }: { openStudent: (id: number) => void })
     {scanning && <CardScanner onClose={() => setScanning(false)} onFound={(id) => {
       setScanning(false);
       // A card from this school whose student was deleted since: say so rather than open nothing.
-      if (students.some((student) => student.id === id)) openStudent(id); else notify(t.student.scanUnknown);
+      if ([...students, ...archivedStudents].some((student) => student.id === id)) openStudent(id); else notify(t.student.scanUnknown);
     }} />}
     <div className="metrics-grid metrics-grid-4">
       <MetricCard label={s.total} value={String(students.length)} note={s.inDirectory} icon="users" accent={COLORS.teal} />
@@ -83,13 +86,14 @@ export function Students({ openStudent }: { openStudent: (id: number) => void })
           {isSoutien && <select className="select" aria-label={t.so.fLevel} value={level} onChange={(event) => setLevel(event.target.value)}>{levelOptions(t.so.noLevel).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>}
         </div>
         <div className="tabs choice-row" role="group" aria-label={t.common.status}>{STATUS_FILTERS.map((item) => <button type="button" key={item} className={status === item ? "active" : ""} aria-pressed={status === item} onClick={() => setStatus(item)}>{item === "Tous" ? t.common.all : labelOf(t.v.status, item)}</button>)}</div>
+        {(archivedStudents.length > 0 || showArchived) && <button type="button" className="text-button" aria-pressed={showArchived} onClick={() => setShowArchived(!showArchived)}><Icon name="lock" size={14} /> {showArchived ? t.student.hideArchived : t.student.showArchived(archivedStudents.length)}</button>}
         <button className="text-button" onClick={exportList}><Icon name="download" size={14} /> {t.common.export}</button>
       </div>
       {/* One line per student (task list): a click opens a small preview, and from there the full record. */}
       <div className="student-rows" role="list" aria-label={s.title}>{more.visible.map(({ student, summary }) => <StudentRow key={student.id} student={student} summary={summary}
         course={courseName(summary.latest?.course_id)} teacher={teacherOf(summary.latest?.group_id) ?? s.toAssign} onOpen={() => setPreview(student.id)} />)}</div>
       {more.button}
-      {!filtered.length && <p className="table-empty">{students.length ? s.emptyFiltered : s.empty}</p>}
+      {!filtered.length && <p className="table-empty">{listed.length ? s.emptyFiltered : s.empty}</p>}
       <div className="table-footer"><span>{s.shown(more.visible.length, filtered.length)}</span></div>
     </Panel>
     {creating && <StudentForm onClose={() => setCreating(false)} onSaved={openStudent} />}

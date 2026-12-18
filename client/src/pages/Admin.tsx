@@ -570,13 +570,13 @@ function UserSettings({ userId }: { userId: string }) {
 type LogRow = { id: number; at: string; actor: string | null; actor_name: string | null; table_name: string; action: "INSERT" | "UPDATE" | "DELETE"; old_row: Record<string, any> | null; new_row: Record<string, any> | null; changed: string[] | null };
 // The log keeps no personal details, only the names of the fields that changed (see migration 0012),
 // so names are resolved against the live data and fall back once the record is gone.
-const LOG_KINDS = ["", "payments", "enrollments", "students", "school_members"];
-const LOG_ICONS: Record<string, IconName> = { payments: "wallet", enrollments: "enrol", students: "graduation", school_members: "lock" };
+const LOG_KINDS = ["", "payments", "enrollments", "students", "school_members", "courses", "course_discounts", "teachers", "groups", "group_students", "attendance", "rooms", "student_documents", "student_notes"];
+const LOG_ICONS: Record<string, IconName> = { payments: "wallet", enrollments: "enrol", students: "graduation", school_members: "lock", courses: "book", course_discounts: "wallet", teachers: "teacher", groups: "users", group_students: "users", attendance: "check", rooms: "door", student_documents: "file", student_notes: "edit" };
 
 function ActivityLog() {
   const t = useAppT();
   const s = t.settings;
-  const { studentById, enrollments, courses, members, money, notify } = useData();
+  const { studentById, enrollments, courses, teachers, groupById, members, money, notify } = useData();
   const changedFields = (changed: string[] | null) =>
     changed?.length ? ` (${changed.map((field) => s.fields[field] ?? field).join(", ")})` : "";
   const [kind, setKind] = useState("");
@@ -616,9 +616,20 @@ function ActivityLog() {
     }
     if (table_name === "students") {
       const student = studentName(data.id);
+      if (action === "UPDATE" && !old!.archived_at !== !data.archived_at) return data.archived_at ? s.logArchived(student) : s.logRestored(student);
       if (action === "INSERT") return s.logStudentIn(student);
       if (action === "DELETE") return s.logStudentOut(student);
       return s.logStudentEdit(student, changedFields(changed));
+    }
+    if (table_name !== "school_members") {
+      // Personal details are not in the log (0044): a teacher is named from the current list.
+      const name = table_name === "courses" || table_name === "groups" || table_name === "rooms" ? data.name
+        : table_name === "course_discounts" ? `« ${data.label} » (${courses.find((course) => course.id === data.course_id)?.name ?? s.someCourse})`
+        : table_name === "teachers" ? teachers.find((teacher) => teacher.id === data.id)?.full_name ?? ""
+        : table_name === "group_students" ? `${studentName(data.student_id)} · ${groupById.get(data.group_id)?.name ?? ""}`
+        : table_name === "attendance" ? `${studentName(data.student_id)} · ${data.session_date ? formatDate(data.session_date) : ""}${data.status ? ` (${t.attendance.labels[data.status] ?? data.status})` : ""}`
+        : studentName(data.student_id);
+      return s.logGeneric(action, s.logThing[table_name] ?? table_name, name ?? "", action === "UPDATE" ? changedFields(changed) : "");
     }
     const who = memberName(data.user_id);
     const roleName = (role: string) => t.roles[role as Role] ?? role;

@@ -87,9 +87,11 @@ export function friendlyError(error: { code?: string; message: string }, e: AppC
   if (error.code === "CL001") return e.studentLimit; // 0027: the school reached its student limit
   if (error.code === "CL002") return e.groupFull; // 0029: the group has no seat left
   if (error.code === "CL007") return e.proofMissing; // 0040: a transfer or cheque needs its proof
+  if (error.code === "CL008") return e.proofUpload; // the proof file could not be uploaded
   if (error.code === "CL009") return e.proofReason; // 0041: a proof change needs its reason
-    if (error.code === "CL008") return e.proofUpload;
-  if (error.code === "CL010") return e.overpaid; // 0043: a correction above what the enrollment owes // the proof file could not be uploaded
+  if (error.code === "CL010") return e.overpaid; // 0043: a correction above what the enrollment owes
+  if (error.code === "CL011") return e.groupHasAttendance; // 0044: a group with attendance is cancelled, not deleted
+  if (error.code === "CL012") return e.studentHasPayments; // 0044: a student with payments is archived, not deleted
   if (error.code === "CL006") return e.attendanceWindow; // 0037: a teacher's register, today and the 7 days before
   if (/fetch|network/i.test(error.message)) return e.network;
   // Raw Postgres messages name tables, columns and constraints. Dev console only: in production the
@@ -179,6 +181,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
       ...data,
       courseDiscounts: data.courseDiscounts ?? [], // a copy cached before 0039 has none
       paymentCorrections: data.paymentCorrections ?? [],
+      archivedStudents: data.archivedStudents ?? [],
       me: member,
       syncing,
       subscription,
@@ -202,7 +205,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
         setNotice(success);
         return true;
       },
-      studentById: new Map(data.students.map((student) => [student.id, student])),
+      studentById: new Map([...data.students, ...(data.archivedStudents ?? [])].map((student) => [student.id, student])),
       groupById: new Map(data.groups.map((group) => [group.id, group])),
       summaryOf,
       balanceOf,

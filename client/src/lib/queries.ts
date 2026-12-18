@@ -11,7 +11,8 @@ export type Course = { id: number; name: string; short_name: string; duration: s
 export type Teacher = { id: number; full_name: string; subject: string | null; phone: string | null; email: string | null; hourly_rate: number | null; monthly_salary: number | null; pay_mode: PayMode | null; per_student_rate: number | null; contract: string; color: string };
 export type PayMode = "hour" | "month" | "student";
 export type Group = { id: number; name: string; course_id: number | null; teacher_id: number | null; room: string | null; days: string[]; start_time: string | null; end_time: string | null; capacity: number; status: "Ouvert" | "Complet" | "Annulé"; color: string; level: string | null };
-export type Student = { id: number; full_name: string; phone: string; email: string | null; address: string | null; dob: string | null; source: string | null; created_at: string; level: string | null; filiere: string | null; parent_name: string | null; parent_phone: string | null; last_name: string | null; first_name: string | null; photo_path: string | null };
+export type Student = { id: number; full_name: string; phone: string; email: string | null; address: string | null; dob: string | null; source: string | null; created_at: string; level: string | null; filiere: string | null; parent_name: string | null; parent_phone: string | null; last_name: string | null; first_name: string | null; photo_path: string | null; archived_at?: string | null; archived_by_name?: string | null };
+// archived_at: set by the director's « Archiver » (0044); an archived student keeps their payments and receipts.
 export type GroupStudent = { group_id: number; student_id: number };
 export type Enrollment = { id: number; student_id: number; course_id: number; group_id: number | null; enrolled_on: string; status: EnrollmentStatus; total: number; notes: string | null; monthly_fee: number | null; ends_on: string | null };
 // total: for a monthly enrollment, what is owed so far (monthly_fee × months_due).
@@ -46,6 +47,7 @@ export type SchoolData = {
   rooms: Room[];
   courseDiscounts: CourseDiscount[];
   paymentCorrections: PaymentCorrection[];
+  archivedStudents: Student[];
   members: MemberRow[];
 };
 
@@ -82,7 +84,7 @@ export async function fetchAll<T>(build: () => any, order: string[]): Promise<T[
 // ponytail: whole school in memory; move lists to server-side paging when a school passes ~10k students.
 export async function loadSchoolData(client: SupabaseClient, schoolId: number): Promise<SchoolData> {
   const from = (table: string, columns: string) => () => client.from(table).select(columns).eq("school_id", schoolId);
-  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts, proofs, recorders, paymentCorrections] = await Promise.all([
+  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts, proofs, recorders, paymentCorrections, archived] = await Promise.all([
     // On its own (0035): a database that does not have the column yet still opens the school.
     client.from("schools").select("colors").eq("id", schoolId).single().then(({ data, error }) => (error ? undefined : (data as { colors: string | null }).colors)),
     client.from("schools").select("id, name, slug, currency, phone, email, address, is_demo, paid_until, billing, kind, sessions_per_month, student_limit, logo_path, delete_after").eq("id", schoolId).single().then(({ data, error }) => {
@@ -110,7 +112,11 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
     fetchAll<{ id: number; recorded_by_name: string | null; recorded_by_role: Role | null }>(() => client.from("payments").select("id, recorded_by_name, recorded_by_role").eq("school_id", schoolId), ["id"]).catch(() => []),
     // Corrections (0043), oldest first; none for a teacher, or before that migration.
     fetchAll<PaymentCorrection>(from("payment_corrections", "id, payment_id, old_amount, new_amount, old_paid_on, new_paid_on, old_method, new_method, reason, corrected_by_name, corrected_at"), ["corrected_at", "id"]).catch(() => [] as PaymentCorrection[]),
+    // Archived students (0044); none before that migration.
+    fetchAll<{ id: number; archived_at: string; archived_by_name: string | null }>(() => client.from("students").select("id, archived_at, archived_by_name").eq("school_id", schoolId).not("archived_at", "is", null), ["id"]).catch(() => []),
   ]);
+  const archivedOf = new Map(archived.map((row) => [row.id, row]));
+  const withArchive = students.map((student) => ({ ...student, archived_at: archivedOf.get(student.id)?.archived_at ?? null, archived_by_name: archivedOf.get(student.id)?.archived_by_name ?? null }));
   const recorderOf = new Map(recorders.map((row) => [row.id, row]));
   const proofOf = new Map(proofs.map((row) => [row.id, row.proof_path]));
   const rates = new Map(pay.map((row) => [row.teacher_id, row]));
@@ -118,7 +124,9 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
   // every page that shows "Total" reads it from here.
   const owed = new Map(balances.map((row) => [row.enrollment_id, row.total]));
   return {
-    school: { ...school, colors }, courses, groups, students, groupStudents, balances, attendanceStats,
+    school: { ...school, colors }, courses, groups, groupStudents,
+    // Lists, counts and forms see only active students; an archived one is still found by id.
+    students: withArchive.filter((student) => !student.archived_at), archivedStudents: withArchive.filter((student) => student.archived_at), balances, attendanceStats,
     payments: payments.map((payment) => ({ ...payment, proof_path: proofOf.get(payment.id) ?? null,
       recorded_by_name: recorderOf.get(payment.id)?.recorded_by_name ?? null, recorded_by_role: recorderOf.get(payment.id)?.recorded_by_role ?? null })), groupSessions, members, rooms, courseDiscounts, paymentCorrections,
     enrollments: enrollments.map((enrollment) => (enrollment.monthly_fee === null ? enrollment : { ...enrollment, total: owed.get(enrollment.id) ?? enrollment.monthly_fee })),

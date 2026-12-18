@@ -152,6 +152,8 @@ for (const column of ["full_name", "phone", "email", "address", "dob"]) {
 assert.deepEqual(studentLog.changed, ["address", "phone"], "the log still names which details changed");
 assert.equal(studentLog.new_row.stage, "encours", "non-identifying columns keep their value");
 
+// A student with payments is archived, not deleted (0044): clear the payments first.
+await as("D", "delete from payments where enrollment_id in (select id from enrollments where student_id = 1)");
 await as("D", "delete from students where id = 1");
 const deletedLog = (await as("D", "select old_row, changed from activity_log where table_name = 'students' and action = 'DELETE' order by id desc limit 1"))[0];
 assert.equal(deletedLog.old_row.full_name, undefined, "a deleted student leaves no name behind");
@@ -650,4 +652,61 @@ console.log("field limits: ok");
   assert.ok(await fails("D", `insert into payment_corrections (school_id, payment_id, old_amount, new_amount, old_paid_on, new_paid_on, old_method, new_method, reason) values (1, ${paymentId}, 1, 2, current_date, current_date, 'Espèces', 'Espèces', 'faux historique')`), "nobody writes the history directly");
   assert.equal((await as("T", "select count(*)::int n from payment_corrections"))[0].n, 0, "a teacher does not read corrections");
   console.log("payment corrections: ok");
+}
+
+// Records kept (0044): what holds history is cancelled or archived, not wiped; every change is logged.
+{
+  await db.exec("set test.uid = ''");
+  // 1. Groups: only the director deletes one, and never once it has attendance.
+  const [{ id: heldGroup }] = (await db.query("select group_id id from attendance where school_id = 1 limit 1")).rows;
+  assert.ok(await fails("D", `delete from groups where id = ${heldGroup}`), "a group with attendance is cancelled, not deleted");
+  const [{ id: emptyGroup }] = await as("S", "insert into groups (school_id, name, course_id, capacity) values (1, 'Groupe vide', (select min(id) from courses where school_id = 1), 10) returning id");
+  assert.equal((await as("S", `delete from groups where id = ${emptyGroup} returning id`)).length, 0, "the secretary cannot delete a group");
+  assert.equal((await as("D", `delete from groups where id = ${emptyGroup} returning id`)).length, 1, "the director deletes a group with no attendance");
+
+  // 2. Students: one with payments is archived, not deleted; only the director archives.
+  const [{ id: payer }] = (await db.query("select e.student_id id from payments p join enrollments e on e.id = p.enrollment_id where p.school_id = 1 limit 1")).rows;
+  assert.ok(await fails("D", `delete from students where id = ${payer}`), "a student with payments cannot be deleted");
+  assert.ok(await fails("D", `update students set archived_at = now() where id = ${payer}`), "archiving goes through archive_student only");
+  assert.ok(await fails("S", `select public.archive_student(${payer}, true)`), "the secretary cannot archive");
+  await db.exec(`update school_members set full_name = 'Karim Directeur' where user_id = '${U.D}'`);
+  await as("D", `select public.archive_student(${payer}, true)`);
+  const [archived] = (await db.query(`select archived_at, archived_by_name from students where id = ${payer}`)).rows;
+  assert.ok(archived.archived_at, "the archive says when");
+  assert.equal(archived.archived_by_name, "Karim Directeur", "and by whom");
+  assert.equal((await db.query(`select count(*)::int n from enrollments where student_id = ${payer} and status in ('Inscrit', 'En cours')`)).rows[0].n, 0, "running enrollments stop");
+  assert.equal((await db.query(`select count(*)::int n from group_students where student_id = ${payer}`)).rows[0].n, 0, "the student leaves their groups");
+  assert.ok((await db.query(`select count(*)::int n from payments p join enrollments e on e.id = p.enrollment_id where e.student_id = ${payer}`)).rows[0].n > 0, "payments are kept");
+  await as("D", `select public.archive_student(${payer}, false)`);
+  assert.equal((await db.query(`select archived_at from students where id = ${payer}`)).rows[0].archived_at, null, "the director restores the student");
+  const archiveLogs = await as("D", `select old_row, new_row, changed from activity_log where table_name = 'students' and action = 'UPDATE' order by id desc limit 2`);
+  assert.ok(archiveLogs[0].old_row.archived_at && !archiveLogs[0].new_row.archived_at, "restoring is logged with its before and after");
+  assert.ok(!archiveLogs[1].old_row.archived_at && archiveLogs[1].new_row.archived_at, "and so is archiving");
+
+  // 3. Documents: only the director deletes one; a file still in use stays in storage for the secretary.
+  const [{ id: docStudent }] = (await db.query("select min(id) id from students where school_id = 1")).rows;
+  const [{ id: docId }] = await as("S", `insert into student_documents (school_id, student_id, type, file_path) values (1, ${docStudent}, 'CIN', '1/${docStudent}/cin.pdf') returning id`);
+  await db.exec(`insert into storage.objects (bucket_id, name) values ('student-documents', '1/${docStudent}/cin.pdf'), ('student-documents', '1/${docStudent}/loose.pdf')`);
+  assert.equal((await as("S", `delete from student_documents where id = ${docId} returning id`)).length, 0, "the secretary cannot delete a document");
+  assert.equal((await as("S", `delete from storage.objects where name = '1/${docStudent}/cin.pdf' returning id`)).length, 0, "nor its file while it is in use");
+  assert.equal((await as("S", `delete from storage.objects where name = '1/${docStudent}/loose.pdf' returning id`)).length, 1, "an unused file (a failed save) can still be cleaned up");
+  assert.equal((await as("D", `delete from student_documents where id = ${docId} returning id`)).length, 1, "the director deletes a document");
+  assert.equal((await as("D", `delete from storage.objects where name = '1/${docStudent}/cin.pdf' returning id`)).length, 1, "and its file");
+  assert.ok((await as("D", `select 1 from activity_log where table_name = 'student_documents' and action = 'DELETE'`)).length, "the deletion is logged");
+
+  // 4. Notes: added and read, never edited or deleted.
+  const [{ id: noteId }] = await as("S", `insert into student_notes (school_id, student_id, body) values (1, ${docStudent}, 'Appel des parents') returning id`);
+  assert.equal((await as("D", `update student_notes set body = 'Changé' where id = ${noteId} returning id`)).length, 0, "a note cannot be edited, even by the director");
+  assert.equal((await as("D", `delete from student_notes where id = ${noteId} returning id`)).length, 0, "nor deleted");
+
+  // 5. Activity log: catalogue, groups and attendance changes are logged, without a teacher's personal details.
+  await as("D", "update courses set name = name || ' ' where id = (select min(id) from courses where school_id = 1)");
+  await as("D", "update teachers set phone = '0555 11 22 33' where id = (select min(id) from teachers where school_id = 1)");
+  const teacherLog = (await as("D", "select old_row, new_row, changed from activity_log where table_name = 'teachers' order by id desc limit 1"))[0];
+  assert.deepEqual(teacherLog.changed, ["phone"], "the log names the changed field");
+  assert.equal(teacherLog.new_row.phone, undefined, "but keeps no teacher phone");
+  for (const table of ["courses", "groups", "student_notes"]) {
+    assert.ok((await as("D", `select 1 from activity_log where table_name = '${table}' limit 1`)).length, `${table} changes are logged`);
+  }
+  console.log("records kept: ok");
 }
