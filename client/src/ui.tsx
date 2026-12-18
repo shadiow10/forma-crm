@@ -167,6 +167,7 @@ export type FieldDef = {
   full?: boolean;
   min?: number;
   max?: number;
+  disabled?: boolean; // shown, not editable, and not checked
 };
 
 // Light or dark, remembered per browser. The dark rules only cover the public site and the

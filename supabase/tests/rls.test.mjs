@@ -532,3 +532,27 @@ for (const [sql, why] of [
 assert.equal((await as("D", "update teachers set full_name = 'Aït-Ahmed Zoé', phone = '+213 661 20 38 11', email = 'zoe@ecole.dz' where id = 1 returning 1")).length, 1, "accepts a well-formed teacher");
 assert.equal((await as("D", `update students set full_name = 'محفوظ جلال', phone = '021 12 34 56' where id = ${someStudent} returning 1`)).length, 1, "accepts an Arabic name and a landline");
 console.log("field limits: ok");
+
+// Course discounts (0039): the office enrolls at the course price or an open discount, nothing else.
+{
+  const [{ id: courseId, price }] = (await db.query("select id, price from courses where school_id = 1 and billing = 'total' order by id limit 1")).rows;
+  const studentId = (await db.query("select min(id) id from students where school_id = 1")).rows[0].id;
+  const enroll = (who, amount) => fails(who, `insert into enrollments (school_id, student_id, course_id, enrolled_on, status, total) values (1, ${studentId}, ${courseId}, current_date, 'Inscrit', ${amount})`);
+  assert.ok(!(await enroll("S", price)), "secretaire enrolls at the course price");
+  assert.ok(await enroll("S", price - 1000), "secretaire cannot type another price");
+  assert.ok(!(await enroll("D", price - 1000)), "the director can");
+  assert.ok(await fails("S", `insert into course_discounts (school_id, course_id, label, percent) values (1, ${courseId}, 'Copain', 90)`), "secretaire cannot open a discount");
+  assert.ok(!(await fails("D", `insert into course_discounts (school_id, course_id, label, percent) values (1, ${courseId}, 'Nouvel an', 50)`)), "the director opens one");
+  assert.ok(await fails("D", `insert into course_discounts (school_id, course_id, label, percent) values (1, ${courseId}, 'Trop', 150)`), "a discount is 1 to 100 %");
+  assert.equal((await as("S", "select count(*)::int n from course_discounts")).at(0).n, 1, "secretaire reads the discounts");
+  assert.equal((await as("T", "select count(*)::int n from course_discounts")).at(0).n, 0, "a teacher does not");
+  assert.equal(await count("D2", "course_discounts"), 0, "another school does not");
+  const half = Math.round(price * 50 / 100);
+  assert.ok(!(await enroll("S", half)), "secretaire enrolls at the open discount");
+  assert.ok(!(await fails("D", `update course_discounts set active = false where course_id = ${courseId}`)), "the director closes it");
+  assert.ok(await enroll("S", half), "a closed discount is no longer allowed");
+  assert.ok(await fails("S", `update courses set price = 1 where id = ${courseId}`), "secretaire cannot change a course price");
+  assert.ok(!(await fails("S", `update courses set short_name = 'Court' where id = ${courseId}`)), "but still edits the rest of the course");
+  assert.equal((await as("D", `update courses set price = ${price + 1000} where id = ${courseId} returning 1`)).length, 1, "the director changes the price");
+  console.log("course discounts: ok");
+}

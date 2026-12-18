@@ -21,6 +21,8 @@ export type AttendanceStat = { group_id: number; student_id: number; sessions: n
 // One row per day a group met, from the registers taken. Teacher pay counts these, so a cancelled
 // session (no register) earns nothing — the same rule that already decides what a pupil owes.
 export type GroupSession = { group_id: number; session_date: string };
+// A discount the director opens on a course (0039): the secretary may enroll at that price.
+export type CourseDiscount = { id: number; course_id: number; label: string; percent: number; active: boolean };
 export type Room = { id: number; name: string; capacity: number | null };
 export type MemberRow = { user_id: string; role: Role; full_name: string | null; email: string | null; teacher_id: number | null };
 
@@ -37,6 +39,7 @@ export type SchoolData = {
   attendanceStats: AttendanceStat[];
   groupSessions: GroupSession[];
   rooms: Room[];
+  courseDiscounts: CourseDiscount[];
   members: MemberRow[];
 };
 
@@ -73,7 +76,7 @@ export async function fetchAll<T>(build: () => any, order: string[]): Promise<T[
 // ponytail: whole school in memory; move lists to server-side paging when a school passes ~10k students.
 export async function loadSchoolData(client: SupabaseClient, schoolId: number): Promise<SchoolData> {
   const from = (table: string, columns: string) => () => client.from(table).select(columns).eq("school_id", schoolId);
-  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms] = await Promise.all([
+  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts] = await Promise.all([
     // On its own (0035): a database that does not have the column yet still opens the school.
     client.from("schools").select("colors").eq("id", schoolId).single().then(({ data, error }) => (error ? undefined : (data as { colors: string | null }).colors)),
     client.from("schools").select("id, name, slug, currency, phone, email, address, is_demo, paid_until, billing, kind, sessions_per_month, student_limit, logo_path, delete_after").eq("id", schoolId).single().then(({ data, error }) => {
@@ -93,13 +96,15 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
     fetchAll<GroupSession>(from("group_sessions", "group_id, session_date"), ["group_id", "session_date"]),
     fetchAll<MemberRow>(from("school_members", "user_id, role, full_name, email, teacher_id"), ["created_at", "user_id"]),
     fetchAll<Room>(from("rooms", "id, name, capacity"), ["name", "id"]),
+    // On its own like colors: a database without 0039 yet still opens the school, with no discounts.
+    fetchAll<CourseDiscount>(from("course_discounts", "id, course_id, label, percent, active"), ["percent", "id"]).catch(() => [] as CourseDiscount[]),
   ]);
   const rates = new Map(pay.map((row) => [row.teacher_id, row]));
   // A monthly enrollment stores no total: what it owes so far comes from the balance view, and
   // every page that shows "Total" reads it from here.
   const owed = new Map(balances.map((row) => [row.enrollment_id, row.total]));
   return {
-    school: { ...school, colors }, courses, groups, students, groupStudents, balances, payments, attendanceStats, groupSessions, members, rooms,
+    school: { ...school, colors }, courses, groups, students, groupStudents, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts,
     enrollments: enrollments.map((enrollment) => (enrollment.monthly_fee === null ? enrollment : { ...enrollment, total: owed.get(enrollment.id) ?? enrollment.monthly_fee })),
     teachers: teachers.map((teacher) => ({ ...teacher, hourly_rate: rates.get(teacher.id)?.hourly_rate ?? null, monthly_salary: rates.get(teacher.id)?.monthly_salary ?? null, pay_mode: rates.get(teacher.id)?.pay_mode ?? null, per_student_rate: rates.get(teacher.id)?.per_student_rate ?? null })),
   };

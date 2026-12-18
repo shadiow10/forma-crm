@@ -173,6 +173,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
     const blocked = () => { if (frozen) setNotice(data.school.is_demo ? t.errors.demo : data.school.delete_after ? t.errors.deleting : t.errors.frozen); return frozen; };
     return {
       ...data,
+      courseDiscounts: data.courseDiscounts ?? [], // a copy cached before 0039 has none
       me: member,
       syncing,
       subscription,

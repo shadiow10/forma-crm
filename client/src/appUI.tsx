@@ -72,6 +72,7 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
   const submit = async () => {
     const next: Record<string, string> = {};
     for (const field of visibleFields) {
+      if (field.disabled) continue;
       const value = String(values[field.key] ?? "").trim();
       if (field.required && !value) next[field.key] = t.common.required;
       else if (value) {
@@ -88,7 +89,7 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
   };
   const input = (field: FieldDef) => {
     const value = values[field.key] ?? "";
-    if (field.type === "select") return <select className="field" value={value} onChange={(event) => set(field.key, event.target.value)}>{(field.options ?? []).map((option) => <option key={optionValue(option)} value={optionValue(option)}>{optionLabel(option)}</option>)}</select>;
+    if (field.type === "select") return <select className="field" disabled={field.disabled} value={value} onChange={(event) => set(field.key, event.target.value)}>{(field.options ?? []).map((option) => <option key={optionValue(option)} value={optionValue(option)}>{optionLabel(option)}</option>)}</select>;
     if (field.type === "textarea") return <textarea className="field textarea" value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
     if (field.type === "days") {
       const selected = value ? value.split(",") : [];
@@ -102,7 +103,7 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
         <input type="checkbox" checked={selected.includes(optionValue(option))} onChange={() => toggle(optionValue(option))} />{optionLabel(option)}
       </label>)}</div>;
     }
-    return <input className="field" type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} step={field.type === "number" ? 1 : undefined}
+    return <input className="field" disabled={field.disabled} type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} step={field.type === "number" ? 1 : undefined}
       autoComplete={field.type === "tel" ? "tel" : field.type === "email" ? "email" : undefined} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
   };
   return <div className="drawer-layer" onClick={onClose}><div className="form-modal" role="dialog" aria-label={title} onClick={(event) => event.stopPropagation()}>

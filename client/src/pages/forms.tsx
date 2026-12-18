@@ -1,6 +1,7 @@
 import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
-import type { Group, Student } from "../lib/queries";
+import type { Course, Group, Student } from "../lib/queries";
+import { priceOptions } from "../lib/discounts";
 import { roomClashes, sameRoom } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal } from "../appUI";
@@ -68,7 +69,7 @@ export function StudentForm({ student, onClose, onSaved }: { student?: Student; 
 export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onClose: () => void }) {
   const t = useAppT();
   const e = t.enrollForm;
-  const { school, courses, groups, students, groupStudentIds, save, money } = useData();
+  const { school, courses, courseDiscounts, groups, students, groupStudentIds, save, money, isDirector } = useData();
   if (!courses.length) {
     return <Drawer title={e.title} eyebrow={e.subject} onClose={onClose}>
       <EmptyState title={e.noCourse} text={e.noCourseText} />
@@ -77,9 +78,17 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
   // Only groups with a seat left: a full group takes no one else.
   const groupsOf = (courseId: string) => groups.filter((group) => String(group.course_id) === courseId && group.status !== "Annulé" && groupStudentIds(group.id).length < group.capacity);
   const firstCourse = String(courses[0].id);
+  // The price is picked, not typed (0039): the course price or one of its open discounts. Only the
+  // director may also type another amount ("custom"). A choice left from another course falls back
+  // to the full price.
+  const choicesOf = (course: Course) => priceOptions(course, courseDiscounts);
+  const priceOf = (values: Record<string, string>, course: Course) => {
+    if (isDirector && values.price === "custom") return values.total ? Number(values.total) : course.price;
+    return choicesOf(course).find((option) => String(option.discount?.id ?? "full") === values.price)?.price ?? course.price;
+  };
   return <FormModal
     title={e.title} subtitle={e.subject} submitLabel={e.submit} onClose={onClose}
-    initial={{ student: String(studentId ?? students[0]?.id ?? ""), course: firstCourse, group: String(groupsOf(firstCourse)[0]?.id ?? ""), enrolled_on: todayISO(), total: "", first_payment: "", method: "Espèces", notes: "" }}
+    initial={{ student: String(studentId ?? students[0]?.id ?? ""), course: firstCourse, group: String(groupsOf(firstCourse)[0]?.id ?? ""), enrolled_on: todayISO(), price: "full", total: "", first_payment: "", method: "Espèces", notes: "" }}
     fields={(values) => {
       const course = courses.find((item) => String(item.id) === values.course);
       const monthly = course?.billing === "monthly";
@@ -88,9 +97,18 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
         { key: "course", label: t.common.course, type: "select", required: true, options: courses.map((item) => ({ value: String(item.id), label: `${item.name} · ${money(item.price)}${item.billing === "monthly" ? ` ${t.so.perMonth}` : ""}` })) },
         { key: "group", label: t.common.group, type: "select", options: [{ value: "", label: e.noGroupYet }, ...groupsOf(values.course).map((group) => ({ value: String(group.id), label: groupLabel(group, t.v.day) }))] },
         { key: "enrolled_on", label: e.date, type: "date", required: true },
-        monthly
-          ? { key: "total", label: t.so.fMonthlyFee(school.currency), type: "number", placeholder: t.so.monthlyFeePlaceholder(course.price) }
-          : { key: "total", label: e.price, type: "number", placeholder: course ? e.pricePlaceholder(course.price) : "" },
+        ...(course ? [{
+          key: "price", label: monthly ? t.so.fMonthlyFee(school.currency) : e.price, type: "select" as const,
+          options: [
+            ...choicesOf(course).map((option) => ({ value: String(option.discount?.id ?? "full"), label: option.discount ? e.discountOption(option.discount.label, option.discount.percent, money(option.price)) : e.fullPriceOption(money(option.price)) })),
+            ...(isDirector ? [{ value: "custom", label: e.customPrice }] : []),
+          ],
+        }] : []),
+        ...(course && isDirector && values.price === "custom"
+          ? [monthly
+              ? { key: "total", label: t.so.fMonthlyFee(school.currency), type: "number" as const, required: true, placeholder: t.so.monthlyFeePlaceholder(course.price) }
+              : { key: "total", label: e.customAmount, type: "number" as const, required: true, placeholder: e.pricePlaceholder(course.price) }]
+          : []),
         { key: "first_payment", label: monthly ? t.so.firstMonth : e.firstPayment, type: "number", placeholder: "0" },
         { key: "method", label: t.payments.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
         { key: "notes", label: e.notes, type: "textarea", full: true, placeholder: e.notesPlaceholder },
@@ -99,7 +117,7 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
     validate={(values) => {
       const course = courses.find((item) => String(item.id) === values.course);
       // Monthly: the first payment settles month 1, so it is capped at one month's fee.
-      const total = values.total ? Number(values.total) : course?.price ?? 0;
+      const total = course ? priceOf(values, course) : 0;
       return {
         student: values.student ? "" : e.errStudent,
         group: values.group && !groupsOf(values.course).some((group) => String(group.id) === values.group) ? e.errGroup : "",
@@ -109,7 +127,7 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
     onSubmit={(values) => {
       const course = courses.find((item) => String(item.id) === values.course)!;
       const student = students.find((item) => String(item.id) === (studentId ? String(studentId) : values.student));
-      const price = values.total ? Number(values.total) : course.price;
+      const price = priceOf(values, course);
       return save(() => supabase.rpc("create_enrollment", {
         p_school_id: school.id, p_student_id: Number(studentId ?? values.student), p_course_id: course.id, p_group_id: values.group ? Number(values.group) : null,
         p_enrolled_on: values.enrolled_on, p_total: course.billing === "monthly" ? 0 : price, p_notes: values.notes,

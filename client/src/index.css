@@ -11841,3 +11841,23 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   gap: 10px;
   margin-top: 16px;
 }
+
+/* Course discounts (0039): open discounts on a course card, and the director's list. */
+.course-discounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.discount-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.discount-row p {
+  margin: 0;
+}
+.field:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
