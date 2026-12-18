@@ -747,3 +747,27 @@ console.log("field limits: ok");
   assert.equal(log.new_row.subject, undefined, "the log keeps no free text");
   console.log("complaints: ok");
 }
+
+// Algiers days (0046): no function or default counts days in the server's UTC date.
+{
+  const utc = (await db.query(`select p.oid::regprocedure::text sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private') and p.prosrc ~* '\\mcurrent_date\\M'`)).rows.map((row) => row.sig);
+  assert.deepEqual(utc, [], "no function uses current_date (the UTC day)");
+  const defaults = (await db.query(`select column_default d from information_schema.columns where table_schema = 'public'
+    and ((table_name, column_name) in (('payments', 'paid_on'), ('enrollments', 'enrolled_on')))`)).rows.map((row) => row.d);
+  assert.ok(defaults.every((d) => d.includes("private.today()")), "payment and enrolment dates default to the Algiers day");
+  // Whatever the session's timezone, "today" is Algiers' today (UTC+1, no daylight saving).
+  for (const zone of ["UTC", "America/New_York", "Asia/Tokyo"]) {
+    await db.exec(`set timezone = '${zone}'`);
+    const [row] = (await db.query("select private.today() = (now() at time zone 'Africa/Algiers')::date same, private.today() = ((now() at time zone 'UTC') + interval '1 hour')::date plus_one")).rows;
+    assert.ok(row.same && row.plus_one, `private.today() is the Algiers day with the session in ${zone}`);
+  }
+  await db.exec("set timezone = 'Africa/Algiers'");
+  // A payment saved without a date gets the Algiers day.
+  const [{ id: enrollmentId }] = (await db.query("select min(id) id from enrollments where school_id = 1")).rows;
+  await db.exec("set test.uid = ''; set timezone = 'UTC'");
+  const [p] = (await db.query(`insert into payments (school_id, enrollment_id, amount, method) values (1, ${enrollmentId}, 100, 'Espèces') returning paid_on = private.today() ok`)).rows;
+  assert.ok(p.ok, "a payment saved without a date is dated in Algiers time");
+  await db.exec("set timezone = 'Africa/Algiers'");
+  console.log("algiers days: ok");
+}
