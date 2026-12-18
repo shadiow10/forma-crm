@@ -130,7 +130,9 @@ export const discountedPrice = (price: number, percent: number | undefined) => M
 // The day before the same date N months later: a 3-month group starting on 1 Oct ends on 31 Dec.
 export function addMonths(isoDate: string, months: number) {
   const [y, m, d] = isoDate.split("-").map(Number);
-  const end = new Date(Date.UTC(y, m - 1 + months, d - 1));
+  // Same day N months later, clamped to that month (31 Jan + 1 month → 28 Feb), then the day before.
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  const end = new Date(Date.UTC(y, m - 1 + months, Math.min(d, last) - 1));
   return end.toISOString().slice(0, 10);
 }
 
