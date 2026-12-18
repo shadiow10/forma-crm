@@ -50,16 +50,9 @@ function SubscriptionBanner({ onChoose }: { onChoose: () => void }) {
   const { subscription, isDirector, school, reload, notify } = useData();
   const copy = useAppT();
   const t = copy.banner;
-  // A scheduled deletion (0034) comes first: the date, and the director's way back.
+  // A scheduled deletion (0034) comes first. Only the Classtra team can cancel it (0040).
   if (school.delete_after) {
-    const cancel = async () => {
-      const { error } = await supabase.rpc("cancel_school_deletion", { p_school_id: school.id });
-      if (error) return notify(friendlyError(error, copy.errors));
-      await reload();
-      notify(copy.settings.deleteCancelled);
-    };
-    return <div className="demo-banner" role="alert"><Icon name="trash" size={15} /><span><strong>{t.deletingTitle}</strong> {t.deletingText(formatDate(school.delete_after, "long"))}{isDirector ? "" : t.renewTeam}</span>
-      {isDirector && <button className="text-button" onClick={cancel}>{t.cancelDeletion}</button>}</div>;
+    return <div className="demo-banner" role="alert"><Icon name="trash" size={15} /><span><strong>{t.deletingTitle}</strong> {t.deletingText(formatDate(school.delete_after, "long"))}</span></div>;
   }
   const renew = isDirector ? "" : t.renewTeam;
   // Choosing a plan only once one is needed: a free trial, or a subscription that has ended.
@@ -74,6 +67,34 @@ function SubscriptionBanner({ onChoose }: { onChoose: () => void }) {
   if (subscription.state === "frozen")
     return <div className="demo-banner" role="alert"><Icon name="lock" size={15} /><span><strong>{t.frozenTitle}</strong> {t.frozenText}{renew}</span>{choose}</div>;
   return null;
+}
+
+// Top right: who is signed in, and signing out (asked first: on a shared computer it is costly).
+function AccountMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) {
+  const t = useAppT();
+  const { ask } = useData();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => { if (!(event.target as Element).closest(".account-menu")) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
+  }, [open]);
+  const signOut = async () => {
+    setOpen(false);
+    if (await ask({ title: t.settings.signOutTitle, text: t.settings.signOutText, confirmLabel: t.common.signOut, icon: "logout", danger: true })) onSignOut();
+  };
+  return <div className="account-menu">
+    <button type="button" className="account-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title={t.settings.signedInAs(name)}>
+      <span className="account-avatar">{initials(name)}</span><span className="account-name">{name}</span><Icon name="chevronDown" size={14} />
+    </button>
+    {open && <div className="account-popover" role="menu">
+      <span className="account-who">{t.settings.signedInAs(name)}</span>
+      <button type="button" role="menuitem" className="settings-logout" onClick={signOut}><Icon name="logout" size={16} />{t.common.signOut}</button>
+    </div>}
+  </div>;
 }
 
 export default function App({ member, email, userId, onSignOut }: { member: Member; email: string; userId: string; onSignOut: () => void }) {
@@ -134,7 +155,7 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
       case "rooms": return <Rooms openGroup={setGroupId} />;
       case "analytics": return <Analytics />;
       case "certificates": return <Certificates />;
-      case "settings": return <Settings userId={userId} signedInAs={displayName} onSignOut={onSignOut} tab={settingsTab} />;
+      case "settings": return <Settings userId={userId} tab={settingsTab} />;
     }
   };
 
@@ -172,6 +193,7 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
             <input aria-label={t.common.searchLabel} placeholder={t.common.searchPlaceholder} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setSearch(""); if (event.key === "Enter" && results[0]) { results[0].open(); setSearch(""); } }} />
             {query.length >= 2 && <div className="search-results" role="listbox">{results.length ? results.map((result) => <button key={result.key} role="option" aria-selected={false} onClick={() => { result.open(); setSearch(""); }}><strong>{result.label}</strong><span>{result.hint}</span></button>) : <span className="search-empty">{t.common.noResult}</span>}</div>}
           </div>}
+          <AccountMenu name={displayName} onSignOut={onSignOut} />
         </div>
       </header>
       {school.is_demo

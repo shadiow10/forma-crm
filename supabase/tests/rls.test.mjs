@@ -260,7 +260,7 @@ assert.deepEqual((await db.query(`select relname from pg_class c join pg_namespa
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`)).rows, [], "a table without row security");
 assert.deepEqual((await db.query(`select tablename, policyname from pg_policies where schemaname = 'public' and 'anon' = any(roles)`)).rows, [], "a policy open to signed-out visitors");
 await db.exec(`grant all on all tables in schema public to anon;`); // worst case: anon has every table right Supabase could grant
-for (const table of [...tables, "activity_log", "teacher_pay", "student_notes", "student_documents", "teacher_documents", "discounts", "group_students", "invite_attempts", "orders"]) {
+for (const table of [...tables, "activity_log", "teacher_pay", "student_notes", "student_documents", "teacher_documents", "discounts", "school_requests", "group_students", "invite_attempts", "orders"]) {
   const rows = await (async () => {
     await db.exec(`reset role; set test.uid = ''; set role anon;`);
     try { return (await db.query(`select * from ${table}`)).rows.length; } catch { return 0; } finally { await db.exec("reset role"); }
@@ -511,16 +511,21 @@ assert.equal((await db.query("select count(*)::int n from schools")).rows[0].n, 
 assert.equal(await count("TR", `students where school_id = ${trialSchool}`), 1, "and its students are still there");
 assert.ok(!(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Élève Payé', '0661000003')`)), "writable again");
 
-// 0034: deleting a school. The director only, with the exact name; 30 days read-only, cancellable.
-assert.ok(await fails("D", `select public.request_school_deletion(${trialSchool}, 'École Essai')`), "another school's director cannot");
-await assert.rejects(as("TR", `select public.request_school_deletion(${trialSchool}, 'Mauvais nom')`), /ne correspond pas/, "the name must match");
-await as("TR", `select public.request_school_deletion(${trialSchool}, '  école essai ')`); // case and spaces do not matter
-assert.equal((await db.query(`select delete_after = current_date + 30 as in30 from schools where id = ${trialSchool}`)).rows[0].in30, true, "deletion is set 30 days ahead");
-assert.ok(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Pendant', '0661000004')`), "the school is read-only meanwhile");
-assert.equal(await count("TR", `students where school_id = ${trialSchool}`), 2, "but still readable");
-await as("TR", `select public.cancel_school_deletion(${trialSchool})`);
-assert.ok(!(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Après annulation', '0661000005')`)), "cancelling makes it writable again");
-await as("TR", `select public.request_school_deletion(${trialSchool}, 'École Essai')`);
+// 0034 + 0040: closing a school is a request to the Classtra team. The director asks; only the
+// team (dashboard, no signed-in user) schedules it, which makes the school read-only for 30 days.
+assert.ok(await fails("TR", `select public.request_school_deletion(${trialSchool}, 'École Essai')`), "the director can no longer delete the school");
+assert.ok(await fails("D", `insert into school_requests (school_id, kind) values (${trialSchool}, 'close_school')`), "another school's director cannot ask");
+const closing = (await as("TR", `insert into school_requests (school_id, kind) values (${trialSchool}, 'close_school') returning id`))[0].id;
+await as("TR", `insert into school_requests (school_id, kind) values (${trialSchool}, 'data_copy')`);
+assert.equal(await count("TR", "school_requests"), 2, "the director sees their requests");
+assert.equal(await count("D", "school_requests"), 0, "another director does not");
+assert.ok(await fails("TR", `update school_requests set status = 'fait' where id = ${closing}`), "the director cannot mark it done");
+assert.ok(!(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Pendant la demande', '0661000004')`)), "asking changes nothing yet");
+await db.exec(`set test.uid = ''; update school_requests set status = 'fait' where id = ${closing}`);
+assert.equal((await db.query(`select delete_after = current_date + 30 as in30 from schools where id = ${trialSchool}`)).rows[0].in30, true, "the team's yes sets the deletion 30 days ahead");
+assert.ok(await fails("TR", `insert into students (school_id, full_name, phone) values (${trialSchool}, 'Pendant', '0661000005')`), "the school is read-only meanwhile");
+assert.equal(await count("TR", `students where school_id = ${trialSchool}`), 3, "but still readable");
+assert.ok(await fails("TR", `select public.cancel_school_deletion(${trialSchool})`), "only the team can cancel");
 for (const fn of ["due_school_deletions()", `school_files(${trialSchool})`, `purge_school(${trialSchool})`])
   assert.ok(await fails("TR", `select * from public.${fn}`), `the app cannot call ${fn}`);
 

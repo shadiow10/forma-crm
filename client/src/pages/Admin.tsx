@@ -14,8 +14,6 @@ import type { SchoolColors as Colors } from "../lib/colors";
 import { EXTRA_PACKS, PLANS } from "../lib/plans";
 import type { PlanId } from "../lib/plans";
 import type { Discount, MemberRow } from "../lib/queries";
-import { fetchAll } from "../lib/queries";
-import { toCSV, zipFiles } from "../lib/zip";
 import { supabase } from "../lib/supabase";
 import { FormModal, ShowMore } from "../appUI";
 import { Badge, Button, COLORS, EmptyState, Icon, PageHeader, Panel, formatDate, initialsBadge, todayISO, variants } from "../ui";
@@ -113,21 +111,16 @@ export function Certificates() {
 
 // Logging out lives here, at the foot of the settings menu, for every role.
 export type SettingsTab = "school" | "users" | "activity";
-export function Settings({ userId, signedInAs, onSignOut, tab }: { userId: string; signedInAs: string; onSignOut: () => void; tab: SettingsTab }) {
+export function Settings({ userId, tab }: { userId: string; tab: SettingsTab }) {
   const t = useAppT();
   const s = t.settings;
-  const { isDirector, ask } = useData();
-  // Signing out on a shared computer by mistake is costly to undo: ask first.
-  const signOut = async () => { if (await ask({ title: s.signOutTitle, text: s.signOutText, confirmLabel: t.common.signOut, icon: "logout", danger: true })) onSignOut(); };
+  const { isDirector } = useData();
+  // Signing out moved to the account menu at the top right (App.tsx).
   // The three sections are chosen from the sidebar (task list); the language moved to the sidebar too.
   return <>
     <PageHeader eyebrow={s.eyebrow} title={s.title} description={s.description} />
     <div className="settings-layout">
-      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><Discounts /><StudentLimit /><DangerZone /></>) : null}
-        <div className="settings-account danger-zone panel">
-          <span>{s.signedInAs(signedInAs)}</span>
-          <button className="settings-logout" onClick={signOut}><Icon name="logout" size={16} />{t.common.signOut}</button>
-        </div>
+      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><Discounts /><StudentLimit /><SchoolRequests /></>) : null}
       </div>
     </div>
   </>;
@@ -384,118 +377,36 @@ function StudentLimit() {
   </Panel>;
 }
 
-// "Download my data" and "Delete the school" (0034), director only. Deleting asks for the school's
-// exact name and the director's password again, then leaves 30 days to change one's mind; the
-// export works throughout, read-only school included.
-function DangerZone() {
+// A copy of the data and closing the school are services of the Classtra team (0040): the
+// director asks here, the team handles it. Only the team can schedule or cancel a deletion.
+function SchoolRequests() {
   const t = useAppT();
   const s = t.settings;
-  const { school, isDirector, students, studentById, enrollments, payments, teachers, courses, groups, rooms, notify, reload, ask } = useData();
-  const [confirming, setConfirming] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const { school, isDirector, save, ask } = useData();
+  const [pending, setPending] = useState<{ kind: string; created_at: string }[]>([]);
+  const load = () => supabase.from("school_requests").select("kind, created_at").eq("school_id", school.id).eq("status", "nouveau").order("created_at", { ascending: false })
+    .then(({ data }) => setPending(data ?? []));
+  useEffect(() => { if (isDirector) void load(); }, [school.id, isDirector]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!isDirector) return null;
-
-  // One CSV per table, the columns as stored, plus the student's name where a row only has an id.
-  const exportAll = async () => {
-    setExporting(true);
-    try {
-      const attendance = await fetchAll<{ student_id: number; group_id: number; session_date: string; status: string }>(
-        () => supabase.from("attendance").select("student_id, group_id, session_date, status"), ["session_date", "group_id", "student_id"]);
-      const enrollmentById = new Map(enrollments.map((item) => [item.id, item]));
-      const table = <T extends object>(rows: T[], extra: (row: T) => Record<string, unknown> = () => ({})) => {
-        const shaped = rows.map((row) => ({ ...extra(row), ...row }) as Record<string, unknown>);
-        const columns = [...new Set(shaped.flatMap((row) => Object.keys(row)))];
-        return toCSV([columns, ...shaped.map((row) => columns.map((column) => {
-          const value = row[column];
-          return Array.isArray(value) ? value.join(" ") : (value as string | number | null);
-        }))]);
-      };
-      const nameOf = (id: number | undefined) => ({ etudiant: id ? studentById.get(id)?.full_name ?? "" : "" });
-      const blob = zipFiles([
-        { name: "etudiants.csv", text: table(students) },
-        { name: "inscriptions.csv", text: table(enrollments, (row) => nameOf(row.student_id)) },
-        { name: "paiements.csv", text: table(payments, (row) => nameOf(enrollmentById.get(row.enrollment_id)?.student_id)) },
-        { name: "presences.csv", text: table(attendance, (row) => nameOf(row.student_id)) },
-        { name: "formateurs.csv", text: table(teachers) },
-        { name: "formations.csv", text: table(courses) },
-        { name: "groupes.csv", text: table(groups) },
-        { name: "salles.csv", text: table(rooms) },
-      ]);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `classtra-${school.slug}-${todayISO()}.zip`;
-      link.click();
-      URL.revokeObjectURL(link.href);
-      notify(s.exportDone);
-    } catch (error) {
-      notify(friendlyError(error as { message: string }, t.errors));
-    }
-    setExporting(false);
+  const since = (kind: string) => pending.find((item) => item.kind === kind)?.created_at.slice(0, 10);
+  const request = async (kind: "data_copy" | "close_school", done: string) => {
+    if (await save(() => supabase.from("school_requests").insert({ school_id: school.id, kind }), done)) await load();
   };
-  // Deleting the school takes two confirmations: this warning, then the name + password form.
-  const askDelete = async () => {
-    if (await ask({ title: s.deleteFirstTitle(school.name), text: s.deleteFirstText, confirmLabel: s.deleteFirstConfirm, danger: true })) setConfirming(true);
+  const askClose = async () => {
+    if (await ask({ title: s.closeConfirmTitle(school.name), text: s.closeConfirmText, confirmLabel: s.closeConfirm, danger: true })) await request("close_school", s.closeSent);
   };
-  const cancel = async () => {
-    const { error } = await supabase.rpc("cancel_school_deletion", { p_school_id: school.id });
-    if (error) return notify(friendlyError(error, t.errors));
-    await reload();
-    notify(s.deleteCancelled);
-  };
-
-  return <Panel className="danger-zone" title={s.dangerTitle}>
+  const copySince = since("data_copy");
+  const closeSince = since("close_school");
+  return <Panel className="danger-zone" title={s.requestsTitle}>
     <div className="danger-row">
-      <div><strong>{s.exportTitle}</strong><p className="form-hint">{s.exportText}</p></div>
-      <Button variant="outline" icon="download" disabled={exporting} onClick={exportAll}>{s.exportTitle}</Button>
+      <div><strong>{s.copyTitle}</strong><p className="form-hint">{copySince ? s.copyPending(formatDate(copySince, "long")) : s.copyText}</p></div>
+      {!copySince && <Button variant="outline" icon="download" onClick={() => request("data_copy", s.copySent)}>{s.copyAction}</Button>}
     </div>
     <div className="danger-row">
-      <div><strong>{s.deleteTitle}</strong><p className="form-hint">{school.delete_after ? s.deletePending(formatDate(school.delete_after, "long")) : s.deleteText}</p></div>
-      {school.delete_after
-        ? <Button variant="outline" icon="check" onClick={cancel}>{t.banner.cancelDeletion}</Button>
-        : <Button variant="danger" icon="trash" onClick={askDelete}>{s.deleteAction}</Button>}
+      <div><strong>{s.closeTitle}</strong><p className="form-hint">{school.delete_after ? s.closeScheduled(formatDate(school.delete_after, "long")) : closeSince ? s.closePending(formatDate(closeSince, "long")) : s.closeText}</p></div>
+      {!school.delete_after && !closeSince && <Button variant="danger" icon="trash" onClick={askClose}>{s.closeAction}</Button>}
     </div>
-    {confirming && <DeleteSchoolDialog onClose={() => setConfirming(false)} />}
   </Panel>;
-}
-
-function DeleteSchoolDialog({ onClose }: { onClose: () => void }) {
-  const t = useAppT();
-  const s = t.settings;
-  const { school, notify, reload } = useData();
-  const [name, setName] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<{ field: "name" | "password" | "form"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!same(name, school.name)) return setError({ field: "name", text: s.deleteWrongName });
-    setBusy(true);
-    // The password again: an open session on a shared computer is not enough to delete a school.
-    const { data } = await supabase.auth.getUser();
-    const { error: wrong } = await supabase.auth.signInWithPassword({ email: data.user?.email ?? "", password });
-    if (wrong) { setBusy(false); return setError({ field: "password", text: s.deleteWrongPassword }); }
-    const { data: when, error: failed } = await supabase.rpc("request_school_deletion", { p_school_id: school.id, p_confirm_name: name });
-    setBusy(false);
-    if (failed) return setError(failed.code === "CL005" ? { field: "name", text: s.deleteWrongName } : { field: "form", text: friendlyError(failed, t.errors) });
-    onClose();
-    await reload();
-    notify(s.deleteScheduled(formatDate(String(when), "long")));
-  };
-  return <div className="drawer-layer" onClick={onClose}><form className="form-modal" role="alertdialog" aria-label={s.deleteConfirmTitle} onClick={(event) => event.stopPropagation()} onSubmit={submit}>
-    <div className="form-modal-head"><div><span className="eyebrow">{s.dangerTitle}</span><h2>{s.deleteConfirmTitle}</h2></div><button type="button" className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
-    <div className="form-modal-body">
-      <p className="danger-warning"><Icon name="warning" size={16} /> {s.deleteText}</p>
-      <label className="form-field full">{s.deleteTypeName(school.name)}
-        <input className="field" value={name} autoComplete="off" aria-invalid={error?.field === "name"} onChange={(event) => { setName(event.target.value); setError(null); }} />
-        {error?.field === "name" && <span className="field-error">{error.text}</span>}</label>
-      <label className="form-field full">{s.deletePassword}
-        <input className="field" type="password" value={password} autoComplete="current-password" aria-invalid={error?.field === "password"} onChange={(event) => { setPassword(event.target.value); setError(null); }} />
-        {error?.field === "password" && <span className="field-error">{error.text}</span>}</label>
-      {error?.field === "form" && <p className="field-error">{error.text}</p>}
-    </div>
-    <div className="form-modal-foot"><Button variant="outline" onClick={onClose}>{t.common.cancel}</Button><Button type="submit" variant="danger" icon="trash" disabled={busy || !name || !password}>{s.deleteConfirm}</Button></div>
-  </form></div>;
 }
 
 async function invokeError(error: unknown, failed: string, unavailable: string) {

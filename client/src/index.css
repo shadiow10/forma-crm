@@ -11932,3 +11932,81 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 .pay-split-school.negative { box-shadow: inset 3px 0 0 var(--bad-fg); }
 .pay-split-school.negative strong { color: var(--bad-fg); }
 @media (max-width: 520px) { .pay-split { grid-template-columns: 1fr; } }
+
+/* Account menu, top right: who is signed in, and Sign out (moved from Settings). */
+:root:root .app-shell .account-menu {
+  position: relative;
+}
+:root:root .app-shell .account-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px 4px 4px;
+  border: 1.5px solid rgba(var(--umber-rgb), 0.18);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--umber);
+  font: 700 13px var(--p-font);
+  cursor: pointer;
+}
+:root:root .app-shell .account-button:hover,
+:root:root .app-shell .account-button[aria-expanded="true"] {
+  border-color: var(--umber);
+}
+:root:root .app-shell .account-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--umber);
+  color: var(--paper);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+:root:root .app-shell .account-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root:root .app-shell .account-popover {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 8px);
+  z-index: 60;
+  display: grid;
+  gap: 10px;
+  min-width: 230px;
+  padding: 14px;
+  border: 1px solid rgba(var(--umber-rgb), 0.14);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 14px 34px rgba(var(--umber-rgb), 0.16);
+}
+:root:root .app-shell .account-who {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+:root:root .app-shell .account-popover .settings-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  border: 1.5px solid var(--bad-fg);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bad-fg);
+  font: 700 13.5px var(--p-font);
+  cursor: pointer;
+}
+:root:root .app-shell .account-popover .settings-logout:hover {
+  background: rgba(138, 28, 43, 0.06);
+}
+@media (max-width: 760px) {
+  :root:root .app-shell .account-name,
+  :root:root .app-shell .account-button > .cx-icon { display: none; }
+  :root:root .app-shell .account-button { padding: 4px; }
+}
