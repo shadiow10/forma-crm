@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
-import type { Course, Group, Payment, Student } from "../lib/queries";
+import type { Course, Enrollment, Group, Payment, Student } from "../lib/queries";
 import { offLabel, priceOptions } from "../lib/discounts";
 import { openFile, removeFile, uploadProof } from "../lib/files";
 import type { AppCopy } from "../appCopy";
@@ -412,6 +412,55 @@ export function CorrectionDialog({ payment, onClose }: { payment: Payment; onClo
           `${money(item.new_amount)} · ${formatDate(item.new_paid_on)} · ${labelOf(t.v.method, item.new_method)}`)}</span>
         <p>{item.reason}</p>
       </div>) : <p className="section-caption">{p.noCorrection}</p>}
+    </div>
+  </FormModal>;
+}
+
+// The director changes what an enrollment costs (0047): the course price, an open discount or any
+// amount, with the reason. Never below what is already paid; every change is listed below.
+type PriceChange = { id: number; old_total: number | null; new_total: number | null; old_monthly_fee: number | null; new_monthly_fee: number | null; reason: string; changed_by_name: string | null; changed_at: string };
+export function PriceChangeDialog({ enrollment, onClose }: { enrollment: Enrollment; onClose: () => void }) {
+  const t = useAppT();
+  const e = t.enrollForm;
+  const { courses, courseDiscounts, balanceOf, money, save } = useData();
+  const [history, setHistory] = useState<PriceChange[]>([]);
+  useEffect(() => {
+    void supabase.from("enrollment_price_changes").select("id, old_total, new_total, old_monthly_fee, new_monthly_fee, reason, changed_by_name, changed_at").eq("enrollment_id", enrollment.id).order("changed_at", { ascending: false })
+      .then(({ data }) => setHistory((data as PriceChange[] | null) ?? []));
+  }, [enrollment.id]);
+  const monthly = enrollment.monthly_fee !== null;
+  const current = monthly ? enrollment.monthly_fee! : enrollment.total;
+  const course = courses.find((item) => item.id === enrollment.course_id);
+  const paid = balanceOf(enrollment.id).paid;
+  const options = course ? priceOptions(course, courseDiscounts).filter((option) => option.price !== current) : [];
+  return <FormModal title={e.changePrice} subtitle={monthly ? e.changePriceMonthly(money(current)) : e.changePriceFixed(money(current), money(paid))} submitLabel={t.common.save} onClose={onClose}
+    initial={{ choice: options.length ? String(options[0].discount?.id ?? "full") : "custom", amount: "", reason: "" }}
+    fields={(values) => [
+      { key: "choice", label: e.newPrice, type: "select", required: true, full: true, options: [
+        ...options.map((option) => ({ value: String(option.discount?.id ?? "full"), label: option.discount ? e.discountOption(option.discount.label, offLabel(option.discount, money), money(option.price)) : e.fullPriceOption(money(option.price)) })),
+        { value: "custom", label: e.customPrice },
+      ] },
+      ...(values.choice === "custom" ? [{ key: "amount", label: e.customAmount, type: "number" as const, required: true, min: monthly ? 0 : paid }] : []),
+      { key: "reason", label: e.priceReason, type: "textarea", required: true, full: true, placeholder: e.priceReasonPlaceholder, hint: e.priceReasonHint },
+    ]}
+    validate={(values) => {
+      const amount = values.choice === "custom" ? Number(values.amount) : options.find((option) => String(option.discount?.id ?? "full") === values.choice)?.price;
+      return {
+        amount: values.choice === "custom" && values.amount !== "" && amount === current ? e.priceSame : values.choice === "custom" && !monthly && amount !== undefined && amount < paid ? e.priceBelowPaid(money(paid)) : "",
+        reason: values.reason.trim() && values.reason.trim().length < 5 ? t.payments.reasonShort : "",
+      };
+    }}
+    onSubmit={(values) => {
+      const amount = values.choice === "custom" ? Number(values.amount) : options.find((option) => String(option.discount?.id ?? "full") === values.choice)!.price;
+      return save(() => supabase.rpc("change_enrollment_price", { p_enrollment_id: enrollment.id, p_amount: amount, p_reason: values.reason.trim() }), e.priceChanged);
+    }}>
+    <div className="drawer-section proof-history">
+      <h4>{e.priceHistory}</h4>
+      {history.length ? history.map((change) => <div className="note-row" key={change.id}>
+        <span>{e.priceHistoryLine(formatDateTime(change.changed_at), change.changed_by_name ?? t.payments.someone,
+          money((change.old_monthly_fee ?? change.old_total) ?? 0), money((change.new_monthly_fee ?? change.new_total) ?? 0))}</span>
+        <p>{change.reason}</p>
+      </div>) : <p className="section-caption">{e.priceNoHistory}</p>}
     </div>
   </FormModal>;
 }

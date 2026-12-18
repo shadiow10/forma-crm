@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { label as labelOf, useAppT } from "../appCopy";
 import { friendlyError, useData } from "../data";
-import type { EnrollmentStatus, Payment } from "../lib/queries";
+import type { Enrollment, EnrollmentStatus, Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { Drawer, ShowMore } from "../appUI";
 import { StudentComplaints } from "./Complaints";
 import { Badge, Button, EmptyState, Icon, formatDate, formatDateTime, initials, statusTone } from "../ui";
-import { EnrollmentForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
+import { EnrollmentForm, PaymentForm, PriceChangeDialog, ProofDialog, StudentForm } from "./forms";
 import { Receipt, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
 import { BUCKET, looksLikeItsType, openFile, studentFiles } from "../lib/files";
@@ -25,6 +25,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const [form, setForm] = useState<"edit" | "enroll" | "pay" | null>(null);
   const [proofFor, setProofFor] = useState<Payment | null>(null);
   const [payFor, setPayFor] = useState<number>();
+  const [priceFor, setPriceFor] = useState<Enrollment | null>(null);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [note, setNote] = useState("");
@@ -188,7 +189,10 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
             <span>{f.left} <strong className={balance > 0 ? "money-danger" : "money-ok"}>{money(balance)}</strong></span>
           </div>
           {enrollment.notes && <p className="muted-copy">{enrollment.notes}</p>}
-          {balance > 0 && enrollment.status !== "Abandonné" && <Button variant="soft" icon="wallet" onClick={() => { setPayFor(enrollment.id); setForm("pay"); }}>{t.payments.collect}</Button>}
+          <div className="registration-actions">
+            {balance > 0 && enrollment.status !== "Abandonné" && <Button variant="soft" icon="wallet" onClick={() => { setPayFor(enrollment.id); setForm("pay"); }}>{t.payments.collect}</Button>}
+            {isDirector && <Button variant="outline" icon="edit" onClick={() => setPriceFor(enrollment)}>{t.enrollForm.changePrice}</Button>}
+          </div>
         </div>;
       })}</div>}</ShowMore> : <EmptyState title={f.emptyEnrollments} text={f.emptyEnrollmentsText} />}
     </div>
@@ -233,6 +237,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
 
   </Drawer>
     {form === "edit" && <StudentForm student={student} onClose={() => setForm(null)} />}
+    {priceFor && <PriceChangeDialog enrollment={priceFor} onClose={() => setPriceFor(null)} />}
     {form === "enroll" && <EnrollmentForm studentId={student.id} onClose={() => setForm(null)} />}
     {form === "pay" && <PaymentForm enrollmentId={payFor} onClose={() => setForm(null)} />}
     {receipt && <Receipt paymentIds={receipt} />}

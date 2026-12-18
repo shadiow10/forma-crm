@@ -11922,3 +11922,6 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 .complaint-steps .note-row p { white-space: pre-wrap; }
 .section-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .section-title-row h4 { margin: 0; }
+
+/* An enrollment's actions: collect a payment, and the director's price change (0047). */
+.registration-actions { display: flex; flex-wrap: wrap; gap: 8px; }

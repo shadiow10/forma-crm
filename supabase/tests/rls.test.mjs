@@ -168,7 +168,8 @@ assert.equal(Number((await as("D", `select count(*)::int n from activity_log
   "no log entry anywhere holds a phone or an address");
 
 // Payments and enrollments are financial records: they keep everything except free-text notes.
-await as("D", "update enrollments set total = total + 5, notes = 'situation familiale' where id = 3");
+await as("D", "select public.change_enrollment_price(3, (select total + 5 from enrollments where id = 3), 'Frais de dossier ajoutés')");
+await as("D", "update enrollments set notes = 'situation familiale' where id = 3");
 const enrollLog = (await as("D", "select old_row, new_row, changed from activity_log where table_name = 'enrollments' order by id desc limit 1"))[0];
 assert.ok(enrollLog.new_row.total && enrollLog.old_row.total, "enrollment amounts are kept");
 assert.equal(enrollLog.new_row.notes, undefined, "free-text notes are not kept");
@@ -195,7 +196,7 @@ assert.equal(await count("D2", "activity_log where school_id = 1"), 0, "other sc
 assert.ok(await fails("D", "insert into activity_log (school_id, table_name, action) values (1, 'payments', 'DELETE')"), "nobody writes the log by hand");
 assert.equal((await as("D", "delete from activity_log returning id")).length, 0, "nobody erases the log");
 // Hardening: school address and demo flag, row ids and creation times, what a student owes.
-assert.equal((await as("D", "update schools set phone = '0555' where id = 1 returning id")).length, 1, "director edits contact details");
+assert.equal((await as("D", "update schools set phone = '021 12 34 56' where id = 1 returning id")).length, 1, "director edits contact details");
 // 0035: the school's colours.
 const COLOURS = "#1d4ed8,#f59e0b,#f1f5fb";
 assert.equal((await as("D", `update schools set colors = '${COLOURS}' where id = 1 returning id`)).length, 1, "director picks the school's colours");
@@ -212,7 +213,8 @@ assert.ok(await fails("D", "update payments set created_at = now() - interval '1
 assert.ok(await fails("D", "update students set id = 999 where id = 1"), "ids are fixed");
 assert.ok(await fails("S", "update enrollments set total = 0 where id = 3"), "secretaire cannot lower what a student owes");
 assert.equal((await as("S", "update enrollments set status = 'En cours' where id = 3 returning id")).length, 1, "secretaire still updates status");
-assert.equal((await as("D", "update enrollments set total = total + 1 where id = 3 returning id")).length, 1, "director can change the total");
+assert.ok(await fails("D", "update enrollments set total = total + 1 where id = 3"), "even the director changes a price only with a reason (0047)");
+assert.ok(!(await fails("D", "select public.change_enrollment_price(3, (select total + 1 from enrollments where id = 3), 'Arrondi convenu avec le parent')")), "director can change the total");
 assert.ok(!(await fails("T", `insert into attendance values (1, 5, 7, current_date, 'L') on conflict (group_id, student_id, session_date)
   do update set school_id = excluded.school_id, group_id = excluded.group_id, student_id = excluded.student_id, session_date = excluded.session_date, status = excluded.status`)), "attendance upsert (as the app sends it) still works");
 // A school keeps at least one director; swapping directors within one transaction is allowed.
@@ -770,4 +772,31 @@ console.log("field limits: ok");
   assert.ok(p.ok, "a payment saved without a date is dated in Algiers time");
   await db.exec("set timezone = 'Africa/Algiers'");
   console.log("algiers days: ok");
+}
+
+// School details and price changes (0047).
+{
+  await db.exec("set test.uid = ''");
+  for (const [column, bad] of [["name", "X"], ["phone", "0555"], ["email", "pas-un-email"], ["address", "a".repeat(201)]]) {
+    assert.ok(await fails("D", `update schools set ${column} = '${bad}' where id = 1`), `a school ${column} like "${bad.slice(0, 12)}" is refused`);
+  }
+  assert.equal((await as("D", "update schools set phone = '0661 23 45 67', email = 'contact@ecole.dz' where id = 1 returning id")).length, 1, "valid details are saved");
+
+  const [{ id: fixed, total, paid }] = (await db.query(`select e.id, e.total, coalesce((select sum(amount) from payments p where p.enrollment_id = e.id), 0)::int paid
+    from enrollments e where e.school_id = 1 and e.monthly_fee is null and exists (select 1 from payments p where p.enrollment_id = e.id) order by e.id limit 1`)).rows;
+  const change = (who, amount, reason) => fails(who, `select public.change_enrollment_price(${fixed}, ${amount}, '${reason}')`);
+  assert.ok(await change("S", total + 1000, "Remise retirée par erreur"), "the secretary cannot change a price");
+  assert.ok(await change("D", total + 1000, ""), "a price change needs its reason");
+  assert.ok(await change("D", total, "Aucun changement réel"), "and must change something");
+  assert.ok(await change("D", paid - 1, "Remise exceptionnelle accordée"), "never below what is already paid");
+  assert.ok(!(await change("D", total + 1000, "Remise retirée : accordée par erreur")), "the director changes it with a reason");
+  const [row] = await as("S", `select old_total, new_total, reason, changed_by_name from enrollment_price_changes where enrollment_id = ${fixed} order by id desc limit 1`);
+  assert.deepEqual([row.old_total, row.new_total, row.reason, row.changed_by_name], [total, total + 1000, "Remise retirée : accordée par erreur", "Karim Directeur"], "the change is kept, readable by the office");
+  assert.equal((await as("T", "select count(*)::int n from enrollment_price_changes"))[0].n, 0, "a teacher does not read price changes");
+  assert.equal((await as("D", `delete from enrollment_price_changes where enrollment_id = ${fixed} returning id`)).length, 0, "nobody deletes the history");
+
+  const [{ id: monthly }] = (await db.query("select id from enrollments where school_id = 1 and monthly_fee is not null order by id limit 1")).rows;
+  assert.ok(!(await fails("D", `select public.change_enrollment_price(${monthly}, 3100, 'Nouveau tarif mensuel')`)), "a monthly fee changes the same way");
+  assert.equal((await db.query(`select monthly_fee from enrollments where id = ${monthly}`)).rows[0].monthly_fee, 3100, "the monthly fee is updated");
+  console.log("price changes: ok");
 }

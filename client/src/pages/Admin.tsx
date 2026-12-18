@@ -10,6 +10,8 @@ import { LANGS } from "../i18n";
 import { locale, setLang, useLang } from "../lang";
 import type { Lang } from "../lang";
 import { CLASSTRA, formatColors, logoColors, parseColors } from "../lib/colors";
+import { LIMITS, checkEmail, checkPhone, checkText } from "../lib/validate";
+import type { Problem } from "../lib/validate";
 import type { SchoolColors as Colors } from "../lib/colors";
 import { EXTRA_PACKS, PLANS } from "../lib/plans";
 import type { PlanId } from "../lib/plans";
@@ -164,10 +166,25 @@ function SchoolSettings() {
   };
   const [values, setValues] = useState({ name: school.name, phone: school.phone ?? "", email: school.email ?? "", address: school.address ?? "", currency: school.currency });
   const [busy, setBusy] = useState(false);
-  const set = (key: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [key]: event.target.value });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const set = (key: keyof typeof values) => (event: { target: { value: string } }) => { setValues({ ...values, [key]: event.target.value }); setErrors({ ...errors, [key]: "" }); };
+  // Same rules and messages as the other forms (lib/validate.ts): the school's name, phone and
+  // email go on every receipt and certificate.
+  const problems = () => {
+    const found: Record<string, string> = {};
+    const check = (key: string, problem: Problem | null) => { if (problem) found[key] = t.common.wrong(problem); };
+    const name = values.name.trim();
+    if (name.length < 2) found.name = s.nameShort; else check("name", checkText(name, 120));
+    if (values.phone.trim()) check("phone", checkPhone(values.phone.trim()));
+    if (values.email.trim()) check("email", checkEmail(values.email.trim()));
+    check("address", checkText(values.address.trim(), LIMITS.address));
+    return found;
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!values.name.trim()) return;
+    const found = problems();
+    setErrors(found);
+    if (Object.keys(found).length) return;
     setBusy(true);
     // Sessions per month moved to each course (0025).
     await save(() => supabase.from("schools").update({
@@ -178,10 +195,10 @@ function SchoolSettings() {
   return <Panel title={s.profile}>
     <form onSubmit={submit}>
       <div className="settings-form">
-        <label>{s.fName}<input className="field" required value={values.name} onChange={set("name")} /></label>
-        <label>{s.fPhone}<input className="field" value={values.phone} onChange={set("phone")} /></label>
-        <label>{s.fEmail}<input className="field" type="email" value={values.email} onChange={set("email")} /></label>
-        <label>{s.fAddress}<input className="field" value={values.address} onChange={set("address")} /></label>
+        <label>{s.fName}<input className="field" required value={values.name} onChange={set("name")} aria-invalid={Boolean(errors.name)} />{errors.name && <span className="field-error">{errors.name}</span>}</label>
+        <label>{s.fPhone}<input className="field" type="tel" autoComplete="tel" placeholder="021 12 34 56" value={values.phone} onChange={set("phone")} aria-invalid={Boolean(errors.phone)} />{errors.phone && <span className="field-error">{errors.phone}</span>}</label>
+        <label>{s.fEmail}<input className="field" type="email" autoComplete="email" placeholder="contact@ecole.dz" value={values.email} onChange={set("email")} aria-invalid={Boolean(errors.email)} />{errors.email && <span className="field-error">{errors.email}</span>}</label>
+        <label>{s.fAddress}<input className="field" value={values.address} onChange={set("address")} aria-invalid={Boolean(errors.address)} />{errors.address && <span className="field-error">{errors.address}</span>}</label>
         <label>{s.fCurrency}<select className="field" value={values.currency} onChange={set("currency")}>{Object.keys(t.v.currency).map((code) => <option key={code} value={code}>{t.v.currency[code]}</option>)}</select></label>
       </div>
       <div className="settings-logo">

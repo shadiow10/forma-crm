@@ -1,3 +1,4 @@
+import { checkName, checkText } from "./lib/validate";
 import { useEffect, useRef, useState } from "react";
 import { EXTRA_PACKS, PLANS, TRIAL_DAYS } from "./lib/plans";
 import type { PlanId } from "./lib/plans";
@@ -361,8 +362,10 @@ const readDraft = (): Partial<Details> => {
 function detailErrors(values: Details, t: Copy) {
   const next: Record<string, string> = {};
   if (!values.school.trim()) next.school = t.checkout.errors.school;
+  else if (values.school.trim().length < 2 || checkText(values.school, 120)) next.school = t.checkout.errors.schoolFormat;
   if (!values.wilaya.trim()) next.wilaya = t.checkout.errors.wilaya;
   if (!values.director.trim()) next.director = t.checkout.errors.director;
+  else if (checkName(values.director.trim())) next.director = t.checkout.errors.directorFormat;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) next.email = t.checkout.errors.email;
   if (!/^0[5-7]\d{8}$/.test(values.phone.replace(/[\s.-]/g, ""))) next.phone = t.checkout.errors.phone;
   return next;
