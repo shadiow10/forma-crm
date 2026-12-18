@@ -86,7 +86,7 @@ export async function readSheet(file: File): Promise<string[][]> {
 
 // ---------------------------------------------------------------- Students from a sheet
 
-export type ImportedStudent = { full_name: string; last_name: string | null; first_name: string | null; phone: string; email: string | null; address: string | null; dob: string | null; level: string | null; parent_phone: string | null };
+export type ImportedStudent = { full_name: string; last_name: string | null; first_name: string | null; phone: string; email: string | null; dob: string | null; level: string | null; parent_phone: string | null };
 
 const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/[^a-z0-9\u0621-\u064A]/g, "");
 const HEADERS = {
@@ -97,7 +97,6 @@ const HEADERS = {
   parent_phone: ["telephoneparent", "telparent", "telephonedesparents", "telephonedupere", "telephonedelamere", "telephonetuteur", "parentphone", "phoneparent", "هاتفالولي", "رقمالولي"],
   phone: ["telephone", "tel", "phone", "mobile", "portable", "numero", "الهاتف", "رقمالهاتف"],
   email: ["email", "mail", "courriel", "adressemail", "البريدالالكتروني", "البريد"],
-  address: ["adresse", "address", "العنوان"],
   dob: ["datedenaissance", "naissance", "dob", "birthdate", "dateofbirth", "تاريخالميلاد"],
   level: ["niveau", "classe", "level", "annee", "المستوى", "القسم"],
 };
@@ -130,7 +129,7 @@ export function studentsFromSheet(rows: string[][], existing: { full_name: strin
   };
   const at = Object.fromEntries((Object.keys(HEADERS) as Column[]).map((column) => [column, find(column)])) as Record<Column, number>;
   const hasHeader = at.full >= 0 || at.last >= 0 || at.phone >= 0 || at.parent_phone >= 0;
-  if (!hasHeader) Object.assign(at, { full: 0, first: -1, last: -1, parent_phone: -1, phone: 1, email: 2, address: -1, dob: -1, level: -1 });
+  if (!hasHeader) Object.assign(at, { full: 0, first: -1, last: -1, parent_phone: -1, phone: 1, email: 2, dob: -1, level: -1 });
   const cell = (row: string[], column: Column) => (at[column] >= 0 ? row[at[column]] ?? "" : "");
 
   const seen = new Set(existing.map((student) => personKey(student.full_name, student.phone)));
@@ -146,7 +145,7 @@ export function studentsFromSheet(rows: string[][], existing: { full_name: strin
     if (!full_name || !phone) { incomplete++; continue; }
     if (seen.has(personKey(full_name, phone))) { duplicates++; continue; }
     seen.add(personKey(full_name, phone));
-    students.push({ full_name, last_name, first_name, phone, email: cell(row, "email") || null, address: cell(row, "address") || null, dob: toISODate(cell(row, "dob")), level: toLevel(cell(row, "level")), parent_phone });
+    students.push({ full_name, last_name, first_name, phone, email: cell(row, "email") || null, dob: toISODate(cell(row, "dob")), level: toLevel(cell(row, "level")), parent_phone });
   }
   return { students, incomplete, duplicates };
 }

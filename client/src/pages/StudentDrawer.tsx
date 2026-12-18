@@ -165,8 +165,6 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
         <div><span>{t.common.phone}</span><strong>{student.phone}</strong></div>
         <div><span>{t.common.email}</span><strong>{student.email || f.notGiven}</strong></div>
         <div><span>{f.dob}</span><strong>{formatDate(student.dob, "long")}</strong></div>
-        <div><span>{t.common.address}</span><strong>{student.address || f.notGivenF}</strong></div>
-        <div><span>{f.source}</span><strong>{student.source ? labelOf(t.v.source, student.source) : "—"}</strong></div>
         <div><span>{f.createdOn}</span><strong>{formatDate(student.created_at, "long")}</strong></div>
       </div>
     </div>

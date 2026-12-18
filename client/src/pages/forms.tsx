@@ -7,7 +7,6 @@ import { Drawer, FormModal } from "../appUI";
 import { DAYS, EmptyState, PALETTE, formatTime, todayISO } from "../ui";
 
 // Stored values; their labels are translated where they are shown.
-export const SOURCES = ["Walk-in", "Facebook", "Instagram", "TikTok", "Parrainage", "Site web", "Autre"];
 export const METHODS = ["Espèces", "Virement", "Chèque"];
 const text = (value: string | undefined) => value?.trim() || null;
 
@@ -27,7 +26,7 @@ export function StudentForm({ student, onClose, onSaved }: { student?: Student; 
     title={student ? f.formEdit : f.formNew} subtitle={f.formSubject} submitLabel={student ? t.common.save : f.submitNew} onClose={onClose}
     initial={{
       // Saved before names were split: the old full name goes in "Nom", to be divided by hand.
-      last_name: student?.last_name ?? (student?.first_name ? "" : student?.full_name ?? ""), first_name: student?.first_name ?? "", phone: student?.phone ?? "", email: student?.email ?? "", dob: student?.dob ?? "", address: student?.address ?? "", source: student?.source ?? "Walk-in",
+      last_name: student?.last_name ?? (student?.first_name ? "" : student?.full_name ?? ""), first_name: student?.first_name ?? "", phone: student?.phone ?? "", email: student?.email ?? "", dob: student?.dob ?? "",
       level: student?.level ?? "", filiere: student?.filiere ?? "", parent_name: student?.parent_name ?? "", parent_phone: student?.parent_phone ?? "",
     }}
     fields={(values) => [
@@ -42,13 +41,11 @@ export function StudentForm({ student, onClose, onSaved }: { student?: Student; 
       ] : []),
       { key: "email", label: t.common.email, type: "email", placeholder: f.fEmailPlaceholder },
       { key: "dob", label: f.fDob, type: "date" },
-      { key: "source", label: f.fSource, type: "select", options: SOURCES.map((value) => ({ value, label: labelOf(t.v.source, value) })) },
-      { key: "address", label: t.common.address, full: true },
     ]}
     onSubmit={async (values) => {
       const row = {
         // full_name stays what the app searches and sorts on: "NOM Prénom", as on an Algerian card.
-        last_name: values.last_name.trim(), first_name: values.first_name.trim(), full_name: `${values.last_name.trim()} ${values.first_name.trim()}`, phone: values.phone.trim(), email: text(values.email), dob: values.dob || null, address: text(values.address), source: values.source,
+        last_name: values.last_name.trim(), first_name: values.first_name.trim(), full_name: `${values.last_name.trim()} ${values.first_name.trim()}`, phone: values.phone.trim(), email: text(values.email), dob: values.dob || null,
         ...(isSoutien ? { level: values.level || null, filiere: values.level.endsWith("AS") ? values.filiere || null : null, parent_name: text(values.parent_name), parent_phone: text(values.parent_phone) } : {}),
       };
       let id = student?.id;
