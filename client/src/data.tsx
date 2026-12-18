@@ -88,7 +88,8 @@ export function friendlyError(error: { code?: string; message: string }, e: AppC
   if (error.code === "CL002") return e.groupFull; // 0029: the group has no seat left
   if (error.code === "CL007") return e.proofMissing; // 0040: a transfer or cheque needs its proof
   if (error.code === "CL009") return e.proofReason; // 0041: a proof change needs its reason
-    if (error.code === "CL008") return e.proofUpload; // the proof file could not be uploaded
+    if (error.code === "CL008") return e.proofUpload;
+  if (error.code === "CL010") return e.overpaid; // 0043: a correction above what the enrollment owes // the proof file could not be uploaded
   if (error.code === "CL006") return e.attendanceWindow; // 0037: a teacher's register, today and the 7 days before
   if (/fetch|network/i.test(error.message)) return e.network;
   // Raw Postgres messages name tables, columns and constraints. Dev console only: in production the
@@ -177,6 +178,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
     return {
       ...data,
       courseDiscounts: data.courseDiscounts ?? [], // a copy cached before 0039 has none
+      paymentCorrections: data.paymentCorrections ?? [],
       me: member,
       syncing,
       subscription,

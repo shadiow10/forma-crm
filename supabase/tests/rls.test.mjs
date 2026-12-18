@@ -629,3 +629,25 @@ console.log("field limits: ok");
   assert.deepEqual([after.recorded_by_name, after.recorded_by_role], ["Amina Secrétaire", "secretaire"], "the backfill finds the author in the activity log");
   console.log("payment author: ok");
 }
+
+// Correcting a payment (0043): the director, with a reason, never above what is owed, always tracked.
+{
+  await db.exec("set test.uid = ''");
+  const [{ id: enrollmentId, total }] = (await db.query("select e.id, e.total from enrollments e where e.school_id = 1 and e.monthly_fee is null and e.total > 30000 order by e.id limit 1")).rows;
+  const [{ id: paymentId }] = await as("S", `insert into payments (school_id, enrollment_id, amount, method) values (1, ${enrollmentId}, 2000, 'Espèces') returning id`);
+  const correct = (who, amount, method, reason) => fails(who, `select public.correct_payment(${paymentId}, ${amount}, current_date, '${method}', '${reason}')`);
+  assert.ok(await correct("S", 20000, "Espèces", "2 000 saisi au lieu de 20 000"), "the secretary cannot correct a payment");
+  assert.ok(await correct("D", 20000, "Espèces", ""), "a correction needs its reason");
+  assert.ok(await correct("D", 2000, "Espèces", "Rien à changer ici"), "a correction changes something");
+  assert.ok(await correct("D", 20000, "Chèque", "Payé par chèque en fait"), "a cheque needs its proof first");
+  assert.ok(await correct("D", total * 2, "Espèces", "Montant beaucoup trop grand"), "never more than the enrollment owes");
+  assert.ok(await fails("D", `update payments set amount = 20000 where id = ${paymentId}`), "no direct edit of the amount, even by the director");
+  assert.ok(!(await correct("D", 20000, "Espèces", "2 000 saisi au lieu de 20 000")), "the director corrects it with a reason");
+  const [fix] = await as("S", `select old_amount, new_amount, reason from payment_corrections where payment_id = ${paymentId}`);
+  assert.deepEqual([fix.old_amount, fix.new_amount, fix.reason], [2000, 20000, "2 000 saisi au lieu de 20 000"], "the correction is kept, readable by the office");
+  const [after] = (await db.query(`select amount, recorded_by from payments where id = ${paymentId}`)).rows;
+  assert.deepEqual([after.amount, after.recorded_by], [20000, U.S], "same payment (same receipt), new amount, author unchanged");
+  assert.ok(await fails("D", `insert into payment_corrections (school_id, payment_id, old_amount, new_amount, old_paid_on, new_paid_on, old_method, new_method, reason) values (1, ${paymentId}, 1, 2, current_date, current_date, 'Espèces', 'Espèces', 'faux historique')`), "nobody writes the history directly");
+  assert.equal((await as("T", "select count(*)::int n from payment_corrections"))[0].n, 0, "a teacher does not read corrections");
+  console.log("payment corrections: ok");
+}

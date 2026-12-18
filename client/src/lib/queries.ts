@@ -26,6 +26,8 @@ export type GroupSession = { group_id: number; session_date: string };
 // A discount the director opens on a course (0039): the secretary may enroll at that price.
 // Exactly one of percent and amount is set: a percentage off, or a fixed amount off.
 export type CourseDiscount = { id: number; course_id: number; label: string; percent: number | null; amount: number | null; active: boolean };
+// A director's correction of a payment (0043): the values before and after, who, when and why.
+export type PaymentCorrection = { id: number; payment_id: number; old_amount: number; new_amount: number; old_paid_on: string; new_paid_on: string; old_method: string; new_method: string; reason: string; corrected_by_name: string | null; corrected_at: string };
 export type Room = { id: number; name: string; capacity: number | null };
 export type MemberRow = { user_id: string; role: Role; full_name: string | null; email: string | null; teacher_id: number | null };
 
@@ -43,6 +45,7 @@ export type SchoolData = {
   groupSessions: GroupSession[];
   rooms: Room[];
   courseDiscounts: CourseDiscount[];
+  paymentCorrections: PaymentCorrection[];
   members: MemberRow[];
 };
 
@@ -79,7 +82,7 @@ export async function fetchAll<T>(build: () => any, order: string[]): Promise<T[
 // ponytail: whole school in memory; move lists to server-side paging when a school passes ~10k students.
 export async function loadSchoolData(client: SupabaseClient, schoolId: number): Promise<SchoolData> {
   const from = (table: string, columns: string) => () => client.from(table).select(columns).eq("school_id", schoolId);
-  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts, proofs, recorders] = await Promise.all([
+  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts, proofs, recorders, paymentCorrections] = await Promise.all([
     // On its own (0035): a database that does not have the column yet still opens the school.
     client.from("schools").select("colors").eq("id", schoolId).single().then(({ data, error }) => (error ? undefined : (data as { colors: string | null }).colors)),
     client.from("schools").select("id, name, slug, currency, phone, email, address, is_demo, paid_until, billing, kind, sessions_per_month, student_limit, logo_path, delete_after").eq("id", schoolId).single().then(({ data, error }) => {
@@ -105,6 +108,8 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
     fetchAll<{ id: number; proof_path: string }>(() => client.from("payments").select("id, proof_path").eq("school_id", schoolId).not("proof_path", "is", null), ["id"]).catch(() => []),
     // Who recorded each payment (0042); none before that migration.
     fetchAll<{ id: number; recorded_by_name: string | null; recorded_by_role: Role | null }>(() => client.from("payments").select("id, recorded_by_name, recorded_by_role").eq("school_id", schoolId), ["id"]).catch(() => []),
+    // Corrections (0043), oldest first; none for a teacher, or before that migration.
+    fetchAll<PaymentCorrection>(from("payment_corrections", "id, payment_id, old_amount, new_amount, old_paid_on, new_paid_on, old_method, new_method, reason, corrected_by_name, corrected_at"), ["corrected_at", "id"]).catch(() => [] as PaymentCorrection[]),
   ]);
   const recorderOf = new Map(recorders.map((row) => [row.id, row]));
   const proofOf = new Map(proofs.map((row) => [row.id, row.proof_path]));
@@ -115,7 +120,7 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
   return {
     school: { ...school, colors }, courses, groups, students, groupStudents, balances, attendanceStats,
     payments: payments.map((payment) => ({ ...payment, proof_path: proofOf.get(payment.id) ?? null,
-      recorded_by_name: recorderOf.get(payment.id)?.recorded_by_name ?? null, recorded_by_role: recorderOf.get(payment.id)?.recorded_by_role ?? null })), groupSessions, members, rooms, courseDiscounts,
+      recorded_by_name: recorderOf.get(payment.id)?.recorded_by_name ?? null, recorded_by_role: recorderOf.get(payment.id)?.recorded_by_role ?? null })), groupSessions, members, rooms, courseDiscounts, paymentCorrections,
     enrollments: enrollments.map((enrollment) => (enrollment.monthly_fee === null ? enrollment : { ...enrollment, total: owed.get(enrollment.id) ?? enrollment.monthly_fee })),
     teachers: teachers.map((teacher) => ({ ...teacher, hourly_rate: rates.get(teacher.id)?.hourly_rate ?? null, monthly_salary: rates.get(teacher.id)?.monthly_salary ?? null, pay_mode: rates.get(teacher.id)?.pay_mode ?? null, per_student_rate: rates.get(teacher.id)?.per_student_rate ?? null })),
   };

@@ -11896,3 +11896,10 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 .proof-history .note-row button {
   margin-top: 6px;
 }
+
+/* A corrected payment's receipt (0043). */
+.print-receipt .receipt-corrected {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-style: italic;
+}

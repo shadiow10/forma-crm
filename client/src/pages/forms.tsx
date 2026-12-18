@@ -9,7 +9,7 @@ import type { FieldDef } from "../ui";
 import { roomClashes, sameRoom } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal } from "../appUI";
-import { Button, DAYS, EmptyState, PALETTE, formatDate, formatTime, todayISO } from "../ui";
+import { Button, DAYS, EmptyState, PALETTE, formatDate, formatDateTime, formatTime, todayISO } from "../ui";
 
 // Stored values; their labels are translated where they are shown.
 export const SOURCES = ["Walk-in", "Facebook", "Instagram", "TikTok", "Parrainage", "Site web", "Autre"];
@@ -364,6 +364,54 @@ export function ProofDialog({ payment, studentId, onClose }: { payment: Payment;
         <p>{change.reason}</p>
         {change.old_path && <Button small variant="outline" icon="file" onClick={() => open(change.old_path!)}>{p.oldProof}</Button>}
       </div>) : <p className="section-caption">{p.proofNoHistory}</p>}
+    </div>
+  </FormModal>;
+}
+
+// The director corrects a payment typed wrong (0043): amount, date or method, with the reason. The
+// payment keeps its receipt number, proof and author; earlier corrections are listed below.
+export function CorrectionDialog({ payment, onClose }: { payment: Payment; onClose: () => void }) {
+  const t = useAppT();
+  const p = t.payments;
+  const { school, enrollments, paymentCorrections, balanceOf, money, save } = useData();
+  const enrollment = enrollments.find((item) => item.id === payment.enrollment_id);
+  // What this payment may be at most: what the enrollment owes (one month ahead for a running
+  // monthly one, as when recording), less what its other payments already cover.
+  const max = (() => {
+    if (!enrollment) return Infinity;
+    const { paid } = balanceOf(enrollment.id);
+    const total = enrollment.total; // for a monthly enrollment, what is owed so far (queries.ts)
+    const ahead = enrollment.monthly_fee != null && (enrollment.status === "Inscrit" || enrollment.status === "En cours") ? enrollment.monthly_fee : 0;
+    return total + ahead - (paid - payment.amount);
+  })();
+  const history = paymentCorrections.filter((item) => item.payment_id === payment.id).reverse();
+  return <FormModal title={p.correctTitle} subtitle={p.correctSubject} submitLabel={p.correct} onClose={onClose}
+    initial={{ amount: String(payment.amount), paid_on: payment.paid_on, method: payment.method, reason: "" }}
+    fields={[
+      { key: "amount", label: p.fAmount(school.currency), type: "number", required: true, min: 1 },
+      { key: "paid_on", label: p.fDate, type: "date", required: true },
+      { key: "method", label: p.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+      { key: "reason", label: p.fReason, type: "textarea", required: true, full: true, placeholder: p.correctReasonPlaceholder, hint: p.correctHint },
+    ]}
+    validate={(values) => {
+      const unchanged = Number(values.amount) === payment.amount && values.paid_on === payment.paid_on && values.method === payment.method;
+      return {
+        amount: unchanged ? p.correctNothing : Number(values.amount) > max ? p.correctTooMuch(money(max)) : "",
+        method: needsProof(values.method) && !payment.proof_path ? p.correctProofFirst : "",
+        reason: values.reason.trim() && values.reason.trim().length < 5 ? p.reasonShort : "",
+      };
+    }}
+    onSubmit={(values) => save(() => supabase.rpc("correct_payment", {
+      p_payment_id: payment.id, p_amount: Number(values.amount), p_paid_on: values.paid_on, p_method: values.method, p_reason: values.reason.trim(),
+    }), p.corrected)}>
+    <div className="drawer-section proof-history">
+      <h4>{p.corrections}</h4>
+      {history.length ? history.map((item) => <div className="note-row" key={item.id}>
+        <span>{p.correctionLine(formatDateTime(item.corrected_at), item.corrected_by_name ?? p.someone,
+          `${money(item.old_amount)} · ${formatDate(item.old_paid_on)} · ${labelOf(t.v.method, item.old_method)}`,
+          `${money(item.new_amount)} · ${formatDate(item.new_paid_on)} · ${labelOf(t.v.method, item.new_method)}`)}</span>
+        <p>{item.reason}</p>
+      </div>) : <p className="section-caption">{p.noCorrection}</p>}
     </div>
   </FormModal>;
 }
