@@ -20,6 +20,7 @@ export function useRoster(groupId: number | undefined) {
   const [teacherRoster, setTeacherRoster] = useState<{ id: number; full_name: string }[]>([]);
   useEffect(() => {
     if (canEdit || !groupId) return;
+    setTeacherRoster([]); // never show the previous group's list while the new one loads
     supabase.rpc("group_roster", { p_group_id: groupId }).then(({ data, error }) => {
       if (error) notify(friendlyError(error, errors));
       setTeacherRoster(((data ?? []) as { student_id: number; full_name: string }[]).map((row) => ({ id: row.student_id, full_name: row.full_name })));
