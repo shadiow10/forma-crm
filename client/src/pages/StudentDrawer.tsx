@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase";
 import { Drawer, ShowMore } from "../appUI";
 import { Badge, Button, EmptyState, Icon, formatDate, initials, statusTone } from "../ui";
 import { EnrollmentEditForm, EnrollmentForm, PaymentEditForm, PaymentForm, StudentForm } from "./forms";
-import { Receipt, usePrintReceipt } from "./Payments";
+import { PaymentStatusBadge, Receipt, paymentChangeNote, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
 
 type DocumentRow = { id: number; type: string; file_path: string; status: "Validé" | "À vérifier"; created_at: string };
@@ -34,7 +34,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const t = useAppT();
   const f = t.student;
   const store = useData();
-  const { studentById, summaryOf, courses, groupById, payments, money, save, notify, isDirector, school, balanceOf, attendanceRate, blocked, ask } = store;
+  const { studentById, summaryOf, courses, groupById, paymentLog, money, save, notify, isDirector, school, balanceOf, attendanceRate, blocked, ask } = store;
   const student = studentById.get(studentId);
   const [form, setForm] = useState<"edit" | "enroll" | "pay" | null>(null);
   const [payFor, setPayFor] = useState<number>();
@@ -64,7 +64,9 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
 
   if (!student) return null; // deleted meanwhile
   const summary = summaryOf(student.id);
-  const studentPayments = payments.filter((payment) => summary.enrollments.some((enrollment) => enrollment.id === payment.enrollment_id)).reverse();
+  // Every payment, deleted ones included, with its status: nothing leaves the history.
+  const studentPayments = paymentLog.filter((payment) => summary.enrollments.some((enrollment) => enrollment.id === payment.enrollment_id)).reverse();
+  const lastReceipt = studentPayments.find((payment) => payment.status !== "deleted");
   const courseName = (id: number) => courses.find((course) => course.id === id)?.name ?? f.deletedCourse;
 
   const upload = async (file: File | undefined) => {
@@ -132,10 +134,12 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
     if (await save(() => supabase.from("students").update({ photo_path: null }).eq("id", student.id), t.simple.photoRemoved)) await supabase.storage.from(BUCKET).remove([old]);
     setUploading(false);
   };
-  // An enrolment goes with its payments (the database cascades) and the student's seat in its group.
+  // Only an enrolment without payments is deleted (0036: payments stay in the history), with the
+  // student's seat in its group.
+  const hasPayments = (enrollment: Enrollment) => paymentLog.some((payment) => payment.enrollment_id === enrollment.id);
   const deleteEnrollment = async (enrollment: Enrollment) => {
-    const count = payments.filter((payment) => payment.enrollment_id === enrollment.id).length;
-    if (blocked() || !(await ask({ title: f.enrollDeleteTitle(courseName(enrollment.course_id)), text: f.enrollDeleteText(count), confirmLabel: t.common.del, danger: true }))) return;
+    if (hasPayments(enrollment)) return notify(f.enrollHasPayments);
+    if (blocked() || !(await ask({ title: f.enrollDeleteTitle(courseName(enrollment.course_id)), text: f.enrollDeleteText, confirmLabel: t.common.del, danger: true }))) return;
     const stillInGroup = enrollment.group_id !== null && summary.enrollments.some((other) => other.id !== enrollment.id && other.group_id === enrollment.group_id);
     await save(async () => {
       const removed = await supabase.from("enrollments").delete().eq("id", enrollment.id);
@@ -145,7 +149,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   };
   const deletePayment = async (payment: Payment) => {
     if (blocked() || !(await ask({ title: t.payments.deleteTitle(money(payment.amount)), text: t.payments.deleteText, confirmLabel: t.common.del, danger: true }))) return;
-    await save(() => supabase.from("payments").delete().eq("id", payment.id), t.payments.deleted);
+    await save(() => supabase.from("payments").update({ status: "deleted" }).eq("id", payment.id), t.payments.deleted);
   };
   const saveNote = async () => {
     if (!editNote?.body.trim() || blocked()) return;
@@ -230,12 +234,13 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
 
     <div className="drawer-section profile-section">
       {/* Its own small button, apart from the profile's main actions: the newest payment's receipt. */}
-      <div className="drawer-section-head"><h4>{f.payments}</h4>{studentPayments.length > 0 && <Button small variant="outline" icon="print" onClick={() => printReceipt([studentPayments[0].id])}>{f.printLastReceipt}</Button>}</div>
+      <div className="drawer-section-head"><h4>{f.payments}</h4>{lastReceipt && <Button small variant="outline" icon="print" onClick={() => printReceipt([lastReceipt.id])}>{f.printLastReceipt}</Button>}</div>
       {studentPayments.length ? <ShowMore items={studentPayments}>{(list) => <div className="document-list">{list.map((payment) => <div className="document-row" key={payment.id}>
         <span className="document-icon"><Icon name="wallet" size={16} /></span>
-        <div><strong>{money(payment.amount)}</strong><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}</span></div>
-        {isDirector && <button type="button" className="row-menu" onClick={() => setEditPayment(payment)} aria-label={t.payments.editTitle} title={t.payments.editTitle}><Icon name="edit" size={15} /></button>}
-        {isDirector && <button type="button" className="row-menu" onClick={() => { void deletePayment(payment); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
+        <div><strong className={payment.status === "deleted" ? "money-deleted" : undefined}>{money(payment.amount)}</strong><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}{payment.status === "ok" ? "" : ` · ${paymentChangeNote(payment, t.payments, money)}`}</span></div>
+        <PaymentStatusBadge payment={payment} />
+        {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => setEditPayment(payment)} aria-label={t.payments.editTitle} title={t.payments.editTitle}><Icon name="edit" size={15} /></button>}
+        {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => { void deletePayment(payment); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyPayments} text={f.emptyPaymentsText} />}
     </div>
 

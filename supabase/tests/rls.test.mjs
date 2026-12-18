@@ -54,9 +54,25 @@ assert.ok(await fails("D", `insert into school_members (school_id, user_id, role
 
 // Payments: secretaire records, only director changes or deletes.
 assert.ok(!(await fails("S", "insert into payments (school_id, enrollment_id, amount, method) values (1, 3, 1000, 'Espèces')")), "secretaire can record payment");
-assert.equal((await as("S", "delete from payments returning id")).length, 0, "secretaire cannot delete payments");
+assert.ok(await fails("S", "delete from payments"), "secretaire cannot delete payments");
 assert.equal((await as("S", "update payments set amount = 1 returning id")).length, 0, "secretaire cannot edit payments");
-assert.equal((await as("D", "delete from payments where amount = 1000 returning id")).length, 1, "director can delete payment");
+// A payment is never erased (0036): the director marks it deleted and it stays in the history.
+assert.ok(await fails("D", "delete from payments where amount = 1000"), "nobody erases a payment, not even the director");
+const before1000 = (await as("D", "select paid from enrollment_balances where enrollment_id = 3"))[0].paid;
+await as("D", "update payments set amount = 1200, method = 'Chèque' where amount = 1000");
+const edited = (await as("D", "select status, changed_at, history from payments where amount = 1200"))[0];
+assert.equal(edited.status, "edited", "an edit marks the payment edited");
+assert.ok(edited.changed_at, "and dates it");
+assert.deepEqual([edited.history.length, edited.history[0].action, edited.history[0].amount, edited.history[0].method], [1, "edited", 1000, "Espèces"], "the old values are kept");
+assert.ok(await fails("D", "update payments set history = '[]' where amount = 1200"), "nobody rewrites the history");
+await as("D", "update payments set status = 'ok' where amount = 1200");
+assert.equal((await as("D", "select status from payments where amount = 1200"))[0].status, "edited", "the status cannot be reset by hand");
+await as("D", "update payments set status = 'deleted', amount = 5 where amount = 1200");
+const gone = (await as("D", "select status, amount, history from payments where history @> '[{\"action\": \"deleted\"}]'"))[0];
+assert.deepEqual([gone.status, gone.amount, gone.history.length], ["deleted", 1200, 2], "deleting keeps the row and its amount");
+assert.equal((await as("D", "select paid from enrollment_balances where enrollment_id = 3"))[0].paid, before1000 - 1000, "a deleted payment no longer counts");
+assert.ok(await fails("D", "update payments set amount = 900 where status = 'deleted'"), "a deleted payment cannot change");
+assert.ok(await fails("D", "delete from enrollments where id = 3"), "an enrolment with payments is not deleted");
 
 // Teacher (Omar, group 5 "Web Frontend — Soir") takes attendance and sees only names in own groups.
 assert.deepEqual((await as("T", "select full_name from group_roster(5)")).map((r) => r.full_name), ["Amine Khelifi", "Ilyes Saouli", "Walid Hamza", "Yacine Merabet"]);
@@ -118,7 +134,7 @@ assert.equal(await count("X", "students where school_id = 1"), 0, "demo cannot s
 const demo = (await db.query("select id from schools where slug = 'demo'")).rows[0].id;
 assert.ok(await fails("X", `insert into students (school_id, full_name, phone) values (${demo}, 'X', '0')`), "demo cannot add");
 assert.equal((await as("X", "update students set full_name = 'X' returning id")).length, 0, "demo cannot edit");
-assert.equal((await as("X", "delete from payments returning id")).length, 0, "demo cannot delete");
+assert.ok(await fails("X", "delete from payments"), "demo cannot delete");
 assert.equal((await as("X", "update schools set name = 'X' returning id")).length, 0, "demo cannot rename school");
 assert.ok(await fails("X", `select create_enrollment(${demo}, 1000001, 1000001, null, null, 1, null, 0, 'Espèces')`), "demo cannot enroll");
 assert.ok(await fails("X", `insert into school_members (school_id, user_id, role) values (${demo}, '${U.D}', 'director')`), "demo cannot invite");
@@ -128,9 +144,9 @@ assert.ok(await fails("D", "update auth.users set encrypted_password = 'x' where
 // Activity log: written by triggers only, read by the director only.
 await db.exec(`update school_members set full_name = 'Sara Secrétaire' where user_id = '${U.S}'`);
 await as("S", "insert into payments (school_id, enrollment_id, amount, method) values (1, 3, 2500, 'Espèces')");
-await as("D", "delete from payments where amount = 2500");
+await as("D", "update payments set status = 'deleted' where amount = 2500");
 const log = await as("D", "select actor_name, action, new_row->>'amount' amount from activity_log where actor is not null and table_name = 'payments' order by id");
-assert.deepEqual(log.slice(-2).map((r) => [r.action, r.actor_name]), [["INSERT", "Sara Secrétaire"], ["DELETE", null]]);
+assert.deepEqual(log.slice(-2).map((r) => [r.action, r.actor_name]), [["INSERT", "Sara Secrétaire"], ["UPDATE", null]]);
 assert.equal(log.at(-2).amount, "2500");
 // Personal details never reach the log, but money keeps its before and after.
 await as("D", "update students set phone = '0555 99 88 77', address = 'Nouvelle adresse', stage = 'encours' where id = 1");
@@ -308,7 +324,7 @@ await setPaid("current_date - 16");                      // past grace
 assert.ok(!(await canWrite()), "past the grace period the school stops writing");
 assert.ok(await count("D", "students") > 0, "a frozen school still reads its data (export must work)");
 assert.equal((await as("D", "update students set full_name = 'X' returning id")).length, 0, "and cannot edit");
-assert.equal((await as("D", "delete from payments returning id")).length, 0, "and cannot delete");
+assert.equal((await as("D", "update payments set status = 'deleted' returning id")).length, 0, "and cannot delete payments");
 assert.ok(await fails("D", "insert into storage.objects (bucket_id, name) values ('student-documents', '1/3/x.pdf')"), "and cannot upload documents");
 assert.ok(await fails("S", "insert into payments (school_id, enrollment_id, amount, method) values (1, 3, 500, 'Espèces')"), "and cannot record payments");
 await setPaid("null");                                   // never billed: not a subscription, not frozen

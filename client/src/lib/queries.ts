@@ -16,7 +16,10 @@ export type GroupStudent = { group_id: number; student_id: number };
 export type Enrollment = { id: number; student_id: number; course_id: number; group_id: number | null; enrolled_on: string; status: EnrollmentStatus; total: number; notes: string | null; monthly_fee: number | null; ends_on: string | null };
 // total: for a monthly enrollment, what is owed so far (monthly_fee × months_due).
 export type Balance = { enrollment_id: number; total: number; paid: number; balance: number; months_due: number | null };
-export type Payment = { id: number; enrollment_id: number; amount: number; paid_on: string; method: string; created_at: string; month_no: number | null };
+// status (0036): a payment is never erased; an edit or a deletion is kept in its history.
+export type PaymentStatus = "ok" | "edited" | "deleted";
+export type PaymentChange = { action: "edited" | "deleted"; at: string; amount?: number; paid_on?: string; method?: string };
+export type Payment = { id: number; enrollment_id: number; amount: number; paid_on: string; method: string; created_at: string; month_no: number | null; status: PaymentStatus; changed_at: string | null; history: PaymentChange[] };
 export type AttendanceStat = { group_id: number; student_id: number; sessions: number; present: number; late: number; absent: number; excused: number };
 // One row per day a group met, from the registers taken. Teacher pay counts these, so a cancelled
 // session (no register) earns nothing — the same rule that already decides what a pupil owes.
@@ -33,7 +36,8 @@ export type SchoolData = {
   groupStudents: GroupStudent[];
   enrollments: Enrollment[];
   balances: Balance[];
-  payments: Payment[];
+  payments: Payment[]; // what counts: every payment that is not deleted
+  paymentLog: Payment[]; // the history: every payment, deleted ones included
   attendanceStats: AttendanceStat[];
   groupSessions: GroupSession[];
   rooms: Room[];
@@ -88,7 +92,7 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
     fetchAll<GroupStudent>(from("group_students", "group_id, student_id"), ["group_id", "student_id"]),
     fetchAll<Enrollment>(from("enrollments", "id, student_id, course_id, group_id, enrolled_on, status, total, notes, monthly_fee, ends_on"), ["enrolled_on", "id"]),
     fetchAll<Balance>(from("enrollment_balances", "enrollment_id, total, paid, balance, months_due"), ["enrollment_id"]),
-    fetchAll<Payment>(from("payments", "id, enrollment_id, amount, paid_on, method, created_at, month_no"), ["paid_on", "id"]),
+    fetchAll<Payment>(from("payments", "id, enrollment_id, amount, paid_on, method, created_at, month_no, status, changed_at, history"), ["paid_on", "id"]),
     fetchAll<AttendanceStat>(from("attendance_stats", "group_id, student_id, sessions, present, late, absent, excused"), ["group_id", "student_id"]),
     fetchAll<GroupSession>(from("group_sessions", "group_id, session_date"), ["group_id", "session_date"]),
     fetchAll<MemberRow>(from("school_members", "user_id, role, full_name, email, teacher_id"), ["created_at", "user_id"]),
@@ -99,7 +103,7 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
   // every page that shows "Total" reads it from here.
   const owed = new Map(balances.map((row) => [row.enrollment_id, row.total]));
   return {
-    school: { ...school, colors }, courses, groups, students, groupStudents, balances, payments, attendanceStats, groupSessions, members, rooms,
+    school: { ...school, colors }, courses, groups, students, groupStudents, balances, payments: payments.filter((payment) => payment.status !== "deleted"), paymentLog: payments, attendanceStats, groupSessions, members, rooms,
     enrollments: enrollments.map((enrollment) => (enrollment.monthly_fee === null ? enrollment : { ...enrollment, total: owed.get(enrollment.id) ?? enrollment.monthly_fee })),
     teachers: teachers.map((teacher) => ({ ...teacher, hourly_rate: rates.get(teacher.id)?.hourly_rate ?? null, monthly_salary: rates.get(teacher.id)?.monthly_salary ?? null, pay_mode: rates.get(teacher.id)?.pay_mode ?? null, per_student_rate: rates.get(teacher.id)?.per_student_rate ?? null })),
   };

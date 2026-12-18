@@ -776,6 +776,11 @@ tbody tr:hover {
   height: 100%;
   border-radius: inherit;
 }
+.money-deleted {
+  color: var(--muted);
+  font-weight: 700;
+  text-decoration: line-through;
+}
 .money-ok {
   color: var(--green);
   font-weight: 700;
