@@ -8,7 +8,7 @@ import { Badge, Button, EmptyState, Icon, formatDate, initials, statusTone } fro
 import { EnrollmentForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
 import { Receipt, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
-import { BUCKET, looksLikeItsType, openFile } from "../lib/files";
+import { BUCKET, looksLikeItsType, openFile, studentFiles } from "../lib/files";
 
 type DocumentRow = { id: number; type: string; file_path: string; status: "Validé" | "À vérifier"; created_at: string };
 type NoteRow = { id: number; body: string; created_at: string };
@@ -118,7 +118,8 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const deleteStudent = async () => {
     const sure = await ask({ title: f.deleteTitle(student.full_name), danger: true, confirmLabel: f.deleteConfirm, text: f.deleteText });
     if (!sure) return;
-    const paths = [...documents.map((doc) => doc.file_path), ...(student.photo_path ? [student.photo_path] : [])];
+    // The whole folder: documents, photo and payment proofs (with replaced ones), read before it is gone.
+    const paths = [...new Set([...documents.map((doc) => doc.file_path), ...(student.photo_path ? [student.photo_path] : []), ...(await studentFiles(school.id, student.id))])];
     if (await save(() => supabase.from("students").delete().eq("id", student.id), f.deleted(student.full_name))) {
       if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
       onClose();

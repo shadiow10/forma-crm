@@ -1,6 +1,7 @@
 -- A payment's proof (0040) can be added or replaced later, when the wrong file was attached or none
--- was: always with a reason, and every change is kept. The earlier file stays in storage, so the
--- history still opens what was replaced. Only through change_payment_proof: the office cannot write
+-- was: always with a reason, and every change is kept. The earlier file stays in storage while the
+-- payment exists, so the history still opens what was replaced; deleting the payment (or the
+-- student) deletes those files too (client/src/lib/proofs.ts). Only through change_payment_proof: the office cannot write
 -- payments.proof_path or this history directly.
 
 create table payment_proof_changes (

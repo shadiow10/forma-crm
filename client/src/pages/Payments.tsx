@@ -9,7 +9,7 @@ import { supabase } from "../lib/supabase";
 import { Badge, Button, COLORS, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, todayISO } from "../ui";
 import { payRate } from "./Catalog";
 import { METHODS, MultiPaymentForm, PaymentForm, ProofDialog } from "./forms";
-import { openFile, removeFile } from "../lib/files";
+import { openFile, proofFilesOf, removeFiles } from "../lib/files";
 
 export const receiptNumber = (payment: Payment) => `R-${payment.paid_on.slice(0, 4)}-${String(payment.id).padStart(6, "0")}`;
 
@@ -103,12 +103,12 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
     ]);
   const remove = async (id: number, amount: number) => {
     const proof = payments.find((payment) => payment.id === id)?.proof_path;
-    const shared = Boolean(proof) && payments.some((payment) => payment.id !== id && payment.proof_path === proof);
-    // The proof goes with the payment: say so before, in plain words.
-    const sure = await ask({ title: p.deleteTitle(money(amount)), danger: true, confirmLabel: t.common.del, text: proof ? `${p.deleteText} ${shared ? p.deleteProofShared : p.deleteProofText}` : p.deleteText });
-    // A proof shared by several payments (one cheque, several subjects) stays while one still uses it.
-    if (sure && await save(() => supabase.from("payments").delete().eq("id", id), p.deleted)
-      && proof && !shared) await removeFile(proof);
+    // Its proof files go with the payment, the current one and those it replaced (0041), unless
+    // another payment still uses them (one cheque, several subjects). Read before the history goes.
+    const files = await proofFilesOf([id], payments);
+    const warning = files.length ? p.deleteProofText : proof ? p.deleteProofShared : "";
+    const sure = await ask({ title: p.deleteTitle(money(amount)), danger: true, confirmLabel: t.common.del, text: warning ? `${p.deleteText} ${warning}` : p.deleteText });
+    if (sure && await save(() => supabase.from("payments").delete().eq("id", id), p.deleted) && files.length) await removeFiles(files);
   };
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
   // Each tab's list shows 15 rows at a time.

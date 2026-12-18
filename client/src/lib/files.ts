@@ -1,4 +1,6 @@
 import { supabase } from "./supabase";
+import { proofFilesToDelete } from "./proofs.ts";
+import type { ProofHistoryRow } from "./proofs.ts";
 
 // The school's private bucket for student files (0003): documents, photos, payment proofs.
 export const BUCKET = "student-documents";
@@ -33,9 +35,23 @@ export async function uploadProof(schoolId: number, studentId: number, file: Fil
   return error ? { error: error.message } : { path };
 }
 export const removeFile = (path: string) => supabase.storage.from(BUCKET).remove([path]);
+export const removeFiles = (paths: string[]) => supabase.storage.from(BUCKET).remove(paths);
 export async function openFile(path: string) {
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60);
   if (error || !data) return false;
   window.open(data.signedUrl, "_blank", "noopener");
   return true;
+}
+
+// Read before the payments are deleted: their history goes with them.
+export async function proofFilesOf(paymentIds: number[], payments: { id: number; proof_path?: string | null }[]) {
+  const { data } = await supabase.from("payment_proof_changes").select("payment_id, old_path, new_path");
+  return proofFilesToDelete(paymentIds, payments, (data as ProofHistoryRow[] | null) ?? []);
+}
+
+// Every file in a student's folder: documents, photo, payment proofs, and anything left behind.
+export async function studentFiles(schoolId: number, studentId: number) {
+  const folder = `${schoolId}/${studentId}`;
+  const { data } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
+  return (data ?? []).filter((item) => item.id).map((item) => `${folder}/${item.name}`);
 }
