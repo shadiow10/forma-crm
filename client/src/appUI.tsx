@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { useAppT } from "./appCopy";
 import { Button, COLORS, DAYS, Icon } from "./ui";
 import type { FieldDef, IconName, Option } from "./ui";
+import { FILE_TYPES, fileProblem } from "./lib/files";
+import { LIMITS, checkEmail, checkName, checkPhone, checkText, checkWhole } from "./lib/validate";
 
 // The pieces only the signed-in app uses. They live apart from ui.tsx so that the app copy
 // they read is downloaded with the app, not with the landing page.
@@ -46,35 +48,63 @@ export function ConfirmDialog({ question, onAnswer }: { question: Question; onAn
   </div>;
 }
 
-export function FormModal({ title, subtitle, fields, initial, submitLabel, onClose, onSubmit, validate }: {
+// Every typed value is checked by the kind of field it is in; selects, dates and times are not typed.
+const checkField = (field: FieldDef, value: string) => {
+  if (field.type === "number") return checkWhole(value, field.min ?? 0, field.max);
+  if (field.type === "email") return checkEmail(value);
+  if (field.type === "tel") return checkPhone(value);
+  if (field.name) return checkName(value);
+  if (field.type === "textarea") return checkText(value, LIMITS.textarea);
+  if (!field.type || field.type === "text") return checkText(value, LIMITS.text);
+  return null;
+};
+
+export function FormModal({ title, subtitle, fields, initial, submitLabel, onClose, onSubmit, validate, children }: {
   title: string; subtitle?: string; fields: FieldDef[] | ((values: Record<string, string>) => FieldDef[]); initial: Record<string, string>; submitLabel: string;
-  onClose: () => void; onSubmit: (values: Record<string, string>) => Promise<boolean> | boolean;
+  onClose: () => void; onSubmit: (values: Record<string, string>, files: Record<string, File>) => Promise<boolean> | boolean;
   validate?: (values: Record<string, string>) => Record<string, string>;
+  children?: ReactNode; // shown under the fields, e.g. a history
 }) {
   const t = useAppT();
   const [values, setValues] = useState<Record<string, string>>(initial);
   const visibleFields = typeof fields === "function" ? fields(values) : fields;
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [files, setFiles] = useState<Record<string, File>>({});
   const [busy, setBusy] = useState(false);
   const set = (key: string, value: string) => { setValues((prev) => ({ ...prev, [key]: value })); setErrors((prev) => ({ ...prev, [key]: "" })); };
   const submit = async () => {
     const next: Record<string, string> = {};
     for (const field of visibleFields) {
+      if (field.disabled) continue;
+      if (field.type === "file") {
+        const file = files[field.key];
+        const problem = file ? await fileProblem(file) : null;
+        if (field.required && !file) next[field.key] = t.common.fileRequired;
+        else if (problem) next[field.key] = t.student[problem];
+        continue;
+      }
       const value = String(values[field.key] ?? "").trim();
       if (field.required && !value) next[field.key] = t.common.required;
-      else if (field.type === "number" && value && (!Number.isFinite(Number(value)) || Number(value) < (field.min ?? 0))) next[field.key] = t.common.numberMin(field.min ?? 0);
-      else if (field.type === "email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) next[field.key] = t.common.invalidEmail;
+      else if (value) {
+        const problem = checkField(field, value);
+        if (problem) next[field.key] = t.common.wrong(problem);
+      }
     }
     Object.assign(next, validate?.(values) ?? {});
     if (Object.values(next).some(Boolean)) { setErrors(next); return; }
     setBusy(true);
-    const ok = await onSubmit(values);
+    // Only the files of fields still shown: a proof picked before switching to cash is not sent.
+    const ok = await onSubmit(values, Object.fromEntries(visibleFields.filter((field) => field.type === "file" && files[field.key]).map((field) => [field.key, files[field.key]])));
     setBusy(false);
     if (ok) onClose();
   };
   const input = (field: FieldDef) => {
     const value = values[field.key] ?? "";
-    if (field.type === "select") return <select className="field" value={value} onChange={(event) => set(field.key, event.target.value)}>{(field.options ?? []).map((option) => <option key={optionValue(option)} value={optionValue(option)}>{optionLabel(option)}</option>)}</select>;
+    if (field.type === "select") return <select className="field" disabled={field.disabled} value={value} onChange={(event) => set(field.key, event.target.value)}>{(field.options ?? []).map((option) => <option key={optionValue(option)} value={optionValue(option)}>{optionLabel(option)}</option>)}</select>;
+    if (field.type === "file") return <label className="field file-field">
+      <input type="file" accept={FILE_TYPES.join(",")} onChange={(event) => { const file = event.target.files?.[0]; setFiles((prev) => { const next = { ...prev }; if (file) next[field.key] = file; else delete next[field.key]; return next; }); setErrors((prev) => ({ ...prev, [field.key]: "" })); }} />
+      <Icon name="upload" size={16} /><span>{files[field.key]?.name ?? field.placeholder ?? t.common.chooseFile}</span>
+    </label>;
     if (field.type === "textarea") return <textarea className="field textarea" value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
     if (field.type === "days") {
       const selected = value ? value.split(",") : [];
@@ -88,7 +118,8 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
         <input type="checkbox" checked={selected.includes(optionValue(option))} onChange={() => toggle(optionValue(option))} />{optionLabel(option)}
       </label>)}</div>;
     }
-    return <input className="field" type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
+    return <input className="field" disabled={field.disabled} type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} step={field.type === "number" ? 1 : undefined}
+      autoComplete={field.type === "tel" ? "tel" : field.type === "email" ? "email" : undefined} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
   };
   return <div className="drawer-layer" onClick={onClose}><div className="form-modal" role="dialog" aria-label={title} onClick={(event) => event.stopPropagation()}>
     <div className="form-modal-head"><div><span className="eyebrow">{subtitle || t.common.form}</span><h2>{title}</h2></div><button className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
@@ -97,7 +128,7 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
       {input(field)}
       {field.hint && <span className="field-hint">{field.hint}</span>}
       {errors[field.key] && <span className="field-error">{errors[field.key]}</span>}
-    </div>)}</div></div>
+    </div>)}</div>{children}</div>
     <div className="form-modal-foot"><Button variant="outline" onClick={onClose}>{t.common.cancel}</Button><Button icon="check" disabled={busy} onClick={submit}>{busy ? t.common.saving : submitLabel}</Button></div>
   </div></div>;
 }

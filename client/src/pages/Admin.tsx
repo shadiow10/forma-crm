@@ -10,11 +10,14 @@ import { LANGS } from "../i18n";
 import { locale, setLang, useLang } from "../lang";
 import type { Lang } from "../lang";
 import { CLASSTRA, formatColors, logoColors, parseColors } from "../lib/colors";
+import { LIMITS, checkEmail, checkPhone, checkText } from "../lib/validate";
+import type { Problem } from "../lib/validate";
 import type { SchoolColors as Colors } from "../lib/colors";
 import { EXTRA_PACKS, PLANS } from "../lib/plans";
 import type { PlanId } from "../lib/plans";
 import type { Discount, MemberRow } from "../lib/queries";
 import { supabase } from "../lib/supabase";
+import { offLabel } from "../lib/discounts";
 import { FormModal, ShowMore } from "../appUI";
 import { Badge, Button, COLORS, EmptyState, Icon, PageHeader, Panel, formatDate, initialsBadge, todayISO, variants } from "../ui";
 import type { IconName } from "../ui";
@@ -157,10 +160,25 @@ function SchoolSettings() {
   };
   const [values, setValues] = useState({ name: school.name, phone: school.phone ?? "", email: school.email ?? "", address: school.address ?? "", currency: school.currency });
   const [busy, setBusy] = useState(false);
-  const set = (key: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [key]: event.target.value });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const set = (key: keyof typeof values) => (event: { target: { value: string } }) => { setValues({ ...values, [key]: event.target.value }); setErrors({ ...errors, [key]: "" }); };
+  // Same rules and messages as the other forms (lib/validate.ts): the school's name, phone and
+  // email go on every receipt and certificate.
+  const problems = () => {
+    const found: Record<string, string> = {};
+    const check = (key: string, problem: Problem | null) => { if (problem) found[key] = t.common.wrong(problem); };
+    const name = values.name.trim();
+    if (name.length < 2) found.name = s.nameShort; else check("name", checkText(name, 120));
+    if (values.phone.trim()) check("phone", checkPhone(values.phone.trim()));
+    if (values.email.trim()) check("email", checkEmail(values.email.trim()));
+    check("address", checkText(values.address.trim(), LIMITS.address));
+    return found;
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!values.name.trim()) return;
+    const found = problems();
+    setErrors(found);
+    if (Object.keys(found).length) return;
     setBusy(true);
     // Sessions per month moved to each course (0025).
     await save(() => supabase.from("schools").update({
@@ -171,10 +189,10 @@ function SchoolSettings() {
   return <Panel title={s.profile}>
     <form onSubmit={submit}>
       <div className="settings-form">
-        <label>{s.fName}<input className="field" required value={values.name} onChange={set("name")} /></label>
-        <label>{s.fPhone}<input className="field" value={values.phone} onChange={set("phone")} /></label>
-        <label>{s.fEmail}<input className="field" type="email" value={values.email} onChange={set("email")} /></label>
-        <label>{s.fAddress}<input className="field" value={values.address} onChange={set("address")} /></label>
+        <label>{s.fName}<input className="field" required value={values.name} onChange={set("name")} aria-invalid={Boolean(errors.name)} />{errors.name && <span className="field-error">{errors.name}</span>}</label>
+        <label>{s.fPhone}<input className="field" type="tel" autoComplete="tel" placeholder="021 12 34 56" value={values.phone} onChange={set("phone")} aria-invalid={Boolean(errors.phone)} />{errors.phone && <span className="field-error">{errors.phone}</span>}</label>
+        <label>{s.fEmail}<input className="field" type="email" autoComplete="email" placeholder="contact@ecole.dz" value={values.email} onChange={set("email")} aria-invalid={Boolean(errors.email)} />{errors.email && <span className="field-error">{errors.email}</span>}</label>
+        <label>{s.fAddress}<input className="field" value={values.address} onChange={set("address")} aria-invalid={Boolean(errors.address)} />{errors.address && <span className="field-error">{errors.address}</span>}</label>
         <label>{s.fCurrency}<select className="field" value={values.currency} onChange={set("currency")}>{Object.keys(t.v.currency).map((code) => <option key={code} value={code}>{t.v.currency[code]}</option>)}</select></label>
       </div>
       <div className="settings-logo">
@@ -468,13 +486,13 @@ function UserSettings({ userId }: { userId: string }) {
 type LogRow = { id: number; at: string; actor: string | null; actor_name: string | null; table_name: string; action: "INSERT" | "UPDATE" | "DELETE"; old_row: Record<string, any> | null; new_row: Record<string, any> | null; changed: string[] | null };
 // The log keeps no personal details, only the names of the fields that changed (see migration 0012),
 // so names are resolved against the live data and fall back once the record is gone.
-const LOG_KINDS = ["", "payments", "enrollments", "students", "school_members"];
-const LOG_ICONS: Record<string, IconName> = { payments: "wallet", enrollments: "enrol", students: "graduation", school_members: "lock" };
+const LOG_KINDS = ["", "payments", "enrollments", "students", "school_members", "courses", "discounts", "teachers", "groups", "group_students", "attendance", "rooms", "student_documents", "student_notes", "complaints"];
+const LOG_ICONS: Record<string, IconName> = { payments: "wallet", enrollments: "enrol", students: "graduation", school_members: "lock", courses: "book", course_discounts: "wallet", discounts: "wallet", teachers: "teacher", groups: "users", group_students: "users", attendance: "check", rooms: "door", student_documents: "file", student_notes: "edit", complaints: "warning" };
 
 function ActivityLog() {
   const t = useAppT();
   const s = t.settings;
-  const { studentById, enrollments, courses, members, money, notify } = useData();
+  const { studentById, enrollments, courses, teachers, groupById, members, money, notify } = useData();
   const changedFields = (changed: string[] | null) =>
     changed?.length ? ` (${changed.map((field) => s.fields[field] ?? field).join(", ")})` : "";
   const [kind, setKind] = useState("");
@@ -514,9 +532,21 @@ function ActivityLog() {
     }
     if (table_name === "students") {
       const student = studentName(data.id);
+      if (action === "UPDATE" && !old!.archived_at !== !data.archived_at) return data.archived_at ? s.logArchived(student) : s.logRestored(student);
       if (action === "INSERT") return s.logStudentIn(student);
       if (action === "DELETE") return s.logStudentOut(student);
       return s.logStudentEdit(student, changedFields(changed));
+    }
+    if (table_name !== "school_members") {
+      // Personal details are not in the log (0044): a teacher is named from the current list.
+      const name = table_name === "courses" || table_name === "groups" || table_name === "rooms" || table_name === "discounts" ? data.name
+        : table_name === "course_discounts" ? `« ${data.label} » (${courses.find((course) => course.id === data.course_id)?.name ?? s.someCourse})`
+        : table_name === "teachers" ? teachers.find((teacher) => teacher.id === data.id)?.full_name ?? ""
+        : table_name === "group_students" ? `${studentName(data.student_id)} · ${groupById.get(data.group_id)?.name ?? ""}`
+        : table_name === "complaints" ? `#${data.id}${data.status ? ` (${t.complaints.statuses[data.status] ?? data.status})` : ""}${data.student_id ? ` · ${studentName(data.student_id)}` : ""}`
+        : table_name === "attendance" ? `${studentName(data.student_id)} · ${data.session_date ? formatDate(data.session_date) : ""}${data.status ? ` (${t.attendance.labels[data.status] ?? data.status})` : ""}`
+        : studentName(data.student_id);
+      return s.logGeneric(action, s.logThing[table_name] ?? table_name, name ?? "", action === "UPDATE" ? changedFields(changed) : "");
     }
     const who = memberName(data.user_id);
     const roleName = (role: string) => t.roles[role as Role] ?? role;
@@ -541,7 +571,8 @@ function ActivityLog() {
 function Discounts() {
   const t = useAppT();
   const s = t.settings;
-  const { school, discounts, save, ask } = useData();
+  const c = t.courses;
+  const { school, discounts, money, save, ask } = useData();
   const [editing, setEditing] = useState<Discount | "new" | null>(null);
   const remove = async (discount: Discount) => {
     if (await ask({ title: s.discountDeleteTitle(discount.name), text: s.discountDeleteText, confirmLabel: t.common.del, danger: true })) {
@@ -552,7 +583,7 @@ function Discounts() {
     <p className="form-hint">{s.discountsHint}</p>
     {discounts.length ? <div className="document-list">{discounts.map((discount) => <div className="document-row" key={discount.id}>
       <span className="document-icon"><Icon name="wallet" size={16} /></span>
-      <div><strong>{discount.name}</strong><span>−{discount.percent} %</span></div>
+      <div><strong>{discount.name}</strong><span>{offLabel(discount, money)}</span></div>
       <button type="button" className="badge-button" title={s.discountToggle} onClick={() => save(() => supabase.from("discounts").update({ active: !discount.active }).eq("id", discount.id), s.discountSaved)}>
         <Badge tone={discount.active ? "success" : "neutral"} dot>{discount.active ? s.discountActive : s.discountHidden}</Badge>
       </button>
@@ -560,14 +591,25 @@ function Discounts() {
       <button type="button" className="row-menu" onClick={() => { void remove(discount); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>
     </div>)}</div> : <EmptyState title={s.discountEmpty} text={s.discountEmptyText} />}
     {editing && <FormModal title={editing === "new" ? s.discountAdd : s.discountEdit} subtitle={s.discountsTitle} submitLabel={t.common.save} onClose={() => setEditing(null)}
-      initial={{ name: editing === "new" ? "" : editing.name, percent: editing === "new" ? "" : String(editing.percent) }}
-      fields={[
+      initial={{
+        name: editing === "new" ? "" : editing.name,
+        kind: editing !== "new" && editing.amount != null ? "amount" : "percent",
+        off: editing === "new" ? "" : String(editing.percent ?? editing.amount),
+      }}
+      fields={(values) => [
         { key: "name", label: s.discountName, required: true, placeholder: s.discountNamePlaceholder },
-        { key: "percent", label: s.discountPercent, type: "number", required: true, min: 1 },
+        // A percentage off, or a fixed amount off ("−5 000 DA"), never both.
+        { key: "kind", label: c.discountKind, type: "select", options: [{ value: "percent", label: c.kindPercent }, { value: "amount", label: c.kindAmount }] },
+        { key: "off", label: values.kind === "amount" ? c.discountAmount(school.currency) : s.discountPercent, type: "number", required: true, min: 1 },
       ]}
-      validate={(values) => ({ percent: Number(values.percent) >= 1 && Number(values.percent) <= 100 && Number.isInteger(Number(values.percent)) ? "" : s.discountErrPercent })}
+      validate={(values) => {
+        const off = Number(values.off);
+        const ok = Number.isInteger(off) && off >= 1 && (values.kind === "amount" || off <= 100);
+        return { off: ok ? "" : values.kind === "amount" ? t.common.required : s.discountErrPercent };
+      }}
       onSubmit={(values) => {
-        const row = { name: values.name.trim(), percent: Number(values.percent) };
+        const off = Number(values.off);
+        const row = { name: values.name.trim(), percent: values.kind === "percent" ? off : null, amount: values.kind === "amount" ? off : null };
         return save(() => editing === "new" ? supabase.from("discounts").insert({ ...row, school_id: school.id }) : supabase.from("discounts").update(row).eq("id", editing.id), s.discountSaved);
       }} />}
   </Panel>;

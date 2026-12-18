@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Complaints } from "./pages/Complaints";
 import { rolePages } from "./auth";
 import type { Member, PageKey } from "./auth";
 import { useAppT } from "./appCopy";
@@ -37,6 +38,7 @@ const PAGES: { key: PageKey; path: string; icon: IconName; section: Section }[] 
   { key: "rooms", path: "/salles", icon: "door", section: "organisation" },
   { key: "analytics", path: "/statistiques", icon: "chart", section: "followUp" },
   { key: "certificates", path: "/certificats", icon: "award", section: "followUp" },
+  { key: "complaints", path: "/reclamations", icon: "warning", section: "followUp" },
   { key: "settings", path: "/parametres", icon: "settings", section: "settings" },
 ];
 const SECTIONS: Section[] = ["daily", "organisation", "followUp", "settings"];
@@ -155,6 +157,7 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
       case "rooms": return <Rooms openGroup={setGroupId} />;
       case "analytics": return <Analytics />;
       case "certificates": return <Certificates />;
+      case "complaints": return <Complaints openStudent={setStudentId} />;
       case "settings": return <Settings userId={userId} tab={settingsTab} />;
     }
   };

@@ -11,6 +11,9 @@ const files = [
   { name: "présences.csv", text: toCSV([["date"], ["2026-11-15"]]) },   // accented name: UTF-8 flag
 ];
 assert.equal(files[0].text, '﻿"nom","téléphone"\r\n"Haddad Lina","0555123456"\r\n"Dit ""Lili""",""');
+// Formula-looking cells stay text in Excel; real numbers and phone numbers are untouched.
+assert.equal(toCSV([['=HYPERLINK("http://x")', "@SUM(A1)", "-1+2", "+213 555 12 34 56", "-500", "Amine"]]),
+  '﻿"\'=HYPERLINK(""http://x"")","\'@SUM(A1)","\'-1+2","+213 555 12 34 56","-500","Amine"');
 
 const dir = mkdtempSync(join(tmpdir(), "zipcheck-"));
 writeFileSync(join(dir, "out.zip"), Buffer.from(await zipFiles(files).arrayBuffer()));

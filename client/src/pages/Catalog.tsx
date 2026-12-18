@@ -3,6 +3,7 @@ import { label as labelOf, useAppT } from "../appCopy";
 import type { AppCopy } from "../appCopy";
 import { useData } from "../data";
 import type { Course, PayMode, Teacher } from "../lib/queries";
+import { checkText, checkWhole } from "../lib/validate";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal, useShowMore } from "../appUI";
 import { Badge, Button, COLORS, EmptyState, Icon, PALETTE, tint, tintSoft, PageHeader, Panel, clampPercent, downloadCSV, percent } from "../ui";
@@ -20,7 +21,9 @@ const text = (value: string | undefined) => value?.trim() || null;
 function CourseForm({ course, onClose }: { course?: Course; onClose: () => void }) {
   const t = useAppT();
   const c = t.courses;
-  const { school, courses, save, isSoutien } = useData();
+  const { school, courses, save, isSoutien, isDirector } = useData();
+  // The price (and how it is billed) is the director's (0039): the office sees it, cannot change it.
+  const locked = Boolean(course) && !isDirector;
   // An école de soutien bills by the month by default; a formation may still sell a monthly subject.
   return <FormModal title={course ? c.formEdit : c.formNew} subtitle={c.formSubject} submitLabel={course ? t.common.save : c.submitNew} onClose={onClose}
     initial={{
@@ -30,13 +33,13 @@ function CourseForm({ course, onClose }: { course?: Course; onClose: () => void 
     fields={(values) => [
       { key: "name", label: c.fName, required: true, full: true, placeholder: isSoutien ? "Maths" : c.fNamePlaceholder },
       { key: "short_name", label: c.fShort, placeholder: isSoutien ? "Maths" : c.fShortPlaceholder },
-      { key: "billing", label: t.so.fBilling, type: "select", options: [{ value: "monthly", label: t.so.billingMonthly }, { value: "total", label: t.so.billingTotal }] },
+      { key: "billing", label: t.so.fBilling, type: "select", disabled: locked, options: [{ value: "monthly", label: t.so.billingMonthly }, { value: "total", label: t.so.billingTotal }] },
       ...(values.billing === "monthly"
         ? [{ key: "level", label: t.so.fLevel, type: "select" as const, options: levelOptions(t.so.noLevel) },
            // A month of this subject = this many sessions, counted from the pupil's first session (0025).
-           { key: "sessions", label: t.so.fSessions, type: "number" as const, required: true, min: 1, placeholder: "4" }]
+           { key: "sessions", label: t.so.fSessions, type: "number" as const, required: true, min: 1, placeholder: "4", disabled: locked }]
         : [{ key: "duration", label: c.fDuration, type: "select" as const, options: (course && course.duration && !DURATIONS.includes(course.duration) ? [course.duration, ...DURATIONS] : DURATIONS).map((value) => ({ value, label: t.v.months(monthsOf(value)) })) }]),
-      { key: "price", label: values.billing === "monthly" ? t.so.fMonthlyPrice(school.currency) : c.fPrice(school.currency), type: "number", required: true, full: true, placeholder: values.billing === "monthly" ? "3000" : "45000" },
+      { key: "price", label: `${values.billing === "monthly" ? t.so.fMonthlyPrice(school.currency) : c.fPrice(school.currency)}${locked ? ` · ${c.priceDirectorOnly}` : ""}`, type: "number", required: true, full: true, disabled: locked, placeholder: values.billing === "monthly" ? "3000" : "45000" },
     ]}
     validate={(values) => ({ sessions: values.billing === "monthly" && !(Number.isInteger(Number(values.sessions)) && Number(values.sessions) >= 1 && Number(values.sessions) <= 31) ? t.so.sessionsRange : "" })}
     onSubmit={(values) => {
@@ -69,7 +72,7 @@ export function Courses() {
 
   const more = useShowMore(courses);
   return <>
-    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={canEdit ? c.action : undefined} onAction={() => setEditing("new")}
+    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={isDirector ? c.action : undefined} onAction={() => setEditing("new")}
       extra={<Button variant="outline" icon="download" onClick={exportCatalogue}>{t.common.export}</Button>} />
     {courses.length ? <><div className="class-cards">{more.visible.map((course) => {
       const s = stats(course);
@@ -119,11 +122,11 @@ function TeacherForm({ teacher, onClose }: { teacher?: Teacher; onClose: () => v
     initial={{ full_name: teacher?.full_name ?? "", subject: teacher?.subject ?? courses[0]?.name ?? "", phone: teacher?.phone ?? "", email: teacher?.email ?? "", contract: teacher?.contract ?? "Temps partiel",
       pay_mode: teacher?.pay_mode ?? "hour", hourly_rate: String(teacher?.hourly_rate ?? 2000), monthly_salary: teacher?.monthly_salary == null ? "" : String(teacher.monthly_salary), per_student_rate: teacher?.per_student_rate == null ? "" : String(teacher.per_student_rate), revenue_share: teacher?.revenue_share == null ? "" : String(teacher.revenue_share) }}
     fields={(values) => [
-      { key: "full_name", label: w.fName, required: true, full: true },
+      { key: "full_name", label: w.fName, required: true, full: true, name: true, placeholder: t.student.fNamePlaceholder },
       { key: "subject", label: w.fSpecialty, placeholder: w.fSpecialtyPlaceholder },
       { key: "contract", label: w.fContract, type: "select", options: CONTRACTS.map((value) => ({ value, label: labelOf(t.v.contract, value) })) },
-      { key: "phone", label: t.common.phone },
-      { key: "email", label: t.common.email, type: "email" },
+      { key: "phone", label: t.common.phone, type: "tel", placeholder: t.student.fPhonePlaceholder },
+      { key: "email", label: t.common.email, type: "email", placeholder: t.student.fEmailPlaceholder },
       { key: "pay_mode", label: w.fPayMode, type: "select", options: PAY_MODES.map((value) => ({ value, label: w.payModes[value] })) },
       values.pay_mode === "month" ? { key: "monthly_salary", label: t.so.fSalary(school.currency), type: "number", required: true, min: 0 }
         : values.pay_mode === "percent" ? { key: "revenue_share", label: w.fShare, type: "number", required: true, min: 1 }

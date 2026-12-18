@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from "react";
 import { locale } from "./lang";
 import { Mark } from "./Logo";
 import { Icon, type IconName } from "./icons";
+import { csvCell } from "./lib/zip";
 import type { CSSProperties, ReactNode } from "react";
 
 // Shared building blocks for every page: colors, icons, badges, buttons, panels, forms and drawers.
@@ -50,11 +51,13 @@ export const todayISO = () => new Date().toLocaleDateString("sv-SE");
 export const formatDate = (iso: string | null | undefined, style: "short" | "long" = "short") =>
   iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(locale(), style === "long" ? { day: "numeric", month: "long", year: "numeric" } : { day: "2-digit", month: "short", year: "numeric" }) : "—";
 export const formatTime = (time: string | null) => (time ? time.slice(0, 5) : "");
+// A moment (timestamptz) as the person's local date and hour: "18 déc. 2026, 14:32".
+export const formatDateTime = (iso: string) => new Date(iso).toLocaleString(locale(), { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 export const percent = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0);
 export const clampPercent = (value: number) => Math.max(0, Math.min(100, value));
 
 export const downloadCSV = (filename: string, rows: (string | number | null)[][]) => {
-  const content = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const content = rows.map((row) => row.map(csvCell).join(",")).join("\n");
   const url = URL.createObjectURL(new Blob(["﻿" + content], { type: "text/csv;charset=utf-8;" }));
   const link = document.createElement("a");
   link.href = url;
@@ -63,7 +66,7 @@ export const downloadCSV = (filename: string, rows: (string | number | null)[][]
   URL.revokeObjectURL(url);
 };
 
-type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "purple" | "paid";
+export type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "purple" | "paid";
 // Charte status pills: paid = palm + sand, partial = saffron + umber, late/unpaid = umber + saffron,
 // anything else outlined. The label is always written: a state is never told by colour alone.
 const tones: Record<Tone, CSSProperties> = {
@@ -158,13 +161,16 @@ export type Option = string | { value: string; label: string };
 export type FieldDef = {
   key: string;
   label: string;
-  type?: "text" | "number" | "email" | "date" | "time" | "select" | "textarea" | "days" | "checks"; // checks: several options, stored "a,b,c"
+  type?: "text" | "number" | "email" | "tel" | "date" | "time" | "select" | "textarea" | "days" | "checks" | "file"; // checks: several options, stored "a,b,c"; file: PDF/JPEG/PNG, passed to onSubmit
+  hint?: string; // a line under the field
+  name?: boolean; // a person's name: letters, spaces, - and ' only
   options?: Option[];
   placeholder?: string;
   required?: boolean;
   full?: boolean;
   min?: number;
-  hint?: string; // a line under the field, e.g. the price a choice gives
+  max?: number;
+  disabled?: boolean; // shown, not editable, and not checked
 };
 
 // Light or dark, remembered per browser. The dark rules only cover the public site and the

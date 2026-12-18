@@ -4,7 +4,7 @@ import { arrivedToSetPassword, supabase } from "./lib/supabase";
 import { clearSchoolCache } from "./lib/schoolCache";
 
 export type Role = "director" | "secretaire" | "teacher";
-export type PageKey = "dashboard" | "students" | "enrollments" | "formations" | "teachers" | "groups" | "planning" | "attendance" | "payments" | "rooms" | "analytics" | "certificates" | "settings";
+export type PageKey = "dashboard" | "students" | "enrollments" | "formations" | "teachers" | "groups" | "planning" | "attendance" | "payments" | "rooms" | "analytics" | "certificates" | "complaints" | "settings";
 
 export type Member = {
   role: Role;
@@ -17,8 +17,8 @@ export const ROLES: Role[] = ["director", "secretaire", "teacher"];
 
 // Menu access per role. The database enforces the same rules; this only hides pages a role cannot use.
 export const rolePages: Record<Role, PageKey[]> = {
-  director: ["dashboard", "students", "enrollments", "formations", "teachers", "groups", "planning", "rooms", "attendance", "payments", "analytics", "certificates", "settings"],
-  secretaire: ["dashboard", "students", "enrollments", "formations", "groups", "planning", "rooms", "attendance", "payments", "settings"],
+  director: ["dashboard", "students", "enrollments", "formations", "teachers", "groups", "planning", "rooms", "attendance", "payments", "analytics", "certificates", "complaints", "settings"],
+  secretaire: ["dashboard", "students", "enrollments", "formations", "groups", "planning", "rooms", "attendance", "payments", "complaints", "settings"],
   teacher: ["planning", "groups", "attendance", "formations", "settings"],
 };
 

@@ -32,7 +32,7 @@ returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   new.done_at := case when new.status = 'nouveau' then null else coalesce(new.done_at, now()) end;
   if new.kind = 'close_school' and new.status = 'fait' and old.status is distinct from 'fait' then
-    update public.schools set delete_after = current_date + 30, delete_requested_by = new.requested_by
+    update public.schools set delete_after = private.today() + 30, delete_requested_by = new.requested_by
       where id = new.school_id and not is_demo and delete_after is null;
   end if;
   return new;

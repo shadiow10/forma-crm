@@ -1,3 +1,9 @@
+-- (Written as 0036 on redesign-yanis; renumbered 0048 to come after 0036–0047.)
+-- It replaces 0043's rule that a payment changes only through correct_payment() with a reason:
+-- the director edits it directly and the trigger below keeps the earlier values. The
+-- payment_corrections already written stay readable. Student notes can be edited and deleted
+-- again by the office (0044 had made them append-only).
+--
 -- A payment never disappears. It stays in the history as Done ('ok'), Edited or Deleted:
 -- the money a school says it received is a record, so a mistake is corrected, not erased.
 --
@@ -83,3 +89,13 @@ cross join lateral (
                     then private.months_due(e.group_id, e.student_id, e.ends_on, coalesce(c.sessions_per_month, s.sessions_per_month)) end as months_due) m
 ) b
 left join lateral (select sum(pay.amount) as paid from public.payments pay where pay.enrollment_id = e.id and pay.status <> 'deleted') p on true;
+
+-- 0043's guard sent every change through correct_payment(); the history above now keeps them.
+drop trigger guard_payment_change on payments;
+drop function private.guard_payment_change();
+
+-- Notes: the office adds, edits and deletes them (0044 had removed edit and delete).
+create policy "office edits notes" on student_notes for update to authenticated
+  using (private.has_role(school_id, '{director,secretaire}')) with check (private.has_role(school_id, '{director,secretaire}'));
+create policy "office deletes notes" on student_notes for delete to authenticated
+  using (private.has_role(school_id, '{director,secretaire}'));

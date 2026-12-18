@@ -7236,7 +7236,7 @@ a.auth-submit {
 .cl-amount b {
   display: inline-block;
   font:
-    800 var(--p-font);
+    800 clamp(34px, 4.5vw, 52px) / 1.1 var(--p-font);
   letter-spacing: -0.015em;
   color: var(--sun);
   animation: cl-pop 0.35s ease;
@@ -11898,6 +11898,84 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   gap: 10px;
   margin-top: 16px;
 }
+
+/* Course discounts (0039): open discounts on a course card, and the director's list. */
+.course-discounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.discount-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.discount-row p {
+  margin: 0;
+}
+.field:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* File field (payment proofs, 0040): a native file input dressed as a field. */
+.file-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.file-field input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-field span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Proof history under the proof change form (0041). */
+.form-modal-body .proof-history {
+  margin-top: 14px;
+}
+.proof-history .note-row button {
+  margin-top: 6px;
+}
+
+/* A corrected payment's receipt (0043). */
+.print-receipt .receipt-corrected {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-style: italic;
+}
+
+/* An archived student's drawer (0044): their records stay, read under this notice. */
+.archived-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--warning-soft, #fff7e6);
+  color: var(--warning-text, #8a5a00);
+  font-size: 13px;
+}
+
+/* Complaints (0045): the reported text keeps its line breaks; the student record lists theirs. */
+.complaint-details { white-space: pre-wrap; margin: 10px 0; }
+.complaint-steps .note-row p { white-space: pre-wrap; }
+.section-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.section-title-row h4 { margin: 0; }
+
+/* An enrollment's actions: collect a payment, and the director's price change (0047). */
+.registration-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Teacher record: pay for a month, split between the teacher and the school (0038). */
 .teacher-pay-head {
