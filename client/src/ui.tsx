@@ -66,7 +66,7 @@ export const downloadCSV = (filename: string, rows: (string | number | null)[][]
   URL.revokeObjectURL(url);
 };
 
-type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "purple" | "paid";
+export type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "purple" | "paid";
 // Charte status pills: paid = palm + sand, partial = saffron + umber, late/unpaid = umber + saffron,
 // anything else outlined. The label is always written: a state is never told by colour alone.
 const tones: Record<Tone, CSSProperties> = {

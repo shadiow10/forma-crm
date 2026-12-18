@@ -710,3 +710,36 @@ console.log("field limits: ok");
   }
   console.log("records kept: ok");
 }
+
+// Complaints (0045): recorded and followed by the office, never deleted, every step kept.
+{
+  await db.exec("set test.uid = ''");
+  await db.exec(`update school_members set full_name = 'Amina Secrétaire' where user_id = '${U.S}'`);
+  const [{ id: student }] = (await db.query("select min(id) id from students where school_id = 1")).rows;
+  const [c] = await as("S", `insert into complaints (school_id, student_id, source, category, subject, details, status, reported_by_name, created_at)
+    values (1, ${student}, 'Parent', 'Paiement', 'Reçu non remis', 'Le parent n''a pas reçu le reçu de décembre.', 'Résolu', 'Quelqu''un', '2020-01-01') returning id, status, reported_by_name, created_at`);
+  assert.deepEqual([c.status, c.reported_by_name], ["Ouvert", "Amina Secrétaire"], "a new complaint is open, reported by the signed-in user");
+  assert.ok(new Date(c.created_at).getFullYear() > 2020, "and dated now, whatever the form sends");
+  assert.equal((await as("T", "select count(*)::int n from complaints"))[0].n, 0, "a teacher sees no complaint");
+  assert.equal((await as("D2", "select count(*)::int n from complaints"))[0].n, 0, "nor does another school");
+  assert.ok(await fails("S", `update complaints set status = 'Résolu' where id = ${c.id}`), "the status moves only with a follow-up");
+  assert.ok(await fails("S", `select public.complaint_step(${c.id}, 'ok', 'Résolu')`), "a follow-up says what was done");
+  await as("S", `select public.complaint_step(${c.id}, E'Appelé le parent.\\nReçu réimprimé.', 'En cours')`);
+  await as("D", `select public.complaint_step(${c.id}, 'Reçu remis en main propre.', 'Résolu')`);
+  const [closed] = (await db.query(`select status, closed_at, closed_by_name from complaints where id = ${c.id}`)).rows;
+  assert.ok(closed.status === "Résolu" && closed.closed_at && closed.closed_by_name === "Karim Directeur", "closing says when and by whom");
+  assert.ok(await fails("S", `update complaints set subject = 'Autre chose' where id = ${c.id}`), "a closed complaint is read-only");
+  assert.ok(await fails("S", `select public.complaint_step(${c.id}, 'Encore une remarque', null)`), "it takes a step only to reopen");
+  await as("S", `select public.complaint_step(${c.id}, 'Le parent rappelle : reçu illisible.', 'Ouvert')`);
+  assert.equal((await db.query(`select closed_at from complaints where id = ${c.id}`)).rows[0].closed_at, null, "reopening clears the closure");
+  assert.equal((await as("S", `update complaints set subject = 'Reçu illisible' where id = ${c.id} returning id`)).length, 1, "an open complaint can be edited");
+  const steps = await as("S", `select old_status, new_status, author_name from complaint_steps where complaint_id = ${c.id} order by id`);
+  assert.deepEqual(steps.map((s) => [s.old_status, s.new_status, s.author_name]),
+    [["Ouvert", "En cours", "Amina Secrétaire"], ["En cours", "Résolu", "Karim Directeur"], ["Résolu", "Ouvert", "Amina Secrétaire"]], "every step is kept with its author");
+  assert.equal((await as("D", `delete from complaints where id = ${c.id} returning id`)).length, 0, "nobody deletes a complaint, not even the director");
+  assert.equal((await as("D", `delete from complaint_steps where complaint_id = ${c.id} returning id`)).length, 0, "nor a step");
+  assert.ok(await fails("D", `insert into complaint_steps (school_id, complaint_id, body) values (1, ${c.id}, 'Faux suivi ajouté')`), "steps are written by complaint_step only");
+  const [log] = await as("D", `select new_row from activity_log where table_name = 'complaints' order by id desc limit 1`);
+  assert.equal(log.new_row.subject, undefined, "the log keeps no free text");
+  console.log("complaints: ok");
+}

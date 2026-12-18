@@ -92,6 +92,8 @@ export function friendlyError(error: { code?: string; message: string }, e: AppC
   if (error.code === "CL010") return e.overpaid; // 0043: a correction above what the enrollment owes
   if (error.code === "CL011") return e.groupHasAttendance; // 0044: a group with attendance is cancelled, not deleted
   if (error.code === "CL012") return e.studentHasPayments; // 0044: a student with payments is archived, not deleted
+  if (error.code === "CL013") return e.complaintClosed; // 0045: a closed complaint is reopened first
+  if (error.code === "CL014") return e.complaintStep; // 0045: a follow-up says what was done
   if (error.code === "CL006") return e.attendanceWindow; // 0037: a teacher's register, today and the 7 days before
   if (/fetch|network/i.test(error.message)) return e.network;
   // Raw Postgres messages name tables, columns and constraints. Dev console only: in production the

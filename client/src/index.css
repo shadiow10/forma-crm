@@ -11916,3 +11916,9 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   color: var(--warning-text, #8a5a00);
   font-size: 13px;
 }
+
+/* Complaints (0045): the reported text keeps its line breaks; the student record lists theirs. */
+.complaint-details { white-space: pre-wrap; margin: 10px 0; }
+.complaint-steps .note-row p { white-space: pre-wrap; }
+.section-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.section-title-row h4 { margin: 0; }

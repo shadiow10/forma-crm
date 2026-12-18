@@ -4,6 +4,7 @@ import { friendlyError, useData } from "../data";
 import type { EnrollmentStatus, Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 import { Drawer, ShowMore } from "../appUI";
+import { StudentComplaints } from "./Complaints";
 import { Badge, Button, EmptyState, Icon, formatDate, formatDateTime, initials, statusTone } from "../ui";
 import { EnrollmentForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
 import { Receipt, usePrintReceipt } from "./Payments";
@@ -227,6 +228,8 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       <div className="drawer-note-footer"><span>{f.noteVisible}</span><Button icon="check" disabled={!note.trim()} onClick={addNote}>{f.addNote}</Button></div>
       <ShowMore items={notes}>{(list) => list.map((item) => <div className="note-row" key={item.id}><span>{formatDate(item.created_at)}</span><p>{item.body}</p></div>)}</ShowMore>
     </div>
+
+    {canEdit && <StudentComplaints studentId={student.id} />}
 
   </Drawer>
     {form === "edit" && <StudentForm student={student} onClose={() => setForm(null)} />}
