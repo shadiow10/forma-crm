@@ -9,10 +9,8 @@ import { EnrollmentEditForm, EnrollmentForm, PaymentEditForm, PaymentForm, Stude
 import { PaymentStatusBadge, Receipt, paymentChangeNote, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
 
-type DocumentRow = { id: number; type: string; file_path: string; status: "Validé" | "À vérifier"; created_at: string };
 type NoteRow = { id: number; body: string; created_at: string };
 // Stored values, shown through the copy.
-const DOCUMENT_TYPES = ["Carte d'identité", "Photo d'identité", "Diplôme / justificatif", "Contrat", "Autre"];
 const STATUSES: EnrollmentStatus[] = ["Inscrit", "En cours", "Terminé", "Abandonné"];
 const BUCKET = "student-documents";
 
@@ -41,10 +39,8 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const [editEnrollment, setEditEnrollment] = useState<Enrollment | null>(null);
   const [editPayment, setEditPayment] = useState<Payment | null>(null);
   const [editNote, setEditNote] = useState<{ id: number; body: string } | null>(null);
-  const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [note, setNote] = useState("");
-  const [docType, setDocType] = useState(DOCUMENT_TYPES[0]);
   const [uploading, setUploading] = useState(false);
   const [receipt, printReceipt] = usePrintReceipt();
   const [card, setCard] = useState(false);
@@ -52,13 +48,9 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const photo = useSignedUrl(studentById.get(studentId)?.photo_path);
 
   const loadExtras = useCallback(async () => {
-    const [docs, notesResult] = await Promise.all([
-      supabase.from("student_documents").select("id, type, file_path, status, created_at").eq("student_id", studentId).order("created_at", { ascending: false }),
-      supabase.from("student_notes").select("id, body, created_at").eq("student_id", studentId).order("created_at", { ascending: false }),
-    ]);
-    if (docs.error || notesResult.error) notify(friendlyError((docs.error ?? notesResult.error)!, t.errors));
-    setDocuments((docs.data ?? []) as DocumentRow[]);
-    setNotes((notesResult.data ?? []) as NoteRow[]);
+    const { data, error } = await supabase.from("student_notes").select("id, body, created_at").eq("student_id", studentId).order("created_at", { ascending: false });
+    if (error) notify(friendlyError(error, t.errors));
+    setNotes((data ?? []) as NoteRow[]);
   }, [studentId, notify, t]);
   useEffect(() => { void loadExtras(); }, [loadExtras]);
 
@@ -69,42 +61,6 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const lastReceipt = studentPayments.find((payment) => payment.status !== "deleted");
   const courseName = (id: number) => courses.find((course) => course.id === id)?.name ?? f.deletedCourse;
 
-  const upload = async (file: File | undefined) => {
-    if (!file || blocked()) return;
-    if (file.size > 5 * 1024 * 1024) return notify(f.tooBig);
-    if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) return notify(f.badFormat);
-    // file.type is the label the browser was told to send, and the bucket's allowed_mime_types
-    // checks that same label, so renaming an executable to .pdf passes both. Read the first bytes
-    // and require them to match what the file claims to be.
-    if (!(await looksLikeItsType(file))) return notify(f.notThatType);
-    setUploading(true);
-    const path = `${school.id}/${student.id}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
-    const stored = await supabase.storage.from(BUCKET).upload(path, file);
-    if (stored.error) { setUploading(false); return notify(f.uploadFailed(stored.error.message)); }
-    const { error } = await supabase.from("student_documents").insert({ school_id: school.id, student_id: student.id, type: docType, file_path: path });
-    if (error) await supabase.storage.from(BUCKET).remove([path]);
-    setUploading(false);
-    notify(error ? friendlyError(error, t.errors) : f.docAdded);
-    void loadExtras();
-  };
-  const openDocument = async (doc: DocumentRow) => {
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(doc.file_path, 60);
-    if (error || !data) return notify(f.docMissing);
-    window.open(data.signedUrl, "_blank", "noopener");
-  };
-  const deleteDocument = async (doc: DocumentRow) => {
-    if (blocked() || !(await ask({ title: f.deleteDocTitle, text: f.deleteDocText(labelOf(t.v.docType, doc.type)), confirmLabel: t.common.del, danger: true }))) return;
-    const { error } = await supabase.from("student_documents").delete().eq("id", doc.id);
-    if (!error) await supabase.storage.from(BUCKET).remove([doc.file_path]);
-    notify(error ? friendlyError(error, t.errors) : f.docDeleted);
-    void loadExtras();
-  };
-  const setDocStatus = async (doc: DocumentRow) => {
-    if (blocked()) return;
-    const { error } = await supabase.from("student_documents").update({ status: doc.status === "Validé" ? "À vérifier" : "Validé" }).eq("id", doc.id);
-    if (error) notify(friendlyError(error, t.errors));
-    void loadExtras();
-  };
   const addNote = async () => {
     if (!note.trim() || blocked()) return;
     const { error } = await supabase.from("student_notes").insert({ school_id: school.id, student_id: student.id, body: note.trim() });
@@ -168,7 +124,9 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const deleteStudent = async () => {
     const sure = await ask({ title: f.deleteTitle(student.full_name), danger: true, confirmLabel: f.deleteConfirm, text: f.deleteText });
     if (!sure) return;
-    const paths = [...documents.map((doc) => doc.file_path), ...(student.photo_path ? [student.photo_path] : [])];
+    // Documents uploaded before the Documents section was removed still go with the student.
+    const docs = await supabase.from("student_documents").select("file_path").eq("student_id", student.id);
+    const paths = [...(docs.data ?? []).map((doc) => doc.file_path as string), ...(student.photo_path ? [student.photo_path] : [])];
     if (await save(() => supabase.from("students").delete().eq("id", student.id), f.deleted(student.full_name))) {
       if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
       onClose();
@@ -242,22 +200,6 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
         {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => setEditPayment(payment)} aria-label={t.payments.editTitle} title={t.payments.editTitle}><Icon name="edit" size={15} /></button>}
         {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => { void deletePayment(payment); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyPayments} text={f.emptyPaymentsText} />}
-    </div>
-
-    <div className="drawer-section profile-section">
-      <div className="drawer-section-head"><div><h4>{f.documents}</h4><span className="section-caption">{f.documentsCaption}</span></div>
-        <div className="doc-upload">
-          <select className="compact-select" aria-label={f.docType} value={docType} onChange={(event) => setDocType(event.target.value)}>{DOCUMENT_TYPES.map((type) => <option key={type} value={type}>{labelOf(t.v.docType, type)}</option>)}</select>
-          <label className="button upload-button"><Icon name="upload" size={15} />{uploading ? f.uploading : t.common.add}<input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={uploading} onChange={(event) => { void upload(event.target.files?.[0]); event.target.value = ""; }} /></label>
-        </div>
-      </div>
-      {documents.length ? <ShowMore items={documents}>{(list) => <div className="document-list">{list.map((doc) => <div className="document-row" key={doc.id}>
-        <span className="document-icon"><Icon name="file" size={16} /></span>
-        <div><strong>{labelOf(t.v.docType, doc.type)}</strong><span>{doc.file_path.split("/").pop()?.replace(/^\d+-/, "")}{f.addedOn(formatDate(doc.created_at))}</span></div>
-        <button className="badge-button" onClick={() => setDocStatus(doc)} title={f.changeStatus}><Badge tone={doc.status === "Validé" ? "success" : "warning"}>{labelOf(t.v.status, doc.status)}</Badge></button>
-        <button className="text-button" onClick={() => openDocument(doc)}>{f.view}</button>
-        <button className="row-menu" onClick={() => deleteDocument(doc)} aria-label={t.common.del}><Icon name="trash" size={15} /></button>
-      </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyDocuments} text={f.emptyDocumentsText} />}
     </div>
 
     <div className="drawer-section">
