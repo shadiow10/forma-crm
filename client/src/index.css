@@ -776,6 +776,11 @@ tbody tr:hover {
   height: 100%;
   border-radius: inherit;
 }
+.money-deleted {
+  color: var(--muted);
+  font-weight: 700;
+  text-decoration: line-through;
+}
 .money-ok {
   color: var(--green);
   font-weight: 700;
@@ -2493,6 +2498,13 @@ tbody tr:hover {
 .form-field .field {
   width: 100%;
 }
+.field-hint {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
 .field-error {
   color: var(--bad-fg);
   font-size: 9px;
@@ -2775,6 +2787,37 @@ tbody tr:hover {
 .note-row span {
   color: var(--muted);
   font-size: 10px;
+}
+.note-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.note-row-actions {
+  display: flex;
+  gap: 2px;
+}
+.note-row-actions .row-menu {
+  color: var(--muted);
+}
+.note-row .drawer-note-footer {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.registration-card-head > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.registration-card-head .row-menu {
+  align-self: center;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.registration-card-head .row-menu:hover,
+.note-row-actions .row-menu:hover {
+  color: var(--deep);
+  background: rgba(var(--umber-rgb), 0.08);
 }
 .note-row p {
   margin: 4px 0 0;
@@ -9504,6 +9547,20 @@ a.auth-submit {
   height: 42px;
   font-size: 18px;
 }
+/* "Today": a pill wide enough for its word, in the same outline as the arrows. */
+:root:root .app-shell .week-switch .text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 42px;
+  flex: none;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
 :root:root .app-shell .planning-view-switch {
   display: flex;
   justify-content: flex-end;
@@ -11837,3 +11894,196 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   gap: 10px;
   margin-top: 16px;
 }
+
+/* Course discounts (0039): open discounts on a course card, and the director's list. */
+.course-discounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.discount-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.discount-row p {
+  margin: 0;
+}
+.field:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* File field (payment proofs, 0040): a native file input dressed as a field. */
+.file-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.file-field input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-field span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Proof history under the proof change form (0041). */
+.form-modal-body .proof-history {
+  margin-top: 14px;
+}
+.proof-history .note-row button {
+  margin-top: 6px;
+}
+
+/* A corrected payment's receipt (0043). */
+.print-receipt .receipt-corrected {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-style: italic;
+}
+
+/* An archived student's drawer (0044): their records stay, read under this notice. */
+.archived-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--warning-soft, #fff7e6);
+  color: var(--warning-text, #8a5a00);
+  font-size: 13px;
+}
+
+/* Complaints (0045): the reported text keeps its line breaks; the student record lists theirs. */
+.complaint-details { white-space: pre-wrap; margin: 10px 0; }
+.complaint-steps .note-row p { white-space: pre-wrap; }
+.section-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.section-title-row h4 { margin: 0; }
+
+/* An enrollment's actions: collect a payment, and the director's price change (0047). */
+.registration-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Teacher record: pay for a month, split between the teacher and the school (0038). */
+.teacher-pay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.teacher-pay-head h4 { margin: 0; }
+.teacher-pay-head .field { width: auto; max-width: 170px; }
+.pay-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pay-split > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--paper);
+}
+.pay-split span { color: var(--muted); font-size: 11px; font-weight: 600; }
+.pay-split strong { color: var(--ink); font-size: 17px; }
+.pay-split small { color: var(--muted-2); font-size: 10.5px; line-height: 1.35; }
+.pay-split-teacher { box-shadow: inset 3px 0 0 var(--accent); }
+.pay-split-school { box-shadow: inset 3px 0 0 var(--good-fg, #1f8a4c); }
+.pay-split-school.negative { box-shadow: inset 3px 0 0 var(--bad-fg); }
+.pay-split-school.negative strong { color: var(--bad-fg); }
+@media (max-width: 520px) { .pay-split { grid-template-columns: 1fr; } }
+
+/* Account menu, top right: who is signed in, and Sign out (moved from Settings). */
+:root:root .app-shell .account-menu {
+  position: relative;
+}
+:root:root .app-shell .account-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px 4px 4px;
+  border: 1.5px solid rgba(var(--umber-rgb), 0.18);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--umber);
+  font: 700 13px var(--p-font);
+  cursor: pointer;
+}
+:root:root .app-shell .account-button:hover,
+:root:root .app-shell .account-button[aria-expanded="true"] {
+  border-color: var(--umber);
+}
+:root:root .app-shell .account-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--umber);
+  color: var(--paper);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+:root:root .app-shell .account-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root:root .app-shell .account-popover {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 8px);
+  z-index: 60;
+  display: grid;
+  gap: 10px;
+  min-width: 230px;
+  padding: 14px;
+  border: 1px solid rgba(var(--umber-rgb), 0.14);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 14px 34px rgba(var(--umber-rgb), 0.16);
+}
+:root:root .app-shell .account-who {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+:root:root .app-shell .account-popover .settings-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  border: 1.5px solid var(--bad-fg);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bad-fg);
+  font: 700 13.5px var(--p-font);
+  cursor: pointer;
+}
+:root:root .app-shell .account-popover .settings-logout:hover {
+  background: rgba(138, 28, 43, 0.06);
+}
+@media (max-width: 760px) {
+  :root:root .app-shell .account-name,
+  :root:root .app-shell .account-button > .cx-icon { display: none; }
+  :root:root .app-shell .account-button { padding: 4px; }
+}
+
+/* Who added / last changed a record (0054). */
+.stamp-line { margin: 4px 0 0; font-size: 12px; color: var(--muted, #6b7280); }

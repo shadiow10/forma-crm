@@ -28,6 +28,17 @@ assert.equal(totalPay(teacherPay("2026-04", { ...data, enrollments: [enrollment(
 const monthlyData = { ...data, teachers: [{ id: 5, hourly_rate: 2000, monthly_salary: 30000, pay_mode: "month" }], enrollments: [enrollment(1, 1, "2026-03-10", { monthly_fee: 3000, total: 0, ends_on: "2026-11-02" })] };
 assert.equal(totalPay(teacherPay("2026-11", monthlyData)), 30000);
 assert.equal(totalPay(teacherPay("2026-12", monthlyData)), 0, "nothing after ends_on");
+// Share of the fees (0038): 40 % of what the group's students paid that month; deleted payments
+// and other months do not count, and the school keeps the rest.
+const pay = (amount, paid_on, status = "ok") => ({ enrollment_id: 1, amount, paid_on, status });
+const shareData = { ...data, teachers: [{ id: 5, pay_mode: "percent", revenue_share: 40 }],
+  payments: [pay(20000, "2026-03-12"), pay(5000, "2026-03-20", "deleted"), pay(9000, "2026-04-02")] };
+const march = teacherPay("2026-03", shareData).get(5);
+assert.equal(march.revenue, 20000);
+assert.equal(march.amount, 8000);
+assert.equal(march.revenue - march.amount, 12000, "the school keeps 60 %");
+assert.equal(teacherPay("2026-04", shareData).get(5).amount, 3600, "paid in April, counted in April even with no register");
+assert.equal(teacherPay("2026-03", { ...data, payments: shareData.payments }).get(5).revenue, 20000, "revenue is known whatever the mode");
 assert.equal(monthlyFee(monthlyData.enrollments[0], course), 3000);
 
 // Per student (0030): the students running that month × the rate, whatever the hours.

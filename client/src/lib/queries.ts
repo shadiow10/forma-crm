@@ -8,23 +8,46 @@ export type AttendanceStatus = "P" | "A" | "L" | "E"; // E: excused, the session
 export type School = { id: number; name: string; slug: string; currency: string; phone: string | null; email: string | null; address: string | null; is_demo: boolean; paid_until: string | null; billing: "monthly" | "semester" | "yearly" | "trial" | null; kind: "formation" | "soutien"; sessions_per_month: number; student_limit: number | null; logo_path: string | null; delete_after: string | null; colors?: string | null }; // colors: undefined = could not be read
 export type Course = { id: number; name: string; short_name: string; duration: string; price: number; color: string; billing: "total" | "monthly"; level: string | null; sessions_per_month: number | null };
 // hourly_rate comes from the teacher_pay view: null for a secretaire, who cannot read it.
-export type Teacher = { id: number; full_name: string; subject: string | null; phone: string | null; email: string | null; hourly_rate: number | null; monthly_salary: number | null; pay_mode: PayMode | null; per_student_rate: number | null; contract: string; color: string };
-export type PayMode = "hour" | "month" | "student";
-export type Group = { id: number; name: string; course_id: number | null; teacher_id: number | null; room: string | null; days: string[]; start_time: string | null; end_time: string | null; capacity: number; status: "Ouvert" | "Complet" | "Annulé"; color: string; level: string | null };
-export type Student = { id: number; full_name: string; phone: string; email: string | null; address: string | null; dob: string | null; source: string | null; created_at: string; level: string | null; filiere: string | null; parent_name: string | null; parent_phone: string | null; last_name: string | null; first_name: string | null; photo_path: string | null };
+export type Teacher = { id: number; full_name: string; subject: string | null; phone: string | null; email: string | null; hourly_rate: number | null; monthly_salary: number | null; pay_mode: PayMode | null; per_student_rate: number | null; revenue_share: number | null; contract: string; color: string };
+export type PayMode = "hour" | "month" | "student" | "percent";
+// Papers handed in when a teacher was hired (0038), director only; loaded when the record opens.
+export type TeacherDocument = { id: number; teacher_id: number; kind: "cv" | "diploma" | "id" | "contract" | "other"; name: string; file_path: string; created_at: string };
+export type Group = { id: number; name: string; course_id: number | null; teacher_id: number | null; room: string | null; days: string[]; start_time: string | null; end_time: string | null; capacity: number; status: "Ouvert" | "Complet" | "Annulé"; color: string; level: string | null; starts_on: string | null; ends_on: string | null };
+// A group meets on a date when it falls on one of its days and between its first and last class (0039).
+export const groupRunsOn = (group: Group, isoDate: string) => (!group.starts_on || isoDate >= group.starts_on) && (!group.ends_on || isoDate <= group.ends_on);
+export type Student = { id: number; full_name: string; phone: string; email: string | null; dob: string | null; created_at: string; level: string | null; filiere: string | null; parent_name: string | null; parent_phone: string | null; last_name: string | null; first_name: string | null; photo_path: string | null; archived_at?: string | null; archived_by_name?: string | null };
+// archived_at: set by the director's « Archiver » (0044); an archived student keeps their payments and receipts.
 export type GroupStudent = { group_id: number; student_id: number };
-export type Enrollment = { id: number; student_id: number; course_id: number; group_id: number | null; enrolled_on: string; status: EnrollmentStatus; total: number; notes: string | null; monthly_fee: number | null; ends_on: string | null };
+export type Enrollment = { id: number; student_id: number; course_id: number; group_id: number | null; enrolled_on: string; status: EnrollmentStatus; total: number; notes: string | null; monthly_fee: number | null; ends_on: string | null; discount_id: number | null };
+// Discounts (0049): written by the director in Settings, picked by the office when enrolling. Teachers
+// see none. Either a percentage off or a fixed amount off, never both.
+export type Discount = { id: number; name: string; percent: number | null; amount: number | null; active: boolean };
 // total: for a monthly enrollment, what is owed so far (monthly_fee × months_due).
 export type Balance = { enrollment_id: number; total: number; paid: number; balance: number; months_due: number | null };
-export type Payment = { id: number; enrollment_id: number; amount: number; paid_on: string; method: string; created_at: string; month_no: number | null };
+// status (0036): a payment is never erased; an edit or a deletion is kept in its history.
+export type PaymentStatus = "ok" | "edited" | "deleted";
+export type PaymentChange = { action: "edited" | "deleted"; at: string; amount?: number; paid_on?: string; method?: string; reason?: string | null }; // reason: 0053
+// proof_path: the transfer slip or cheque scan (0040); created_at: when it was recorded (0042).
+export type Payment = { id: number; enrollment_id: number; amount: number; paid_on: string; method: string; created_at: string; month_no: number | null; status: PaymentStatus; changed_at: string | null; history: PaymentChange[]; proof_path?: string | null; recorded_by_name?: string | null; recorded_by_role?: Role | null };
 export type AttendanceStat = { group_id: number; student_id: number; sessions: number; present: number; late: number; absent: number; excused: number };
 // One row per day a group met, from the registers taken. Teacher pay counts these, so a cancelled
 // session (no register) earns nothing — the same rule that already decides what a pupil owes.
 export type GroupSession = { group_id: number; session_date: string };
+// A discount the director opens on a course (0039): the secretary may enroll at that price.
+// Exactly one of percent and amount is set: a percentage off, or a fixed amount off.
+export type CourseDiscount = { id: number; course_id: number; label: string; percent: number | null; amount: number | null; active: boolean };
+// A director's correction of a payment (0043): the values before and after, who, when and why.
+export type PaymentCorrection = { id: number; payment_id: number; old_amount: number; new_amount: number; old_paid_on: string; new_paid_on: string; old_method: string; new_method: string; reason: string; corrected_by_name: string | null; corrected_at: string };
 export type Room = { id: number; name: string; capacity: number | null };
 export type MemberRow = { user_id: string; role: Role; full_name: string | null; email: string | null; teacher_id: number | null };
 
+// Who added a record and who last changed it (0054), keyed "table:id". None before that migration.
+export type Stamp = { created_at: string | null; created_by_name: string | null; updated_at: string | null; updated_by_name: string | null };
+export const STAMPED = ["students", "enrollments", "groups", "teachers", "courses", "rooms", "discounts"] as const;
+export type StampedTable = typeof STAMPED[number];
+
 export type SchoolData = {
+  stamps: Record<string, Stamp>;
   school: School;
   courses: Course[];
   teachers: Teacher[];
@@ -33,11 +56,16 @@ export type SchoolData = {
   groupStudents: GroupStudent[];
   enrollments: Enrollment[];
   balances: Balance[];
-  payments: Payment[];
+  payments: Payment[]; // what counts: every payment that is not deleted
+  paymentLog: Payment[]; // the history: every payment, deleted ones included
   attendanceStats: AttendanceStat[];
   groupSessions: GroupSession[];
   rooms: Room[];
+  courseDiscounts: CourseDiscount[];
+  paymentCorrections: PaymentCorrection[];
+  archivedStudents: Student[];
   members: MemberRow[];
+  discounts: Discount[];
 };
 
 const PAGE = 1000; // Supabase returns at most 1000 rows per request.
@@ -73,7 +101,7 @@ export async function fetchAll<T>(build: () => any, order: string[]): Promise<T[
 // ponytail: whole school in memory; move lists to server-side paging when a school passes ~10k students.
 export async function loadSchoolData(client: SupabaseClient, schoolId: number): Promise<SchoolData> {
   const from = (table: string, columns: string) => () => client.from(table).select(columns).eq("school_id", schoolId);
-  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms] = await Promise.all([
+  const [colors, school, courses, teachers, pay, groups, students, groupStudents, enrollments, balances, payments, attendanceStats, groupSessions, members, rooms, courseDiscounts, discounts, proofs, recorders, paymentCorrections, archived] = await Promise.all([
     // On its own (0035): a database that does not have the column yet still opens the school.
     client.from("schools").select("colors").eq("id", schoolId).single().then(({ data, error }) => (error ? undefined : (data as { colors: string | null }).colors)),
     client.from("schools").select("id, name, slug, currency, phone, email, address, is_demo, paid_until, billing, kind, sessions_per_month, student_limit, logo_path, delete_after").eq("id", schoolId).single().then(({ data, error }) => {
@@ -81,26 +109,54 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
       return data as School;
     }),
     fetchAll<Course>(from("courses", "id, name, short_name, duration, price, color, billing, level, sessions_per_month"), ["name", "id"]),
-    fetchAll<Omit<Teacher, "hourly_rate" | "monthly_salary" | "pay_mode" | "per_student_rate">>(from("teachers", "id, full_name, subject, phone, email, contract, color"), ["full_name", "id"]),
-    fetchAll<{ teacher_id: number; hourly_rate: number; monthly_salary: number | null; pay_mode: PayMode; per_student_rate: number | null }>(from("teacher_pay", "teacher_id, hourly_rate, monthly_salary, pay_mode, per_student_rate"), ["teacher_id"]),
-    fetchAll<Group>(from("groups", "id, name, course_id, teacher_id, room, days, start_time, end_time, capacity, status, color, level"), ["name", "id"]),
-    fetchAll<Student>(from("students", "id, full_name, phone, email, address, dob, source, created_at, level, filiere, parent_name, parent_phone, last_name, first_name, photo_path"), ["full_name", "id"]),
+    fetchAll<Omit<Teacher, "hourly_rate" | "monthly_salary" | "pay_mode" | "per_student_rate" | "revenue_share">>(from("teachers", "id, full_name, subject, phone, email, contract, color"), ["full_name", "id"]),
+    fetchAll<{ teacher_id: number; hourly_rate: number; monthly_salary: number | null; pay_mode: PayMode; per_student_rate: number | null; revenue_share: number | null }>(from("teacher_pay", "teacher_id, hourly_rate, monthly_salary, pay_mode, per_student_rate, revenue_share"), ["teacher_id"]),
+    fetchAll<Group>(from("groups", "id, name, course_id, teacher_id, room, days, start_time, end_time, capacity, status, color, level, starts_on, ends_on"), ["name", "id"]),
+    fetchAll<Student>(from("students", "id, full_name, phone, email, dob, created_at, level, filiere, parent_name, parent_phone, last_name, first_name, photo_path"), ["full_name", "id"]),
     fetchAll<GroupStudent>(from("group_students", "group_id, student_id"), ["group_id", "student_id"]),
-    fetchAll<Enrollment>(from("enrollments", "id, student_id, course_id, group_id, enrolled_on, status, total, notes, monthly_fee, ends_on"), ["enrolled_on", "id"]),
+    fetchAll<Enrollment>(from("enrollments", "id, student_id, course_id, group_id, enrolled_on, status, total, notes, monthly_fee, ends_on, discount_id"), ["enrolled_on", "id"]),
     fetchAll<Balance>(from("enrollment_balances", "enrollment_id, total, paid, balance, months_due"), ["enrollment_id"]),
-    fetchAll<Payment>(from("payments", "id, enrollment_id, amount, paid_on, method, created_at, month_no"), ["paid_on", "id"]),
+    fetchAll<Payment>(from("payments", "id, enrollment_id, amount, paid_on, method, created_at, month_no, status, changed_at, history"), ["paid_on", "id"]),
     fetchAll<AttendanceStat>(from("attendance_stats", "group_id, student_id, sessions, present, late, absent, excused"), ["group_id", "student_id"]),
     fetchAll<GroupSession>(from("group_sessions", "group_id, session_date"), ["group_id", "session_date"]),
     fetchAll<MemberRow>(from("school_members", "user_id, role, full_name, email, teacher_id"), ["created_at", "user_id"]),
     fetchAll<Room>(from("rooms", "id, name, capacity"), ["name", "id"]),
+    // On its own like colors: a database without 0039 yet still opens the school, with no discounts.
+    fetchAll<CourseDiscount>(from("course_discounts", "id, course_id, label, percent, amount, active"), ["percent", "id"]).catch(() => [] as CourseDiscount[]),
+    // School-wide discounts (0049), set in Settings; none before that migration.
+    fetchAll<Discount>(from("discounts", "id, name, percent, amount, active"), ["name", "id"]).catch(() => [] as Discount[]),
+    // Same: only the payments that have a proof, and none before 0040.
+    fetchAll<{ id: number; proof_path: string }>(() => client.from("payments").select("id, proof_path").eq("school_id", schoolId).not("proof_path", "is", null), ["id"]).catch(() => []),
+    // Who recorded each payment (0042); none before that migration.
+    fetchAll<{ id: number; recorded_by_name: string | null; recorded_by_role: Role | null }>(() => client.from("payments").select("id, recorded_by_name, recorded_by_role").eq("school_id", schoolId), ["id"]).catch(() => []),
+    // Corrections (0043), oldest first; none for a teacher, or before that migration.
+    fetchAll<PaymentCorrection>(from("payment_corrections", "id, payment_id, old_amount, new_amount, old_paid_on, new_paid_on, old_method, new_method, reason, corrected_by_name, corrected_at"), ["corrected_at", "id"]).catch(() => [] as PaymentCorrection[]),
+    // Archived students (0044); none before that migration.
+    fetchAll<{ id: number; archived_at: string; archived_by_name: string | null }>(() => client.from("students").select("id, archived_at, archived_by_name").eq("school_id", schoolId).not("archived_at", "is", null), ["id"]).catch(() => []),
   ]);
+  // One small request per table, each allowed to fail on a database without 0054.
+  const stampRows = await Promise.all(STAMPED.map((table) =>
+    fetchAll<Stamp & { id: number }>(from(table, "id, created_at, created_by_name, updated_at, updated_by_name"), ["id"]).catch(() => [])));
+  const stamps: Record<string, Stamp> = {};
+  STAMPED.forEach((table, index) => stampRows[index].forEach(({ id, ...stamp }) => { stamps[`${table}:${id}`] = stamp; }));
+  const archivedOf = new Map(archived.map((row) => [row.id, row]));
+  const withArchive = students.map((student) => ({ ...student, archived_at: archivedOf.get(student.id)?.archived_at ?? null, archived_by_name: archivedOf.get(student.id)?.archived_by_name ?? null }));
+  const recorderOf = new Map(recorders.map((row) => [row.id, row]));
+  const proofOf = new Map(proofs.map((row) => [row.id, row.proof_path]));
+  const paymentLog = payments.map((payment) => ({ ...payment, proof_path: proofOf.get(payment.id) ?? null,
+    recorded_by_name: recorderOf.get(payment.id)?.recorded_by_name ?? null, recorded_by_role: recorderOf.get(payment.id)?.recorded_by_role ?? null }));
   const rates = new Map(pay.map((row) => [row.teacher_id, row]));
   // A monthly enrollment stores no total: what it owes so far comes from the balance view, and
   // every page that shows "Total" reads it from here.
   const owed = new Map(balances.map((row) => [row.enrollment_id, row.total]));
   return {
-    school: { ...school, colors }, courses, groups, students, groupStudents, balances, payments, attendanceStats, groupSessions, members, rooms,
+    stamps,
+    school: { ...school, colors }, courses, groups, groupStudents,
+    // Lists, counts and forms see only active students; an archived one is still found by id.
+    students: withArchive.filter((student) => !student.archived_at), archivedStudents: withArchive.filter((student) => student.archived_at), balances, attendanceStats,
+    // A deleted payment (0036) stays in paymentLog, the history; every total reads payments.
+      payments: paymentLog.filter((payment) => payment.status !== "deleted"), paymentLog, groupSessions, members, rooms, courseDiscounts, discounts, paymentCorrections,
     enrollments: enrollments.map((enrollment) => (enrollment.monthly_fee === null ? enrollment : { ...enrollment, total: owed.get(enrollment.id) ?? enrollment.monthly_fee })),
-    teachers: teachers.map((teacher) => ({ ...teacher, hourly_rate: rates.get(teacher.id)?.hourly_rate ?? null, monthly_salary: rates.get(teacher.id)?.monthly_salary ?? null, pay_mode: rates.get(teacher.id)?.pay_mode ?? null, per_student_rate: rates.get(teacher.id)?.per_student_rate ?? null })),
+    teachers: teachers.map((teacher) => ({ ...teacher, hourly_rate: rates.get(teacher.id)?.hourly_rate ?? null, monthly_salary: rates.get(teacher.id)?.monthly_salary ?? null, pay_mode: rates.get(teacher.id)?.pay_mode ?? null, per_student_rate: rates.get(teacher.id)?.per_student_rate ?? null, revenue_share: rates.get(teacher.id)?.revenue_share ?? null })),
   };
 }

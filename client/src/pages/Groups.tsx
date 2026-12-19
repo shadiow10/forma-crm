@@ -4,9 +4,10 @@ import { label as labelOf, useAppT } from "../appCopy";
 import { friendlyError, useData } from "../data";
 import { locale } from "../lang";
 import type { Group } from "../lib/queries";
+import { groupRunsOn } from "../lib/queries";
 import { plannedSessions } from "../lib/finance";
 import { supabase } from "../lib/supabase";
-import { Drawer, useShowMore } from "../appUI";
+import { Drawer, StampLine, useShowMore } from "../appUI";
 import { Badge, Button, COLORS, DAYS, tint, tintSoft, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, clampPercent, formatTime, initialsBadge, percent, statusTone, todayISO } from "../ui";
 import { GroupForm } from "./forms";
 
@@ -20,6 +21,7 @@ export function useRoster(groupId: number | undefined) {
   const [teacherRoster, setTeacherRoster] = useState<{ id: number; full_name: string }[]>([]);
   useEffect(() => {
     if (canEdit || !groupId) return;
+    setTeacherRoster([]); // never show the previous group's list while the new one loads
     supabase.rpc("group_roster", { p_group_id: groupId }).then(({ data, error }) => {
       if (error) notify(friendlyError(error, errors));
       setTeacherRoster(((data ?? []) as { student_id: number; full_name: string }[]).map((row) => ({ id: row.student_id, full_name: row.full_name })));
@@ -75,7 +77,7 @@ export function Groups({ openGroup }: { openGroup: (id: number) => void }) {
 export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClose: () => void; goTo: (page: PageKey, groupId?: number) => void }) {
   const t = useAppT();
   const g = t.groups;
-  const { groupById, teachers, courses, students, enrollments, groupStudentIds, attendanceRate, canEdit, isDirector, school, save, ask } = useData();
+  const { stamps, groupById, teachers, courses, students, enrollments, groupStudentIds, attendanceRate, canEdit, isDirector, school, save, ask } = useData();
   const group = groupById.get(groupId);
   const roster = useRoster(groupId);
   const moreRoster = useShowMore(roster);
@@ -135,6 +137,7 @@ export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClo
         <Badge tone={statusTone(status)} dot>{labelOf(t.v.status, status)}</Badge>
         <p>{teachers.find((teacher) => teacher.id === group.teacher_id)?.full_name ?? t.common.unassigned} · {group.room || t.common.noRoom}</p>
         <span>{courses.find((course) => course.id === group.course_id)?.name ?? g.noCourse} · {group.days.map((day) => t.v.day[day]).join(" · ") || t.common.noDays}, {timeRange(group, t.common.noTime)}</span>
+        <StampLine stamp={stamps[`groups:${group.id}`]} />
       </div>
     </div>
     <div className="drawer-section">
@@ -206,6 +209,9 @@ export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
   const todayKey = new Date().toDateString();
   const range = `${dates[0].toLocaleDateString(locale(), { day: "numeric", month: "short" })} – ${dates[6].toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" })}`;
   const visible = groups.filter((group) => group.status !== "Annulé" && group.start_time);
+  // Only the groups running on that date: none before their first class or after their last (0039).
+  const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const onDay = (index: number) => visible.filter((group) => group.days.includes(DAYS[index]) && groupRunsOn(group, iso(dates[index])));
   const unscheduled = groups.filter((group) => group.status !== "Annulé" && (!group.start_time || !group.days.length));
 
   return <>
@@ -222,7 +228,7 @@ export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
         const todayIndex = dates.findIndex((date) => date.toDateString() === todayKey);
         const order = DAYS.map((_, index) => index).filter((index) => todayIndex < 0 || index >= todayIndex);
         const tomorrowKey = new Date(Date.now() + 86_400_000).toDateString();
-        const days = order.map((index) => ({ index, items: visible.filter((group) => group.days.includes(DAYS[index])).sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? "")) })).filter((day) => day.items.length);
+        const days = order.map((index) => ({ index, items: onDay(index).sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? "")) })).filter((day) => day.items.length);
         return days.length ? <div className="day-list">{days.map(({ index, items }) => {
           const date = dates[index];
           const name = date.toDateString() === todayKey ? t.simple.today : date.toDateString() === tomorrowKey ? t.simple.tomorrow : date.toLocaleDateString(locale(), { weekday: "long" });
@@ -239,7 +245,7 @@ export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
           <div className="day-head">{t.v.day[day]}<small>{dates[index].getDate()}</small></div>
           <div className="day-slots">
             {[0, 1, 2, 3, 4, 5].map((slot) => <div className="calendar-slot" key={slot} />)}
-            {layoutDay(visible.filter((group) => group.days.includes(day))).map(({ group, lane, lanes }) => {
+            {layoutDay(onDay(index)).map(({ group, lane, lanes }) => {
               const { from, to } = span(group);
               const top = clampPercent(((from - GRID_START) / GRID_HOURS) * 100);
               const height = Math.max(8, clampPercent(((to - GRID_START) / GRID_HOURS) * 100) - top);

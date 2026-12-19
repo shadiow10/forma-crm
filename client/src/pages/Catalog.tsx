@@ -3,23 +3,27 @@ import { label as labelOf, useAppT } from "../appCopy";
 import type { AppCopy } from "../appCopy";
 import { useData } from "../data";
 import type { Course, PayMode, Teacher } from "../lib/queries";
+import { checkText, checkWhole } from "../lib/validate";
 import { supabase } from "../lib/supabase";
-import { Drawer, FormModal, useShowMore } from "../appUI";
+import { Drawer, FormModal, StampLine, useShowMore } from "../appUI";
 import { Badge, Button, COLORS, EmptyState, Icon, PALETTE, tint, tintSoft, PageHeader, Panel, clampPercent, downloadCSV, percent } from "../ui";
 import { timeRange } from "./Groups";
 import { levelOptions } from "./forms";
+import { TeacherDocuments, TeacherPaySection } from "./TeacherRecord";
 
 // Stored values, shown through the copy: the rows keep reading "3 mois" whatever the language.
 const DURATIONS = ["1 mois", "2 mois", "3 mois", "4 mois", "6 mois", "9 mois", "12 mois"];
 const CONTRACTS = ["Temps plein", "Temps partiel", "Vacataire"];
-const PAY_MODES: PayMode[] = ["hour", "student", "month"];
+const PAY_MODES: PayMode[] = ["hour", "student", "month", "percent"];
 const monthsOf = (value: string) => Number(value.split(" ")[0]) || 0;
 const text = (value: string | undefined) => value?.trim() || null;
 
 function CourseForm({ course, onClose }: { course?: Course; onClose: () => void }) {
   const t = useAppT();
   const c = t.courses;
-  const { school, courses, save, isSoutien } = useData();
+  const { school, courses, save, isSoutien, isDirector } = useData();
+  // The price (and how it is billed) is the director's (0039): the office sees it, cannot change it.
+  const locked = Boolean(course) && !isDirector;
   // An école de soutien bills by the month by default; a formation may still sell a monthly subject.
   return <FormModal title={course ? c.formEdit : c.formNew} subtitle={c.formSubject} submitLabel={course ? t.common.save : c.submitNew} onClose={onClose}
     initial={{
@@ -29,13 +33,13 @@ function CourseForm({ course, onClose }: { course?: Course; onClose: () => void 
     fields={(values) => [
       { key: "name", label: c.fName, required: true, full: true, placeholder: isSoutien ? "Maths" : c.fNamePlaceholder },
       { key: "short_name", label: c.fShort, placeholder: isSoutien ? "Maths" : c.fShortPlaceholder },
-      { key: "billing", label: t.so.fBilling, type: "select", options: [{ value: "monthly", label: t.so.billingMonthly }, { value: "total", label: t.so.billingTotal }] },
+      { key: "billing", label: t.so.fBilling, type: "select", disabled: locked, options: [{ value: "monthly", label: t.so.billingMonthly }, { value: "total", label: t.so.billingTotal }] },
       ...(values.billing === "monthly"
         ? [{ key: "level", label: t.so.fLevel, type: "select" as const, options: levelOptions(t.so.noLevel) },
            // A month of this subject = this many sessions, counted from the pupil's first session (0025).
-           { key: "sessions", label: t.so.fSessions, type: "number" as const, required: true, min: 1, placeholder: "4" }]
+           { key: "sessions", label: t.so.fSessions, type: "number" as const, required: true, min: 1, placeholder: "4", disabled: locked }]
         : [{ key: "duration", label: c.fDuration, type: "select" as const, options: (course && course.duration && !DURATIONS.includes(course.duration) ? [course.duration, ...DURATIONS] : DURATIONS).map((value) => ({ value, label: t.v.months(monthsOf(value)) })) }]),
-      { key: "price", label: values.billing === "monthly" ? t.so.fMonthlyPrice(school.currency) : c.fPrice(school.currency), type: "number", required: true, full: true, placeholder: values.billing === "monthly" ? "3000" : "45000" },
+      { key: "price", label: `${values.billing === "monthly" ? t.so.fMonthlyPrice(school.currency) : c.fPrice(school.currency)}${locked ? ` · ${c.priceDirectorOnly}` : ""}`, type: "number", required: true, full: true, disabled: locked, placeholder: values.billing === "monthly" ? "3000" : "45000" },
     ]}
     validate={(values) => ({ sessions: values.billing === "monthly" && !(Number.isInteger(Number(values.sessions)) && Number(values.sessions) >= 1 && Number(values.sessions) <= 31) ? t.so.sessionsRange : "" })}
     onSubmit={(values) => {
@@ -53,7 +57,7 @@ function CourseForm({ course, onClose }: { course?: Course; onClose: () => void 
 export function Courses() {
   const t = useAppT();
   const c = t.courses;
-  const { school, courses, groups, enrollments, groupStudentIds, money, canEdit, isDirector, save, ask } = useData();
+  const { stamps, school, courses, groups, enrollments, groupStudentIds, money, canEdit, isDirector, save, ask } = useData();
   const [editing, setEditing] = useState<Course | "new" | null>(null);
   const stats = (course: Course) => {
     const active = enrollments.filter((enrollment) => enrollment.course_id === course.id && (enrollment.status === "Inscrit" || enrollment.status === "En cours")).length;
@@ -68,7 +72,7 @@ export function Courses() {
 
   const more = useShowMore(courses);
   return <>
-    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={canEdit ? c.action : undefined} onAction={() => setEditing("new")}
+    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description} actionLabel={isDirector ? c.action : undefined} onAction={() => setEditing("new")}
       extra={<Button variant="outline" icon="download" onClick={exportCatalogue}>{t.common.export}</Button>} />
     {courses.length ? <><div className="class-cards">{more.visible.map((course) => {
       const s = stats(course);
@@ -82,6 +86,7 @@ export function Courses() {
           <h3>{course.name}</h3>
           <p><Icon name="clock" size={14} /> {course.billing === "monthly" ? `${course.level ?? t.so.noLevel} · ${money(course.price)} ${t.so.perMonth} · ${t.so.sessionsShort(course.sessions_per_month ?? school.sessions_per_month)}` : `${t.v.months(monthsOf(course.duration))} · ${money(course.price)}`}</p>
           <p><Icon name="graduation" size={14} /> {c.enrollmentsCount(s.active)} · {c.groupsCount(s.groups)}</p>
+          <StampLine stamp={stamps[`courses:${course.id}`]} />
           <div className="capacity"><div><span>{c.seats}</span><strong>{s.seats ? `${s.filled}/${s.seats}` : c.noGroup}</strong></div><div className="capacity-track"><i style={{ width: `${fill}%`, background: fill >= 100 ? COLORS.coral : "var(--palm)" }} /></div></div>
         </div>
       </div>;
@@ -104,6 +109,7 @@ export function payRate(teacher: Teacher, money: (n: number) => string, t: AppCo
   if (teacher.pay_mode === null) return "—";
   if (teacher.pay_mode === "month") return `${money(teacher.monthly_salary ?? 0)} ${t.so.perMonth}`;
   if (teacher.pay_mode === "student") return `${money(teacher.per_student_rate ?? 0)} ${t.teachers.perStudent}`;
+  if (teacher.pay_mode === "percent") return `${teacher.revenue_share ?? 0} % ${t.teachers.ofFees}`;
   return `${money(teacher.hourly_rate ?? 0)}/${t.teachers.hourShort}`;
 }
 
@@ -115,22 +121,24 @@ function TeacherForm({ teacher, onClose }: { teacher?: Teacher; onClose: () => v
   const { school, courses, teachers, save } = useData();
   return <FormModal title={teacher ? w.formEdit : w.formNew} subtitle={w.formSubject} submitLabel={teacher ? t.common.save : t.common.add} onClose={onClose}
     initial={{ full_name: teacher?.full_name ?? "", subject: teacher?.subject ?? courses[0]?.name ?? "", phone: teacher?.phone ?? "", email: teacher?.email ?? "", contract: teacher?.contract ?? "Temps partiel",
-      pay_mode: teacher?.pay_mode ?? "hour", hourly_rate: String(teacher?.hourly_rate ?? 2000), monthly_salary: teacher?.monthly_salary == null ? "" : String(teacher.monthly_salary), per_student_rate: teacher?.per_student_rate == null ? "" : String(teacher.per_student_rate) }}
+      pay_mode: teacher?.pay_mode ?? "hour", hourly_rate: String(teacher?.hourly_rate ?? 2000), monthly_salary: teacher?.monthly_salary == null ? "" : String(teacher.monthly_salary), per_student_rate: teacher?.per_student_rate == null ? "" : String(teacher.per_student_rate), revenue_share: teacher?.revenue_share == null ? "" : String(teacher.revenue_share) }}
     fields={(values) => [
-      { key: "full_name", label: w.fName, required: true, full: true },
+      { key: "full_name", label: w.fName, required: true, full: true, name: true, placeholder: t.student.fNamePlaceholder },
       { key: "subject", label: w.fSpecialty, placeholder: w.fSpecialtyPlaceholder },
       { key: "contract", label: w.fContract, type: "select", options: CONTRACTS.map((value) => ({ value, label: labelOf(t.v.contract, value) })) },
-      { key: "phone", label: t.common.phone },
-      { key: "email", label: t.common.email, type: "email" },
+      { key: "phone", label: t.common.phone, type: "tel", placeholder: t.student.fPhonePlaceholder },
+      { key: "email", label: t.common.email, type: "email", placeholder: t.student.fEmailPlaceholder },
       { key: "pay_mode", label: w.fPayMode, type: "select", options: PAY_MODES.map((value) => ({ value, label: w.payModes[value] })) },
       values.pay_mode === "month" ? { key: "monthly_salary", label: t.so.fSalary(school.currency), type: "number", required: true, min: 0 }
+        : values.pay_mode === "percent" ? { key: "revenue_share", label: w.fShare, type: "number", required: true, min: 1 }
         : values.pay_mode === "student" ? { key: "per_student_rate", label: w.fPerStudent(school.currency), type: "number", required: true, min: 0 }
         : { key: "hourly_rate", label: w.fRate(school.currency), type: "number", required: true, min: 0 },
     ]}
+    validate={(values) => ({ revenue_share: values.pay_mode === "percent" && !(Number.isInteger(Number(values.revenue_share)) && Number(values.revenue_share) >= 1 && Number(values.revenue_share) <= 100) ? t.settings.discountErrPercent : "" })}
     onSubmit={(values) => {
       const amount = (value: string) => (value ? Number(value) : null);
       const row = { full_name: values.full_name.trim(), subject: text(values.subject), phone: text(values.phone), email: text(values.email), contract: values.contract,
-        pay_mode: values.pay_mode, hourly_rate: Number(values.hourly_rate || 0), monthly_salary: amount(values.monthly_salary), per_student_rate: amount(values.per_student_rate) };
+        pay_mode: values.pay_mode, hourly_rate: Number(values.hourly_rate || 0), monthly_salary: amount(values.monthly_salary), per_student_rate: amount(values.per_student_rate), revenue_share: amount(values.revenue_share) };
       return save(() => teacher ? supabase.from("teachers").update(row).eq("id", teacher.id) : supabase.from("teachers").insert({ ...row, school_id: school.id, color: PALETTE[teachers.length % PALETTE.length] }),
         teacher ? w.savedEdit : w.savedNew(row.full_name));
     }} />;
@@ -173,7 +181,7 @@ export function Teachers() {
 function TeacherDrawer({ teacherId, onClose, onEdit }: { teacherId: number; onClose: () => void; onEdit: (teacher: Teacher) => void }) {
   const t = useAppT();
   const w = t.teachers;
-  const { teachers, groups, members, money, save, notify, ask } = useData();
+  const { stamps, teachers, groups, members, money, save, notify, ask, isDirector } = useData();
   const teacher = teachers.find((item) => item.id === teacherId);
   if (!teacher) return null;
   const own = groups.filter((group) => group.teacher_id === teacher.id);
@@ -181,11 +189,17 @@ function TeacherDrawer({ teacherId, onClose, onEdit }: { teacherId: number; onCl
   const remove = async () => {
     if (account) return notify(w.hasAccount);
     if (!(await ask({ title: w.deleteTitle(teacher.full_name), danger: true, confirmLabel: t.common.del, text: w.deleteText }))) return;
-    if (await save(() => supabase.from("teachers").delete().eq("id", teacher.id), w.deleted)) onClose();
+    // Their hiring documents go with them: rows by cascade, files here (director only can list them).
+    const files = isDirector ? (await supabase.from("teacher_documents").select("file_path").eq("teacher_id", teacher.id)).data ?? [] : [];
+    if (await save(() => supabase.from("teachers").delete().eq("id", teacher.id), w.deleted)) {
+      if (files.length) await supabase.storage.from("teacher-documents").remove(files.map((file) => file.file_path));
+      onClose();
+    }
   };
   return <Drawer title={teacher.full_name} eyebrow={w.drawer} onClose={onClose}>
     <div className="drawer-section">
       <h4>{w.contact}</h4>
+      <StampLine stamp={stamps[`teachers:${teacher.id}`]} />
       <div className="info-grid">
         <div><span>{t.common.phone}</span><strong>{teacher.phone || "—"}</strong></div>
         <div><span>{t.common.email}</span><strong>{teacher.email || "—"}</strong></div>
@@ -200,6 +214,8 @@ function TeacherDrawer({ teacherId, onClose, onEdit }: { teacherId: number; onCl
       {own.length ? <div className="teacher-schedule">{own.map((group) => <div key={group.id}><span className="schedule-day">{group.days.map((day) => t.v.day[day]).join(" ") || "—"}</span><div><strong>{group.name}</strong><span>{timeRange(group, t.common.noTime)} · {group.room || t.common.noRoom}</span></div></div>)}</div>
         : <EmptyState title={w.noGroups} text={w.noGroupsText} />}
     </div>
+    {isDirector && teacher.pay_mode !== null && <TeacherPaySection teacher={teacher} />}
+    {isDirector && <TeacherDocuments teacher={teacher} />}
     <div className="drawer-actions vertical">
       <Button variant="outline" icon="edit" onClick={() => onEdit(teacher)}>{t.common.edit}</Button>
       <Button variant="danger" icon="trash" onClick={remove}>{t.common.del}</Button>

@@ -7,7 +7,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 
 const SECRET = Deno.env.get("ORDER_HOOK_SECRET");
-const BUCKET = "student-documents";
+// Each bucket with the database function that lists a school's files in it (0034, 0038).
+const BUCKETS = [["student-documents", "school_files"], ["teacher-documents", "school_teacher_files"]] as const;
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 Deno.serve(async (req) => {
@@ -25,13 +26,16 @@ Deno.serve(async (req) => {
   for (const schoolId of (due ?? []) as number[]) {
     // Files first: once the school row is gone, nothing would point to them any more. A school
     // whose files could not all be removed is left for tomorrow's run rather than half-deleted.
-    const { data: files, error: listError } = await admin.rpc("school_files", { p_school_id: schoolId });
-    if (listError) { console.error("school", schoolId, "files not listed:", listError.message); continue; }
-    const paths = (files ?? []) as string[];
     let removed = true;
-    for (let at = 0; at < paths.length; at += 100) {
-      const { error: removeError } = await admin.storage.from(BUCKET).remove(paths.slice(at, at + 100));
-      if (removeError) { console.error("school", schoolId, "files not removed:", removeError.message); removed = false; break; }
+    for (const [bucket, lister] of BUCKETS) {
+      const { data: files, error: listError } = await admin.rpc(lister, { p_school_id: schoolId });
+      if (listError) { console.error("school", schoolId, bucket, "files not listed:", listError.message); removed = false; break; }
+      const paths = (files ?? []) as string[];
+      for (let at = 0; removed && at < paths.length; at += 100) {
+        const { error: removeError } = await admin.storage.from(bucket).remove(paths.slice(at, at + 100));
+        if (removeError) { console.error("school", schoolId, bucket, "files not removed:", removeError.message); removed = false; }
+      }
+      if (!removed) break;
     }
     if (!removed) continue;
 

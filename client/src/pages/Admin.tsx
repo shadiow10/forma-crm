@@ -10,14 +10,15 @@ import { LANGS } from "../i18n";
 import { locale, setLang, useLang } from "../lang";
 import type { Lang } from "../lang";
 import { CLASSTRA, formatColors, logoColors, parseColors } from "../lib/colors";
+import { LIMITS, checkEmail, checkPhone, checkText } from "../lib/validate";
+import type { Problem } from "../lib/validate";
 import type { SchoolColors as Colors } from "../lib/colors";
 import { EXTRA_PACKS, PLANS } from "../lib/plans";
 import type { PlanId } from "../lib/plans";
-import type { MemberRow } from "../lib/queries";
-import { fetchAll } from "../lib/queries";
-import { toCSV, zipFiles } from "../lib/zip";
+import type { Discount, MemberRow } from "../lib/queries";
 import { supabase } from "../lib/supabase";
-import { FormModal, ShowMore } from "../appUI";
+import { offLabel } from "../lib/discounts";
+import { FormModal, ShowMore, StampLine } from "../appUI";
 import { Badge, Button, COLORS, EmptyState, Icon, PageHeader, Panel, formatDate, initialsBadge, todayISO, variants } from "../ui";
 import type { IconName } from "../ui";
 import { OwnCertificate, useOwnCertificate } from "./OwnCertificate";
@@ -113,21 +114,16 @@ export function Certificates() {
 
 // Logging out lives here, at the foot of the settings menu, for every role.
 export type SettingsTab = "school" | "users" | "activity";
-export function Settings({ userId, signedInAs, onSignOut, tab }: { userId: string; signedInAs: string; onSignOut: () => void; tab: SettingsTab }) {
+export function Settings({ userId, tab }: { userId: string; tab: SettingsTab }) {
   const t = useAppT();
   const s = t.settings;
-  const { isDirector, ask } = useData();
-  // Signing out on a shared computer by mistake is costly to undo: ask first.
-  const signOut = async () => { if (await ask({ title: s.signOutTitle, text: s.signOutText, confirmLabel: t.common.signOut, icon: "logout", danger: true })) onSignOut(); };
+  const { isDirector } = useData();
+  // Signing out moved to the account menu at the top right (App.tsx).
   // The three sections are chosen from the sidebar (task list); the language moved to the sidebar too.
   return <>
     <PageHeader eyebrow={s.eyebrow} title={s.title} description={s.description} />
     <div className="settings-layout">
-      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><StudentLimit /><DangerZone /></>) : null}
-        <div className="settings-account danger-zone panel">
-          <span>{s.signedInAs(signedInAs)}</span>
-          <button className="settings-logout" onClick={signOut}><Icon name="logout" size={16} />{t.common.signOut}</button>
-        </div>
+      <div className="settings-content">{isDirector ? (tab === "users" ? <UserSettings userId={userId} /> : tab === "activity" ? <ActivityLog /> : <><Subscription /><SchoolSettings /><SchoolColors /><Discounts /><StudentLimit /><DataCopy /></>) : null}
       </div>
     </div>
   </>;
@@ -164,10 +160,25 @@ function SchoolSettings() {
   };
   const [values, setValues] = useState({ name: school.name, phone: school.phone ?? "", email: school.email ?? "", address: school.address ?? "", currency: school.currency });
   const [busy, setBusy] = useState(false);
-  const set = (key: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [key]: event.target.value });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const set = (key: keyof typeof values) => (event: { target: { value: string } }) => { setValues({ ...values, [key]: event.target.value }); setErrors({ ...errors, [key]: "" }); };
+  // Same rules and messages as the other forms (lib/validate.ts): the school's name, phone and
+  // email go on every receipt and certificate.
+  const problems = () => {
+    const found: Record<string, string> = {};
+    const check = (key: string, problem: Problem | null) => { if (problem) found[key] = t.common.wrong(problem); };
+    const name = values.name.trim();
+    if (name.length < 2) found.name = s.nameShort; else check("name", checkText(name, 120));
+    if (values.phone.trim()) check("phone", checkPhone(values.phone.trim()));
+    if (values.email.trim()) check("email", checkEmail(values.email.trim()));
+    check("address", checkText(values.address.trim(), LIMITS.address));
+    return found;
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!values.name.trim()) return;
+    const found = problems();
+    setErrors(found);
+    if (Object.keys(found).length) return;
     setBusy(true);
     // Sessions per month moved to each course (0025).
     await save(() => supabase.from("schools").update({
@@ -178,10 +189,10 @@ function SchoolSettings() {
   return <Panel title={s.profile}>
     <form onSubmit={submit}>
       <div className="settings-form">
-        <label>{s.fName}<input className="field" required value={values.name} onChange={set("name")} /></label>
-        <label>{s.fPhone}<input className="field" value={values.phone} onChange={set("phone")} /></label>
-        <label>{s.fEmail}<input className="field" type="email" value={values.email} onChange={set("email")} /></label>
-        <label>{s.fAddress}<input className="field" value={values.address} onChange={set("address")} /></label>
+        <label>{s.fName}<input className="field" required value={values.name} onChange={set("name")} aria-invalid={Boolean(errors.name)} />{errors.name && <span className="field-error">{errors.name}</span>}</label>
+        <label>{s.fPhone}<input className="field" type="tel" autoComplete="tel" placeholder="021 12 34 56" value={values.phone} onChange={set("phone")} aria-invalid={Boolean(errors.phone)} />{errors.phone && <span className="field-error">{errors.phone}</span>}</label>
+        <label>{s.fEmail}<input className="field" type="email" autoComplete="email" placeholder="contact@ecole.dz" value={values.email} onChange={set("email")} aria-invalid={Boolean(errors.email)} />{errors.email && <span className="field-error">{errors.email}</span>}</label>
+        <label>{s.fAddress}<input className="field" value={values.address} onChange={set("address")} aria-invalid={Boolean(errors.address)} />{errors.address && <span className="field-error">{errors.address}</span>}</label>
         <label>{s.fCurrency}<select className="field" value={values.currency} onChange={set("currency")}>{Object.keys(t.v.currency).map((code) => <option key={code} value={code}>{t.v.currency[code]}</option>)}</select></label>
       </div>
       <div className="settings-logo">
@@ -384,118 +395,23 @@ function StudentLimit() {
   </Panel>;
 }
 
-// "Download my data" and "Delete the school" (0034), director only. Deleting asks for the school's
-// exact name and the director's password again, then leaves 30 days to change one's mind; the
-// export works throughout, read-only school included.
-function DangerZone() {
+// A copy of the school's data is a service of the Classtra team (0040): the director asks here and
+// the team emails a .zip. Closing a school is not offered in the app at all: only the team does it.
+function DataCopy() {
   const t = useAppT();
   const s = t.settings;
-  const { school, isDirector, students, studentById, enrollments, payments, teachers, courses, groups, rooms, notify, reload, ask } = useData();
-  const [confirming, setConfirming] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const { school, isDirector, save } = useData();
+  const [since, setSince] = useState<string | null>(null);
+  const load = () => supabase.from("school_requests").select("created_at").eq("school_id", school.id).eq("kind", "data_copy").eq("status", "nouveau")
+    .order("created_at", { ascending: false }).limit(1).then(({ data }) => setSince(data?.[0]?.created_at?.slice(0, 10) ?? null));
+  useEffect(() => { if (isDirector) void load(); }, [school.id, isDirector]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!isDirector) return null;
-
-  // One CSV per table, the columns as stored, plus the student's name where a row only has an id.
-  const exportAll = async () => {
-    setExporting(true);
-    try {
-      const attendance = await fetchAll<{ student_id: number; group_id: number; session_date: string; status: string }>(
-        () => supabase.from("attendance").select("student_id, group_id, session_date, status"), ["session_date", "group_id", "student_id"]);
-      const enrollmentById = new Map(enrollments.map((item) => [item.id, item]));
-      const table = <T extends object>(rows: T[], extra: (row: T) => Record<string, unknown> = () => ({})) => {
-        const shaped = rows.map((row) => ({ ...extra(row), ...row }) as Record<string, unknown>);
-        const columns = [...new Set(shaped.flatMap((row) => Object.keys(row)))];
-        return toCSV([columns, ...shaped.map((row) => columns.map((column) => {
-          const value = row[column];
-          return Array.isArray(value) ? value.join(" ") : (value as string | number | null);
-        }))]);
-      };
-      const nameOf = (id: number | undefined) => ({ etudiant: id ? studentById.get(id)?.full_name ?? "" : "" });
-      const blob = zipFiles([
-        { name: "etudiants.csv", text: table(students) },
-        { name: "inscriptions.csv", text: table(enrollments, (row) => nameOf(row.student_id)) },
-        { name: "paiements.csv", text: table(payments, (row) => nameOf(enrollmentById.get(row.enrollment_id)?.student_id)) },
-        { name: "presences.csv", text: table(attendance, (row) => nameOf(row.student_id)) },
-        { name: "formateurs.csv", text: table(teachers) },
-        { name: "formations.csv", text: table(courses) },
-        { name: "groupes.csv", text: table(groups) },
-        { name: "salles.csv", text: table(rooms) },
-      ]);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `classtra-${school.slug}-${todayISO()}.zip`;
-      link.click();
-      URL.revokeObjectURL(link.href);
-      notify(s.exportDone);
-    } catch (error) {
-      notify(friendlyError(error as { message: string }, t.errors));
-    }
-    setExporting(false);
+  const request = async () => {
+    if (await save(() => supabase.from("school_requests").insert({ school_id: school.id, kind: "data_copy" }), s.copySent)) await load();
   };
-  // Deleting the school takes two confirmations: this warning, then the name + password form.
-  const askDelete = async () => {
-    if (await ask({ title: s.deleteFirstTitle(school.name), text: s.deleteFirstText, confirmLabel: s.deleteFirstConfirm, danger: true })) setConfirming(true);
-  };
-  const cancel = async () => {
-    const { error } = await supabase.rpc("cancel_school_deletion", { p_school_id: school.id });
-    if (error) return notify(friendlyError(error, t.errors));
-    await reload();
-    notify(s.deleteCancelled);
-  };
-
-  return <Panel className="danger-zone" title={s.dangerTitle}>
-    <div className="danger-row">
-      <div><strong>{s.exportTitle}</strong><p className="form-hint">{s.exportText}</p></div>
-      <Button variant="outline" icon="download" disabled={exporting} onClick={exportAll}>{s.exportTitle}</Button>
-    </div>
-    <div className="danger-row">
-      <div><strong>{s.deleteTitle}</strong><p className="form-hint">{school.delete_after ? s.deletePending(formatDate(school.delete_after, "long")) : s.deleteText}</p></div>
-      {school.delete_after
-        ? <Button variant="outline" icon="check" onClick={cancel}>{t.banner.cancelDeletion}</Button>
-        : <Button variant="danger" icon="trash" onClick={askDelete}>{s.deleteAction}</Button>}
-    </div>
-    {confirming && <DeleteSchoolDialog onClose={() => setConfirming(false)} />}
+  return <Panel title={s.copyTitle} action={since ? undefined : <Button variant="outline" icon="download" onClick={request}>{s.copyAction}</Button>}>
+    <p className="form-hint">{since ? s.copyPending(formatDate(since, "long")) : s.copyText}</p>
   </Panel>;
-}
-
-function DeleteSchoolDialog({ onClose }: { onClose: () => void }) {
-  const t = useAppT();
-  const s = t.settings;
-  const { school, notify, reload } = useData();
-  const [name, setName] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<{ field: "name" | "password" | "form"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!same(name, school.name)) return setError({ field: "name", text: s.deleteWrongName });
-    setBusy(true);
-    // The password again: an open session on a shared computer is not enough to delete a school.
-    const { data } = await supabase.auth.getUser();
-    const { error: wrong } = await supabase.auth.signInWithPassword({ email: data.user?.email ?? "", password });
-    if (wrong) { setBusy(false); return setError({ field: "password", text: s.deleteWrongPassword }); }
-    const { data: when, error: failed } = await supabase.rpc("request_school_deletion", { p_school_id: school.id, p_confirm_name: name });
-    setBusy(false);
-    if (failed) return setError(failed.code === "CL005" ? { field: "name", text: s.deleteWrongName } : { field: "form", text: friendlyError(failed, t.errors) });
-    onClose();
-    await reload();
-    notify(s.deleteScheduled(formatDate(String(when), "long")));
-  };
-  return <div className="drawer-layer" onClick={onClose}><form className="form-modal" role="alertdialog" aria-label={s.deleteConfirmTitle} onClick={(event) => event.stopPropagation()} onSubmit={submit}>
-    <div className="form-modal-head"><div><span className="eyebrow">{s.dangerTitle}</span><h2>{s.deleteConfirmTitle}</h2></div><button type="button" className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
-    <div className="form-modal-body">
-      <p className="danger-warning"><Icon name="warning" size={16} /> {s.deleteText}</p>
-      <label className="form-field full">{s.deleteTypeName(school.name)}
-        <input className="field" value={name} autoComplete="off" aria-invalid={error?.field === "name"} onChange={(event) => { setName(event.target.value); setError(null); }} />
-        {error?.field === "name" && <span className="field-error">{error.text}</span>}</label>
-      <label className="form-field full">{s.deletePassword}
-        <input className="field" type="password" value={password} autoComplete="current-password" aria-invalid={error?.field === "password"} onChange={(event) => { setPassword(event.target.value); setError(null); }} />
-        {error?.field === "password" && <span className="field-error">{error.text}</span>}</label>
-      {error?.field === "form" && <p className="field-error">{error.text}</p>}
-    </div>
-    <div className="form-modal-foot"><Button variant="outline" onClick={onClose}>{t.common.cancel}</Button><Button type="submit" variant="danger" icon="trash" disabled={busy || !name || !password}>{s.deleteConfirm}</Button></div>
-  </form></div>;
 }
 
 async function invokeError(error: unknown, failed: string, unavailable: string) {
@@ -570,15 +486,20 @@ function UserSettings({ userId }: { userId: string }) {
 type LogRow = { id: number; at: string; actor: string | null; actor_name: string | null; table_name: string; action: "INSERT" | "UPDATE" | "DELETE"; old_row: Record<string, any> | null; new_row: Record<string, any> | null; changed: string[] | null };
 // The log keeps no personal details, only the names of the fields that changed (see migration 0012),
 // so names are resolved against the live data and fall back once the record is gone.
-const LOG_KINDS = ["", "payments", "enrollments", "students", "school_members"];
-const LOG_ICONS: Record<string, IconName> = { payments: "wallet", enrollments: "enrol", students: "graduation", school_members: "lock" };
+const LOG_KINDS = ["", "payments", "enrollments", "students", "school_members", "courses", "discounts", "teachers", "groups", "group_students", "attendance", "rooms", "student_documents", "student_notes", "complaints"];
+const LOG_ICONS: Record<string, IconName> = { payments: "wallet", enrollments: "enrol", students: "graduation", school_members: "lock", courses: "book", course_discounts: "wallet", discounts: "wallet", teachers: "teacher", groups: "users", group_students: "users", attendance: "check", rooms: "door", student_documents: "file", student_notes: "edit", complaints: "warning" };
+
+const STAMP_FIELDS = ["created_by_name", "updated_at", "updated_by_name"];
 
 function ActivityLog() {
   const t = useAppT();
   const s = t.settings;
-  const { studentById, enrollments, courses, members, money, notify } = useData();
-  const changedFields = (changed: string[] | null) =>
-    changed?.length ? ` (${changed.map((field) => s.fields[field] ?? field).join(", ")})` : "";
+  const { studentById, enrollments, courses, teachers, groupById, members, money, notify } = useData();
+  // The "added by / changed by" stamps (0054) move with every change: not worth naming.
+  const changedFields = (changed: string[] | null) => {
+    const fields = (changed ?? []).filter((field) => !STAMP_FIELDS.includes(field));
+    return fields.length ? ` (${fields.map((field) => s.fields[field] ?? field).join(", ")})` : "";
+  };
   const [kind, setKind] = useState("");
   const [rows, setRows] = useState<LogRow[]>();
 
@@ -616,9 +537,21 @@ function ActivityLog() {
     }
     if (table_name === "students") {
       const student = studentName(data.id);
+      if (action === "UPDATE" && !old!.archived_at !== !data.archived_at) return data.archived_at ? s.logArchived(student) : s.logRestored(student);
       if (action === "INSERT") return s.logStudentIn(student);
       if (action === "DELETE") return s.logStudentOut(student);
       return s.logStudentEdit(student, changedFields(changed));
+    }
+    if (table_name !== "school_members") {
+      // Personal details are not in the log (0044): a teacher is named from the current list.
+      const name = table_name === "courses" || table_name === "groups" || table_name === "rooms" || table_name === "discounts" ? data.name
+        : table_name === "course_discounts" ? `« ${data.label} » (${courses.find((course) => course.id === data.course_id)?.name ?? s.someCourse})`
+        : table_name === "teachers" ? teachers.find((teacher) => teacher.id === data.id)?.full_name ?? ""
+        : table_name === "group_students" ? `${studentName(data.student_id)} · ${groupById.get(data.group_id)?.name ?? ""}`
+        : table_name === "complaints" ? `#${data.id}${data.status ? ` (${t.complaints.statuses[data.status] ?? data.status})` : ""}${data.student_id ? ` · ${studentName(data.student_id)}` : ""}`
+        : table_name === "attendance" ? `${studentName(data.student_id)} · ${data.session_date ? formatDate(data.session_date) : ""}${data.status ? ` (${t.attendance.labels[data.status] ?? data.status})` : ""}`
+        : studentName(data.student_id);
+      return s.logGeneric(action, s.logThing[table_name] ?? table_name, name ?? "", action === "UPDATE" ? changedFields(changed) : "");
     }
     const who = memberName(data.user_id);
     const roleName = (role: string) => t.roles[role as Role] ?? role;
@@ -635,5 +568,54 @@ function ActivityLog() {
       <time dateTime={row.at}>{time(row.at)}</time>
     </div>)}</div>}</ShowMore> : <EmptyState title={s.emptyLog} text={s.emptyLogText} />}
     <p className="form-hint"><Icon name="lock" size={13} /> {s.logHint}</p>
+  </Panel>;
+}
+
+// Discounts (0037): the director's list. The office only picks one when enrolling; the database
+// refuses any other price from them. Hiding a discount keeps it on the enrolments that have it.
+function Discounts() {
+  const t = useAppT();
+  const s = t.settings;
+  const c = t.courses;
+  const { stamps, school, discounts, money, save, ask } = useData();
+  const [editing, setEditing] = useState<Discount | "new" | null>(null);
+  const remove = async (discount: Discount) => {
+    if (await ask({ title: s.discountDeleteTitle(discount.name), text: s.discountDeleteText, confirmLabel: t.common.del, danger: true })) {
+      await save(() => supabase.from("discounts").delete().eq("id", discount.id), s.discountDeleted);
+    }
+  };
+  return <Panel title={s.discountsTitle} action={<Button icon="plus" onClick={() => setEditing("new")}>{s.discountAdd}</Button>}>
+    <p className="form-hint">{s.discountsHint}</p>
+    {discounts.length ? <div className="document-list">{discounts.map((discount) => <div className="document-row" key={discount.id}>
+      <span className="document-icon"><Icon name="wallet" size={16} /></span>
+      <div><strong>{discount.name}</strong><span>{offLabel(discount, money)}</span><StampLine stamp={stamps[`discounts:${discount.id}`]} /></div>
+      <button type="button" className="badge-button" title={s.discountToggle} onClick={() => save(() => supabase.from("discounts").update({ active: !discount.active }).eq("id", discount.id), s.discountSaved)}>
+        <Badge tone={discount.active ? "success" : "neutral"} dot>{discount.active ? s.discountActive : s.discountHidden}</Badge>
+      </button>
+      <button type="button" className="row-menu" onClick={() => setEditing(discount)} aria-label={s.discountEdit} title={s.discountEdit}><Icon name="edit" size={15} /></button>
+      <button type="button" className="row-menu" onClick={() => { void remove(discount); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>
+    </div>)}</div> : <EmptyState title={s.discountEmpty} text={s.discountEmptyText} />}
+    {editing && <FormModal title={editing === "new" ? s.discountAdd : s.discountEdit} subtitle={s.discountsTitle} submitLabel={t.common.save} onClose={() => setEditing(null)}
+      initial={{
+        name: editing === "new" ? "" : editing.name,
+        kind: editing !== "new" && editing.amount != null ? "amount" : "percent",
+        off: editing === "new" ? "" : String(editing.percent ?? editing.amount),
+      }}
+      fields={(values) => [
+        { key: "name", label: s.discountName, required: true, placeholder: s.discountNamePlaceholder },
+        // A percentage off, or a fixed amount off ("−5 000 DA"), never both.
+        { key: "kind", label: c.discountKind, type: "select", options: [{ value: "percent", label: c.kindPercent }, { value: "amount", label: c.kindAmount }] },
+        { key: "off", label: values.kind === "amount" ? c.discountAmount(school.currency) : s.discountPercent, type: "number", required: true, min: 1 },
+      ]}
+      validate={(values) => {
+        const off = Number(values.off);
+        const ok = Number.isInteger(off) && off >= 1 && (values.kind === "amount" || off <= 100);
+        return { off: ok ? "" : values.kind === "amount" ? t.common.required : s.discountErrPercent };
+      }}
+      onSubmit={(values) => {
+        const off = Number(values.off);
+        const row = { name: values.name.trim(), percent: values.kind === "percent" ? off : null, amount: values.kind === "amount" ? off : null };
+        return save(() => editing === "new" ? supabase.from("discounts").insert({ ...row, school_id: school.id }) : supabase.from("discounts").update(row).eq("id", editing.id), s.discountSaved);
+      }} />}
   </Panel>;
 }

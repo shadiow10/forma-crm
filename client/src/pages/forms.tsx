@@ -1,14 +1,31 @@
+import { useEffect, useState } from "react";
 import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
-import type { Group, Student } from "../lib/queries";
-import { roomClashes, sameRoom } from "../lib/rooms";
+import type { Discount, Enrollment, Group, Payment, Student } from "../lib/queries";
+import { discounted, offLabel } from "../lib/discounts";
+import { openFile, removeFile, uploadProof } from "../lib/files";
+import { courseMonths } from "../lib/finance";
+import type { AppCopy } from "../appCopy";
+import type { FieldDef } from "../ui";
+import { datesCross, roomClashes, sameRoom } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal } from "../appUI";
-import { DAYS, EmptyState, PALETTE, formatTime, todayISO } from "../ui";
+import { Button, DAYS, EmptyState, PALETTE, formatDate, formatDateTime, formatTime, todayISO } from "../ui";
 
 // Stored values; their labels are translated where they are shown.
-export const SOURCES = ["Walk-in", "Facebook", "Instagram", "TikTok", "Parrainage", "Site web", "Autre"];
 export const METHODS = ["Espèces", "Virement", "Chèque"];
+// A transfer or a cheque is recorded with its proof (0040); cash needs none.
+export const needsProof = (method: string) => method === "Virement" || method === "Chèque";
+const proofField = (t: AppCopy, method: string): FieldDef => ({ key: "proof", label: t.payments.fProof, type: "file", required: true, full: true, hint: t.payments.proofHint(labelOf(t.v.method, method)) });
+// Uploads the proof (when there is one), then records with its path; a refused record takes the file back.
+async function withProof<R extends { error: { code?: string; message: string } | null }>(schoolId: number, studentId: number, file: File | undefined, write: (proofPath: string | null) => PromiseLike<R>) {
+  if (!file) return write(null);
+  const stored = await uploadProof(schoolId, studentId, file);
+  if ("error" in stored) return { error: { code: "CL008", message: stored.error ?? "" } };
+  const result = await write(stored.path);
+  if (result.error) await removeFile(stored.path);
+  return result;
+}
 const text = (value: string | undefined) => value?.trim() || null;
 
 // École de soutien: the Algerian school years (primaire, CEM → BEM, lycée → BAC) and the lycée streams.
@@ -27,28 +44,26 @@ export function StudentForm({ student, onClose, onSaved }: { student?: Student; 
     title={student ? f.formEdit : f.formNew} subtitle={f.formSubject} submitLabel={student ? t.common.save : f.submitNew} onClose={onClose}
     initial={{
       // Saved before names were split: the old full name goes in "Nom", to be divided by hand.
-      last_name: student?.last_name ?? (student?.first_name ? "" : student?.full_name ?? ""), first_name: student?.first_name ?? "", phone: student?.phone ?? "", email: student?.email ?? "", dob: student?.dob ?? "", address: student?.address ?? "", source: student?.source ?? "Walk-in",
+      last_name: student?.last_name ?? (student?.first_name ? "" : student?.full_name ?? ""), first_name: student?.first_name ?? "", phone: student?.phone ?? "", email: student?.email ?? "", dob: student?.dob ?? "",
       level: student?.level ?? "", filiere: student?.filiere ?? "", parent_name: student?.parent_name ?? "", parent_phone: student?.parent_phone ?? "",
     }}
     fields={(values) => [
-      { key: "last_name", label: f.fLast, required: true, placeholder: f.fLastPlaceholder },
-      { key: "first_name", label: f.fFirst, required: true, placeholder: f.fFirstPlaceholder },
-      { key: "phone", label: t.common.phone, required: true, placeholder: f.fPhonePlaceholder },
+      { key: "last_name", label: f.fLast, required: true, name: true, placeholder: f.fLastPlaceholder },
+      { key: "first_name", label: f.fFirst, required: true, name: true, placeholder: f.fFirstPlaceholder },
+      { key: "phone", label: t.common.phone, type: "tel", required: true, placeholder: f.fPhonePlaceholder },
       ...(isSoutien ? [
-        { key: "parent_phone", label: t.so.fParentPhone, placeholder: f.fPhonePlaceholder },
-        { key: "parent_name", label: t.so.fParentName },
+        { key: "parent_phone", label: t.so.fParentPhone, type: "tel" as const, placeholder: f.fPhonePlaceholder },
+        { key: "parent_name", label: t.so.fParentName, name: true },
         { key: "level", label: t.so.fLevel, type: "select" as const, options: levelOptions("—") },
         ...(values.level.endsWith("AS") ? [{ key: "filiere", label: t.so.fFiliere, type: "select" as const, options: [{ value: "", label: "—" }, ...FILIERES] }] : []),
       ] : []),
       { key: "email", label: t.common.email, type: "email", placeholder: f.fEmailPlaceholder },
       { key: "dob", label: f.fDob, type: "date" },
-      { key: "source", label: f.fSource, type: "select", options: SOURCES.map((value) => ({ value, label: labelOf(t.v.source, value) })) },
-      { key: "address", label: t.common.address, full: true },
     ]}
     onSubmit={async (values) => {
       const row = {
         // full_name stays what the app searches and sorts on: "NOM Prénom", as on an Algerian card.
-        last_name: values.last_name.trim(), first_name: values.first_name.trim(), full_name: `${values.last_name.trim()} ${values.first_name.trim()}`, phone: values.phone.trim(), email: text(values.email), dob: values.dob || null, address: text(values.address), source: values.source,
+        last_name: values.last_name.trim(), first_name: values.first_name.trim(), full_name: `${values.last_name.trim()} ${values.first_name.trim()}`, phone: values.phone.trim(), email: text(values.email), dob: values.dob || null,
         ...(isSoutien ? { level: values.level || null, filiere: values.level.endsWith("AS") ? values.filiere || null : null, parent_name: text(values.parent_name), parent_phone: text(values.parent_phone) } : {}),
       };
       let id = student?.id;
@@ -68,7 +83,8 @@ export function StudentForm({ student, onClose, onSaved }: { student?: Student; 
 export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onClose: () => void }) {
   const t = useAppT();
   const e = t.enrollForm;
-  const { school, courses, groups, students, groupStudentIds, save, money } = useData();
+  const { school, courses, groups, students, groupStudentIds, save, money, discounts, isDirector } = useData();
+  const offered = discounts.filter((discount) => discount.active);
   if (!courses.length) {
     return <Drawer title={e.title} eyebrow={e.subject} onClose={onClose}>
       <EmptyState title={e.noCourse} text={e.noCourseText} />
@@ -77,9 +93,13 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
   // Only groups with a seat left: a full group takes no one else.
   const groupsOf = (courseId: string) => groups.filter((group) => String(group.course_id) === courseId && group.status !== "Annulé" && groupStudentIds(group.id).length < group.capacity);
   const firstCourse = String(courses[0].id);
+  // The office picks a discount from the list the director keeps in Settings. Only the director may
+  // also type a price of their own (0053), which then replaces the discount.
+  const priceOf = (values: Record<string, string>) => customPrice(values, isDirector)
+    ?? discountedPrice(courses.find((item) => String(item.id) === values.course)?.price ?? 0, offered.find((discount) => String(discount.id) === values.discount));
   return <FormModal
     title={e.title} subtitle={e.subject} submitLabel={e.submit} onClose={onClose}
-    initial={{ student: String(studentId ?? students[0]?.id ?? ""), course: firstCourse, group: String(groupsOf(firstCourse)[0]?.id ?? ""), enrolled_on: todayISO(), total: "", first_payment: "", method: "Espèces", notes: "" }}
+    initial={{ student: String(studentId ?? students[0]?.id ?? ""), course: firstCourse, group: String(groupsOf(firstCourse)[0]?.id ?? ""), enrolled_on: todayISO(), discount: "", custom_price: "", first_payment: "", method: "Espèces", notes: "" }}
     fields={(values) => {
       const course = courses.find((item) => String(item.id) === values.course);
       const monthly = course?.billing === "monthly";
@@ -88,36 +108,49 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
         { key: "course", label: t.common.course, type: "select", required: true, options: courses.map((item) => ({ value: String(item.id), label: `${item.name} · ${money(item.price)}${item.billing === "monthly" ? ` ${t.so.perMonth}` : ""}` })) },
         { key: "group", label: t.common.group, type: "select", options: [{ value: "", label: e.noGroupYet }, ...groupsOf(values.course).map((group) => ({ value: String(group.id), label: groupLabel(group, t.v.day) }))] },
         { key: "enrolled_on", label: e.date, type: "date", required: true },
-        monthly
-          ? { key: "total", label: t.so.fMonthlyFee(school.currency), type: "number", placeholder: t.so.monthlyFeePlaceholder(course.price) }
-          : { key: "total", label: e.price, type: "number", placeholder: course ? e.pricePlaceholder(course.price) : "" },
+        { key: "discount", label: e.discount, type: "select", hint: e.priceIs(`${money(priceOf(values))}${monthly ? ` ${t.so.perMonth}` : ""}`), options: [{ value: "", label: e.noDiscount }, ...offered.map((discount) => ({ value: String(discount.id), label: `${discount.name} · ${offLabel(discount, money)}` }))] },
+        ...(isDirector ? [customPriceField(e)] : []),
         { key: "first_payment", label: monthly ? t.so.firstMonth : e.firstPayment, type: "number", placeholder: "0" },
         { key: "method", label: t.payments.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+        ...(Number(values.first_payment || 0) > 0 && needsProof(values.method) ? [proofField(t, values.method)] : []),
         { key: "notes", label: e.notes, type: "textarea", full: true, placeholder: e.notesPlaceholder },
       ];
     }}
-    validate={(values) => {
-      const course = courses.find((item) => String(item.id) === values.course);
+    validate={(values) => ({
+      student: values.student ? "" : e.errStudent,
+      group: values.group && !groupsOf(values.course).some((group) => String(group.id) === values.group) ? e.errGroup : "",
       // Monthly: the first payment settles month 1, so it is capped at one month's fee.
-      const total = values.total ? Number(values.total) : course?.price ?? 0;
-      return {
-        student: values.student ? "" : e.errStudent,
-        group: values.group && !groupsOf(values.course).some((group) => String(group.id) === values.group) ? e.errGroup : "",
-        first_payment: Number(values.first_payment || 0) > total ? e.errPayment : "",
-      };
-    }}
-    onSubmit={(values) => {
+      first_payment: Number(values.first_payment || 0) > priceOf(values) ? e.errPayment : "",
+    })}
+    onSubmit={(values, files) => {
       const course = courses.find((item) => String(item.id) === values.course)!;
       const student = students.find((item) => String(item.id) === (studentId ? String(studentId) : values.student));
-      const price = values.total ? Number(values.total) : course.price;
-      return save(() => supabase.rpc("create_enrollment", {
-        p_school_id: school.id, p_student_id: Number(studentId ?? values.student), p_course_id: course.id, p_group_id: values.group ? Number(values.group) : null,
+      const price = priceOf(values);
+      const pupil = Number(studentId ?? values.student);
+      return save(() => withProof(school.id, pupil, files.proof, (proofPath) => supabase.rpc("create_enrollment", {
+        p_school_id: school.id, p_student_id: pupil, p_course_id: course.id, p_group_id: values.group ? Number(values.group) : null,
         p_enrolled_on: values.enrolled_on, p_total: course.billing === "monthly" ? 0 : price, p_notes: values.notes,
         p_first_payment: Number(values.first_payment || 0), p_method: values.method,
         p_monthly_fee: course.billing === "monthly" ? price : null,
-      }), e.saved(student?.full_name ?? e.someone, course.name));
+        p_discount_id: values.discount && customPrice(values, isDirector) === null ? Number(values.discount) : null,
+        // Only sent with a proof, so a database without 0040 still takes cash enrollments.
+        ...(proofPath ? { p_proof_path: proofPath } : {}),
+      })), e.saved(student?.full_name ?? e.someone, course.name));
     }}
   />;
+}
+
+// The price a discount gives (0049): the course price minus a percentage (rounded to the unit) or a
+// fixed amount (never below 0), exactly as the database checks it.
+export const discountedPrice = (price: number, discount: Pick<Discount, "percent" | "amount"> | undefined) => (discount ? discounted(price, discount) : price);
+
+// The day before the same date N months later: a 3-month group starting on 1 Oct ends on 31 Dec.
+export function addMonths(isoDate: string, months: number) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  // Same day N months later, clamped to that month (31 Jan + 1 month → 28 Feb), then the day before.
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  const end = new Date(Date.UTC(y, m - 1 + months, Math.min(d, last) - 1));
+  return end.toISOString().slice(0, 10);
 }
 
 export const groupLabel = (group: Group, day: Record<string, string>) =>
@@ -159,17 +192,19 @@ export function PaymentForm({ enrollmentId, onClose }: { enrollmentId?: number; 
         { key: "amount", label: p.fAmount(school.currency), type: "number", required: true, min: 1, placeholder: fee ? String(fee) : undefined },
         { key: "paid_on", label: p.fDate, type: "date", required: true },
         { key: "method", label: p.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+        ...(needsProof(values.method) ? [proofField(t, values.method)] : []),
       ];
     }}
     validate={(values) => ({
       enrollment: values.enrollment ? "" : p.errNoEnrollment,
       amount: values.enrollment && Number(values.amount) > maxAmount(Number(values.enrollment)) ? p.errTooMuch(money(maxAmount(Number(values.enrollment)))) : "",
     })}
-    onSubmit={(values) => save(
-      () => supabase.from("payments").insert({
+    onSubmit={(values, files) => save(
+      () => withProof(school.id, enrollmentById.get(Number(values.enrollment))!.student_id, files.proof, (proofPath) => supabase.from("payments").insert({
         school_id: school.id, enrollment_id: Number(values.enrollment), amount: Number(values.amount), paid_on: values.paid_on, method: values.method,
         ...(isMonthly(Number(values.enrollment)) ? { month_no: Number(values.month_no || monthsOf(Number(values.enrollment))[0]) } : {}),
-      }),
+        ...(proofPath ? { proof_path: proofPath } : {}),
+      })),
       p.saved(money(Number(values.amount))),
     )}
   />;
@@ -206,17 +241,20 @@ export function MultiPaymentForm({ onClose, onPaid }: { onClose: () => void; onP
       }) },
       { key: "paid_on", label: t.payments.fDate, type: "date", required: true },
       { key: "method", label: t.payments.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+      // One cheque or transfer for the whole visit: the same proof goes on each subject's payment.
+      ...(needsProof(values.method) ? [proofField(t, values.method)] : []),
     ]}
     validate={(values) => ({ ticks: values.ticks ? "" : s.multiNone })}
-    onSubmit={async (values) => {
+    onSubmit={async (values, files) => {
       const rows = values.ticks.split(",").filter(Boolean).map(Number)
         .filter((id) => subjectsOf(values.student).some((enrollment) => enrollment.id === id))
         .map((id) => ({ school_id: school.id, enrollment_id: id, amount: nextMonth(id).amount, month_no: nextMonth(id).n, paid_on: values.paid_on, method: values.method }));
       const total = rows.reduce((sum, row) => sum + row.amount, 0);
       let ids: number[] = [];
       const ok = await save(async () => {
-        const result = await supabase.from("payments").insert(rows).select("id");
-        ids = (result.data ?? []).map((row: { id: number }) => row.id);
+        const result = await withProof(school.id, Number(values.student), files.proof, (proofPath) =>
+          supabase.from("payments").insert(proofPath ? rows.map((row) => ({ ...row, proof_path: proofPath })) : rows).select("id"));
+        ids = (("data" in result ? result.data : null) ?? []).map((row: { id: number }) => row.id);
         return result;
       }, s.multiSaved(rows.length, money(total)));
       if (ok) onPaid(ids);
@@ -235,12 +273,22 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
   const roomOptions = (values: Record<string, string>) => [
     { value: "", label: t.rooms.none },
     ...rooms.filter((room) => sameRoom(room.name, group?.room ?? null) || values.start_time >= values.end_time
-        || !roomClashes(groups, room.name, values.days.split(",").filter(Boolean), values.start_time, values.end_time, group?.id).length)
+        || !roomClashes(groups, room.name, values.days.split(",").filter(Boolean), values.start_time, values.end_time, group?.id, datesOf(values)).length)
       .map((room) => ({ value: room.name, label: room.capacity ? `${room.name} · ${t.rooms.fullFor(room.capacity)}` : room.name })),
   ];
-  // Another open group on one of the same days whose hours cross these ones.
+  // An empty last day: the course's length for a course paid as a whole, otherwise no end.
+  const autoMonths = (values: Record<string, string>) => {
+    const course = courses.find((item) => String(item.id) === values.course);
+    return course && course.billing === "total" ? courseMonths(course) : null;
+  };
+  function datesOf(values: Record<string, string>) {
+    const months = autoMonths(values);
+    const end = values.ends_on || (values.starts_on && months ? addMonths(values.starts_on, months) : "");
+    return { starts_on: values.starts_on || null, ends_on: end || null };
+  }
+  // Another open group on one of the same days, over the same weeks, whose hours cross these ones.
   const clash = (values: Record<string, string>, same: (other: Group) => boolean) => groups.find((other) =>
-    other.id !== group?.id && other.status !== "Annulé" && other.start_time && other.end_time && same(other)
+    other.id !== group?.id && other.status !== "Annulé" && other.start_time && other.end_time && same(other) && datesCross(other, datesOf(values))
     && other.days.some((day) => values.days.split(",").includes(day))
     && formatTime(other.start_time) < values.end_time && values.start_time < formatTime(other.end_time));
   return <FormModal
@@ -249,6 +297,7 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       name: group?.name ?? "", course: String(group?.course_id ?? courses[0]?.id ?? ""), teacher: String(group?.teacher_id ?? ""), room: group?.room ?? "",
       days: (group?.days ?? []).join(","), start_time: formatTime(group?.start_time ?? "09:00"), end_time: formatTime(group?.end_time ?? "11:00"),
       capacity: String(group?.capacity ?? 15), status: group?.status === "Annulé" ? "Annulé" : "Ouvert", level: group?.level ?? "",
+      starts_on: group ? group.starts_on ?? "" : todayISO(), ends_on: group?.ends_on ?? "",
     }}
     fields={(values) => [
       { key: "name", label: g.fName, required: true, full: true, placeholder: g.fNamePlaceholder },
@@ -258,6 +307,8 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       { key: "days", label: g.fDays, type: "days", full: true },
       { key: "start_time", label: g.fStart, type: "time", required: true },
       { key: "end_time", label: g.fEnd, type: "time", required: true },
+      { key: "starts_on", label: g.fStartsOn, type: "date", required: true },
+      { key: "ends_on", label: g.fEndsOn, type: "date", hint: autoMonths(values) ? g.fEndsAuto(autoMonths(values)!) : g.fEndsOpen },
       rooms.length
         ? { key: "room", label: t.rooms.pickFree, type: "select" as const, options: roomOptions(values) }
         : { key: "room", label: g.fRoom, placeholder: g.fRoomPlaceholder },
@@ -272,6 +323,7 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       return {
         days: values.days ? "" : g.errDays,
         end_time: values.end_time && values.start_time && values.end_time <= values.start_time ? g.errEnd : "",
+        ends_on: values.ends_on && values.starts_on && values.ends_on < values.starts_on ? g.errEndsOn : "",
         room: roomClash ? t.so.conflictRoom(values.room.trim(), roomClash.name) : "",
         teacher: teacherClash ? t.so.conflictTeacher(teacherClash.name) : "",
       };
@@ -280,7 +332,7 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       const row = {
         name: values.name.trim(), course_id: values.course ? Number(values.course) : null, teacher_id: values.teacher ? Number(values.teacher) : null,
         room: text(values.room), days: DAYS.filter((day) => values.days.split(",").includes(day)), start_time: values.start_time, end_time: values.end_time,
-        capacity: Number(values.capacity), status: values.status,
+        capacity: Number(values.capacity), status: values.status, ...datesOf(values),
         ...(isSoutien ? { level: values.level || null } : {}),
       };
       return save(
@@ -290,3 +342,119 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
     }}
   />;
 }
+
+// Add or replace a payment's proof later (0041): a new file and the reason, both required. The
+// history below lists every earlier change, with a link to each replaced file (they are kept).
+type ProofChange = { id: number; old_path: string | null; reason: string; changed_by_name: string | null; changed_at: string };
+export function ProofDialog({ payment, studentId, onClose }: { payment: Payment; studentId: number; onClose: () => void }) {
+  const t = useAppT();
+  const p = t.payments;
+  const { school, save, notify } = useData();
+  const [history, setHistory] = useState<ProofChange[]>([]);
+  useEffect(() => {
+    void supabase.from("payment_proof_changes").select("id, old_path, reason, changed_by_name, changed_at").eq("payment_id", payment.id).order("changed_at", { ascending: false })
+      .then(({ data }) => setHistory((data as ProofChange[] | null) ?? []));
+  }, [payment.id]);
+  const open = async (path: string) => { if (!(await openFile(path))) notify(t.student.docMissing); };
+  return <FormModal title={payment.proof_path ? p.changeProof : p.addProof} subtitle={p.proofTitle} submitLabel={t.common.save} onClose={onClose}
+    initial={{ proof: "", reason: "" }}
+    fields={[
+      { key: "proof", label: p.fNewProof, type: "file", required: true, full: true },
+      { key: "reason", label: p.fReason, type: "textarea", required: true, full: true, placeholder: p.reasonPlaceholder, hint: p.reasonHint },
+    ]}
+    validate={(values) => ({ reason: values.reason.trim() && values.reason.trim().length < 5 ? p.reasonShort : "" })}
+    onSubmit={(values, files) => save(() => withProof(school.id, studentId, files.proof, (proofPath) =>
+      supabase.rpc("change_payment_proof", { p_payment_id: payment.id, p_proof_path: proofPath, p_reason: values.reason.trim() })), p.proofChanged)}>
+    <div className="drawer-section proof-history">
+      <h4>{p.proofHistory}</h4>
+      {payment.proof_path && <p><Button small variant="outline" icon="file" onClick={() => open(payment.proof_path!)}>{p.viewProof}</Button></p>}
+      {history.length ? history.map((change) => <div className="note-row" key={change.id}>
+        <span>{p.historyEntry(change.changed_by_name ?? p.someone, formatDate(change.changed_at, "long"))}</span>
+        <p>{change.reason}</p>
+        {change.old_path && <Button small variant="outline" icon="file" onClick={() => open(change.old_path!)}>{p.oldProof}</Button>}
+      </div>) : <p className="section-caption">{p.proofNoHistory}</p>}
+    </div>
+  </FormModal>;
+}
+
+// Edit an enrolment: date, notes and the discount, which sets the price from the course price. Nobody
+// types a price. The group is changed from the Groups page, which also moves the student's seat.
+export function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enrollment; onClose: () => void }) {
+  const t = useAppT();
+  const e = t.enrollForm;
+  const f = t.student;
+  const { balanceOf, money, save, discounts, courses, isDirector } = useData();
+  const monthly = enrollment.monthly_fee != null;
+  const { paid } = balanceOf(enrollment.id);
+  const coursePrice = courses.find((course) => course.id === enrollment.course_id)?.price ?? 0;
+  const current = monthly ? enrollment.monthly_fee! : enrollment.total;
+  // The active discounts, plus the one this enrolment already has even if it is hidden now.
+  const choices = discounts.filter((discount) => discount.active || discount.id === enrollment.discount_id);
+  // Keeping the discount keeps the price; another one sets it from the course price.
+  const priceOf = (values: Record<string, string>) => customPrice(values, isDirector) ?? (values.discount === String(enrollment.discount_id ?? "")
+    ? current : discountedPrice(coursePrice, choices.find((discount) => String(discount.id) === values.discount)));
+  return <FormModal
+    title={f.enrollEdit} subtitle={e.subject} submitLabel={t.common.save} onClose={onClose}
+    initial={{ enrolled_on: enrollment.enrolled_on, discount: String(enrollment.discount_id ?? ""), custom_price: "", notes: enrollment.notes ?? "" }}
+    fields={(values) => [
+      { key: "enrolled_on", label: e.date, type: "date", required: true },
+      { key: "discount", label: e.discount, type: "select", hint: e.priceIs(money(priceOf(values))), options: [{ value: "", label: e.noDiscount }, ...choices.map((discount) => ({ value: String(discount.id), label: `${discount.name} · ${offLabel(discount, money)}` }))] },
+      ...(isDirector ? [customPriceField(e)] : []),
+      { key: "notes", label: e.notes, type: "textarea", full: true, placeholder: e.notesPlaceholder },
+    ]}
+    // A fixed price below what is already paid would show a negative balance.
+    validate={(values) => ({ discount: !monthly && priceOf(values) < paid ? f.enrollBelowPaid(money(paid)) : "" })}
+    onSubmit={(values) => save(() => supabase.from("enrollments").update({
+      enrolled_on: values.enrolled_on, notes: text(values.notes), discount_id: values.discount && customPrice(values, isDirector) === null ? Number(values.discount) : null,
+      ...(monthly ? { monthly_fee: priceOf(values) } : { total: priceOf(values) }),
+    }).eq("id", enrollment.id), f.enrollEdited)}
+  />;
+}
+
+// Edit a payment: amount, date and method. Only the director can (the database refuses the secretary).
+export function PaymentEditForm({ payment, onClose }: { payment: Payment; onClose: () => void }) {
+  const t = useAppT();
+  const p = t.payments;
+  const { school, enrollments, balanceOf, money, save } = useData();
+  const enrollment = enrollments.find((item) => item.id === payment.enrollment_id);
+  // What this payment may grow to: its own amount plus what is still owed. Monthly: one month ahead too.
+  const max = payment.amount + balanceOf(payment.enrollment_id).balance + (enrollment?.monthly_fee ?? 0);
+  return <FormModal
+    title={p.editTitle} subtitle={p.formSubject} submitLabel={t.common.save} onClose={onClose}
+    initial={{ amount: String(payment.amount), paid_on: payment.paid_on, method: payment.method }}
+    fields={[
+      { key: "amount", label: p.fAmount(school.currency), type: "number", required: true, min: 1 },
+      { key: "paid_on", label: p.fDate, type: "date", required: true },
+      { key: "method", label: p.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
+      reasonField(p),
+    ]}
+    validate={(values) => ({
+      reason: reasonError(values.reason, p),
+      amount: Number(values.amount) > max ? p.errTooMuch(money(max)) : "",
+      // A transfer or a cheque needs its proof first (0040): "Add a proof" on the payment.
+      method: needsProof(values.method) && !payment.proof_path ? p.correctProofFirst : "",
+    })}
+    onSubmit={(values) => save(() => supabase.from("payments").update({ amount: Number(values.amount), paid_on: values.paid_on, method: values.method, change_reason: values.reason.trim() }).eq("id", payment.id), p.edited)}
+  />;
+}
+
+// Delete a payment (director): it stays in the history, marked Deleted, with the reason (0053).
+export function PaymentDeleteForm({ payment, onClose }: { payment: Payment; onClose: () => void }) {
+  const p = useAppT().payments;
+  const { money, save } = useData();
+  return <FormModal
+    title={p.deleteTitle(money(payment.amount))} subtitle={p.deleteText} submitLabel={p.deletePayment} onClose={onClose}
+    initial={{ reason: "" }}
+    fields={[reasonField(p)]}
+    validate={(values) => ({ reason: reasonError(values.reason, p) })}
+    onSubmit={(values) => save(() => supabase.from("payments").update({ status: "deleted", change_reason: values.reason.trim() }).eq("id", payment.id), p.deleted)}
+  />;
+}
+
+// The director's own price (0053): empty means the course price with the discount picked.
+const customPrice = (values: Record<string, string>, isDirector: boolean) => isDirector && (values.custom_price ?? "").trim() !== "" ? Math.max(0, Math.round(Number(values.custom_price))) : null;
+const customPriceField = (e: AppCopy["enrollForm"]): FieldDef => ({ key: "custom_price", label: e.customPrice, type: "number", min: 0, placeholder: e.customPricePlaceholder });
+
+// Every payment edit or deletion carries a reason, kept in its history (0053).
+const reasonField = (p: AppCopy["payments"]): FieldDef => ({ key: "reason", label: p.changeReason, type: "textarea", required: true, full: true, placeholder: p.changeReasonPlaceholder, hint: p.changeReasonHint });
+const reasonError = (reason: string | undefined, p: AppCopy["payments"]) => (reason ?? "").trim().length < 5 ? p.changeReasonShort : "";

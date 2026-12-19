@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { label as labelOf, useAppT } from "../appCopy";
+import { label as labelOf, useAppT, type AppCopy } from "../appCopy";
 import { useData } from "../data";
 import { useShowMore } from "../appUI";
 import { courseMonths, monthNumber, monthStatus, monthlyFee, teacherPay, totalPay } from "../lib/finance";
 import type { Payment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
-import { Badge, Button, COLORS, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, todayISO } from "../ui";
+import { Badge, Button, COLORS, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, formatDateTime, todayISO } from "../ui";
 import { payRate } from "./Catalog";
-import { METHODS, MultiPaymentForm, PaymentForm } from "./forms";
+import { METHODS, MultiPaymentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, ProofDialog } from "./forms";
+import { openFile, proofFilesOf, removeFiles } from "../lib/files";
 
 export const receiptNumber = (payment: Payment) => `R-${payment.paid_on.slice(0, 4)}-${String(payment.id).padStart(6, "0")}`;
 
@@ -29,10 +30,14 @@ export function usePrintReceipt() {
 export function Payments({ openStudent }: { openStudent: (id: number) => void }) {
   const t = useAppT();
   const p = t.payments;
-  const { payments, enrollments, studentById, courses, groups, teachers, groupSessions, groupStudents, school, balanceOf, money, isDirector, isSoutien, save, ask } = useData();
+  const { payments, paymentLog, enrollments, studentById, courses, groups, teachers, groupSessions, groupStudents, school, balanceOf, money, isDirector, isSoutien, save, ask, notify, canEdit } = useData();
+  const [proofFor, setProofFor] = useState<{ payment: Payment; studentId: number } | null>(null);
+  const recorder = (payment: Payment) => payment.recorded_by_name ? p.receipt.who(payment.recorded_by_name, payment.recorded_by_role ? t.roles[payment.recorded_by_role] : "—") : null;
   // An école de soutien opens on this month's fees: that is the question at the desk.
   const [tab, setTab] = useState<"history" | "unpaid" | "monthly" | "teachers">(isSoutien ? "monthly" : "history");
   const [recording, setRecording] = useState<{ enrollmentId?: number } | null>(null);
+  const [editing, setEditing] = useState<Payment | null>(null);
+  const [removing, setRemoving] = useState<Payment | null>(null);
   const [receipt, setReceipt] = usePrintReceipt(); // payment ids printed on one sheet
   const [multi, setMulti] = useState(false);
   const [method, setMethod] = useState("Tous");
@@ -44,7 +49,8 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
 
   const enrollmentById = new Map(enrollments.map((enrollment) => [enrollment.id, enrollment]));
   const courseName = (id?: number) => courses.find((course) => course.id === id)?.name ?? "—";
-  const rows = [...payments].reverse().map((payment) => {
+  // The history shows every payment, deleted ones included, each with its status.
+  const rows = [...paymentLog].reverse().map((payment) => {
     const enrollment = enrollmentById.get(payment.enrollment_id);
     return { payment, enrollment, student: enrollment ? studentById.get(enrollment.student_id) : undefined };
   });
@@ -78,14 +84,14 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
     .filter((row) => (row.student?.full_name ?? "").toLowerCase().includes(search))
     .sort((a, b) => b.behind - a.behind);
   // Pay needs the hourly rates, which only the director can read.
-  const pay = isDirector ? teacherPay(month, { groups, teachers, enrollments, courses, groupSessions, groupStudents, schoolSessions: school.sessions_per_month }) : new Map() as ReturnType<typeof teacherPay>;
+  const pay = isDirector ? teacherPay(month, { groups, teachers, enrollments, courses, groupSessions, groupStudents, schoolSessions: school.sessions_per_month, payments }) : new Map() as ReturnType<typeof teacherPay>;
   const payRows = [...pay].map(([id, row]) => ({ teacher: teachers.find((item) => item.id === id)!, ...row })).sort((a, b) => b.amount - a.amount);
   const payTotal = totalPay(pay);
 
   const exportReport = () => tab === "history"
     ? downloadCSV(`paiements-${todayISO()}.csv`, [
       p.csvHistory,
-      ...filtered.map(({ payment, enrollment, student }) => [receiptNumber(payment), payment.paid_on, student?.full_name ?? "", courseName(enrollment?.course_id), payment.amount, labelOf(t.v.method, payment.method)]),
+      ...filtered.map(({ payment, enrollment, student }) => [receiptNumber(payment), payment.paid_on, student?.full_name ?? "", courseName(enrollment?.course_id), payment.amount, labelOf(t.v.method, payment.method), formatDateTime(payment.created_at), recorder(payment) ?? "", paymentStatusLabel(payment, p)]),
     ])
     : tab === "unpaid" ? downloadCSV(`impayes-${todayISO()}.csv`, [
       p.csvUnpaid,
@@ -99,10 +105,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
       p.csvTeachers,
       ...payRows.map((row) => [row.teacher.full_name, row.groups.map((group) => group.name).join(", "), t.teachers.payModes[row.mode], row.hours, row.students, payRate(row.teacher, money, t), row.amount]),
     ]);
-  const remove = async (id: number, amount: number) => {
-    const sure = await ask({ title: p.deleteTitle(money(amount)), danger: true, confirmLabel: t.common.del, text: p.deleteText });
-    if (sure) await save(() => supabase.from("payments").delete().eq("id", id), p.deleted);
-  };
+
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
   // Each tab's list shows 15 rows at a time.
   const moreHistory = useShowMore(filtered);
@@ -140,15 +143,18 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
       </div>
 
       {tab === "history" ? <>
-        <p className="muted-copy table-note">{p.shownTotal(money(filtered.reduce((sum, row) => sum + row.payment.amount, 0)))}</p>
+        <p className="muted-copy table-note">{p.shownTotal(money(filtered.reduce((sum, row) => sum + (row.payment.status === "deleted" ? 0 : row.payment.amount), 0)))}</p>
         <RecordList label={p.tabHistory}>{moreHistory.visible.map(({ payment, enrollment, student }) => <RecordCard key={payment.id} title={student?.full_name ?? "—"}
           onOpen={student ? () => openStudent(student.id) : undefined} openLabel={t.simple.open}
-          lines={[payment.month_no ? t.so.monthOf(payment.month_no, courseName(enrollment?.course_id)) : courseName(enrollment?.course_id), `${formatDate(payment.paid_on)} · ${receiptNumber(payment)}`]}
-          status={<Badge>{labelOf(t.v.method, payment.method)}</Badge>}
-          extra={<strong className="money-ok">{money(payment.amount)}</strong>}
-          actions={<>
+          lines={[payment.month_no ? t.so.monthOf(payment.month_no, courseName(enrollment?.course_id)) : courseName(enrollment?.course_id), `${formatDate(payment.paid_on)} · ${receiptNumber(payment)}`, p.recordedLine(formatDateTime(payment.created_at), recorder(payment)), ...(payment.status === "ok" ? [] : [paymentChangeNote(payment, p, money)])]}
+          status={<><PaymentStatusBadge payment={payment} /><Badge>{labelOf(t.v.method, payment.method)}</Badge></>}
+          extra={<strong className={payment.status === "deleted" ? "money-deleted" : "money-ok"}>{money(payment.amount)}</strong>}
+          actions={payment.status === "deleted" ? undefined : <>
             <Button variant="outline" icon="print" onClick={() => setReceipt([payment.id])}>{p.printReceipt}</Button>
-            {isDirector && <Button variant="danger" icon="trash" onClick={() => remove(payment.id, payment.amount)}>{p.deletePayment}</Button>}
+            {payment.proof_path && <Button variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(t.student.docMissing); }}>{p.viewProof}</Button>}
+            {canEdit && enrollment && <Button variant="outline" icon="upload" onClick={() => setProofFor({ payment, studentId: enrollment.student_id })}>{payment.proof_path ? p.changeProof : p.addProof}</Button>}
+            {isDirector && <Button variant="outline" icon="edit" onClick={() => setEditing(payment)}>{p.editPayment}</Button>}
+            {isDirector && <Button variant="danger" icon="trash" onClick={() => setRemoving(payment)}>{p.deletePayment}</Button>}
           </>} />)}</RecordList>
         {moreHistory.button}
         {!filtered.length && <p className="table-empty">{p.emptyHistory}</p>}
@@ -179,9 +185,12 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
         actions={<Button variant="outline" icon="wallet" onClick={() => setRecording({ enrollmentId: row.enrollment.id })}>{p.collect}</Button>} />)}</RecordList>{moreUnpaid.button}</> : <EmptyState title={search ? p.emptySearch : p.allPaid} text={search ? p.emptySearchText : p.allPaidText} />}
       <p className="form-hint table-note"><Icon name="lock" size={13} /> {isDirector ? p.hintDirector : p.hintOther}</p>
     </Panel>
+    {editing && <PaymentEditForm payment={editing} onClose={() => setEditing(null)} />}
+    {removing && <PaymentDeleteForm payment={removing} onClose={() => setRemoving(null)} />}
     {recording && <PaymentForm enrollmentId={recording.enrollmentId} onClose={() => setRecording(null)} />}
     {multi && <MultiPaymentForm onClose={() => setMulti(false)} onPaid={(ids) => setReceipt(ids)} />}
     {receipt && <Receipt paymentIds={receipt} />}
+    {proofFor && <ProofDialog payment={proofFor.payment} studentId={proofFor.studentId} onClose={() => setProofFor(null)} />}
   </>;
 }
 
@@ -190,7 +199,7 @@ export function Payments({ openStudent }: { openStudent: (id: number) => void })
 export function Receipt({ paymentIds }: { paymentIds: number[] }) {
   const t = useAppT();
   const r = t.payments.receipt;
-  const { school, payments, enrollments, studentById, courses, balanceOf, money, me } = useData();
+  const { school, payments, enrollments, studentById, courses, balanceOf, money, me, paymentCorrections } = useData();
   const lines = payments.filter((payment) => paymentIds.includes(payment.id));
   if (!lines.length) return null;
   const payment = lines[0];
@@ -214,7 +223,13 @@ export function Receipt({ paymentIds }: { paymentIds: number[] }) {
         ? <div><dt>{r.course}</dt><dd>{lineLabel(payment)}</dd></div>
         : lines.map((item) => <div key={item.id}><dt>{lineLabel(item)}</dt><dd>{money(item.amount)}</dd></div>)}
       <div><dt>{r.method}</dt><dd>{labelOf(t.v.method, payment.method)}</dd></div>
+      {/* The exact moment it was recorded, and by whom (0042): not the day it is printed. */}
+      <div><dt>{r.recordedAt}</dt><dd>{formatDateTime(payment.created_at)}</dd></div>
+      {payment.recorded_by_name && <div><dt>{r.recordedBy}</dt><dd>{r.who(payment.recorded_by_name, payment.recorded_by_role ? t.roles[payment.recorded_by_role] : "—")}</dd></div>}
     </dl>
+    {/* A corrected payment says so, with its first amount (0043): the old printed receipt is void. */}
+    {lines.map((item) => { const fixes = paymentCorrections.filter((fix) => fix.payment_id === item.id); const last = fixes[fixes.length - 1];
+      return last ? <p className="receipt-corrected" key={item.id}>{t.payments.receiptCorrected(formatDateTime(last.corrected_at), last.corrected_by_name ?? t.payments.someone, money(fixes[0].old_amount))}</p> : null; })}
     <p className="receipt-amount"><span>{r.amount}</span><strong>{money(lines.reduce((sum, item) => sum + item.amount, 0))}</strong></p>
     {enrollment && lines.length === 1 && <table>
       <tbody>
@@ -225,4 +240,21 @@ export function Receipt({ paymentIds }: { paymentIds: number[] }) {
     </table>}
     <footer><span>{r.printedOn(formatDate(todayISO(), "long"))}{me.full_name ? r.by(me.full_name) : ""}</span><div>{r.signature}</div></footer>
   </div>, document.body);
+}
+
+// A payment's status (0036): Done, Edited or Deleted. Shared with the student record.
+export const paymentStatusLabel = (payment: Payment, p: AppCopy["payments"]) =>
+  payment.status === "deleted" ? p.statusDeleted : payment.status === "edited" ? p.statusEdited : p.statusOk;
+export function PaymentStatusBadge({ payment }: { payment: Payment }) {
+  const p = useAppT().payments;
+  return <Badge tone={payment.status === "deleted" ? "danger" : payment.status === "edited" ? "warning" : "success"} dot>{paymentStatusLabel(payment, p)}</Badge>;
+}
+// "Edited on 12 Dec (was 30 000 DA)" or "Deleted on 14 Dec".
+export function paymentChangeNote(payment: Payment, p: AppCopy["payments"], money: (amount: number) => string) {
+  const date = formatDate(payment.changed_at);
+  const last = (payment.history ?? []).at(-1);
+  const reason = last?.reason ? ` · ${p.reasonNote(last.reason)}` : ""; // 0053: the reason of the last change
+  if (payment.status === "deleted") return p.deletedOn(date) + reason;
+  const lastEdit = [...(payment.history ?? [])].reverse().find((change) => change.action === "edited");
+  return p.editedOn(date, money(lastEdit?.amount ?? payment.amount)) + reason;
 }

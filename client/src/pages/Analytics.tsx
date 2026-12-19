@@ -37,7 +37,7 @@ export function Analytics() {
   const [table, setTable] = useState(false);
 
   const again = reEnrollmentIds(enrollments);
-  const payData = { groups, teachers, enrollments, courses, groupSessions, groupStudents, schoolSessions: school.sessions_per_month };
+  const payData = { groups, teachers, enrollments, courses, groupSessions, groupStudents, schoolSessions: school.sessions_per_month, payments };
   // Months not reached yet stay empty rather than showing a zero.
   const monthStats = (month: string) => {
     if (month > thisMonth) return null;

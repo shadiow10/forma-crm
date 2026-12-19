@@ -129,11 +129,13 @@ export function StudentCardDialog({ student, onClose, onPickPhoto, busy = false 
 
 // Reads a student card with the camera and hands back the student. jsQR is loaded only when the
 // scanner opens: most browsers cannot read a QR code on their own.
-export function CardScanner({ onFound, onClose }: { onFound: (studentId: number) => void; onClose: () => void }) {
+// `continuous` (the roll call): the camera stays on after a card, the same card is ignored for
+// 3 seconds, and what onFound returns is shown under the video.
+export function CardScanner({ onFound, onClose, continuous = false, title, hint }: { onFound: (studentId: number) => void | string | Promise<string | void>; onClose: () => void; continuous?: boolean; title?: string; hint?: string }) {
   const t = useAppT();
   const v = t.student;
   const video = useRef<HTMLVideoElement>(null);
-  const [message, setMessage] = useState(v.scanHint);
+  const [message, setMessage] = useState(hint ?? v.scanHint);
   // The caller's handler changes on every render of its page; the camera must not restart for that.
   const found = useRef(onFound);
   found.current = onFound;
@@ -141,6 +143,8 @@ export function CardScanner({ onFound, onClose }: { onFound: (studentId: number)
     let stream: MediaStream | null = null;
     let timer = 0;
     let live = true;
+    let busy = false;
+    let last = { id: 0, at: 0 };
     void (async () => {
       if (!navigator.mediaDevices?.getUserMedia) return setMessage(v.scanNoCamera);
       try {
@@ -162,17 +166,20 @@ export function CardScanner({ onFound, onClose }: { onFound: (studentId: number)
         canvas.height = frame.videoHeight;
         context.drawImage(frame, 0, 0);
         const code = jsQR(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
-        if (!code) return;
+        if (!code || busy) return;
         const id = studentFromLink(code.data);
         if (!id) return setMessage(v.scanUnknown);
-        window.clearInterval(timer);
-        found.current(id);
+        if (!continuous) { window.clearInterval(timer); found.current(id); return; }
+        if (last.id === id && Date.now() - last.at < 3000) return;
+        last = { id, at: Date.now() };
+        busy = true;
+        void Promise.resolve(found.current(id)).then((text) => { if (live && text) setMessage(text); }).finally(() => { busy = false; });
       }, 200);
     })();
     return () => { live = false; window.clearInterval(timer); stream?.getTracks().forEach((track) => track.stop()); };
-  }, [v]);
-  return <div className="drawer-layer" onClick={onClose}><div className="form-modal scan-dialog" role="dialog" aria-label={v.scanTitle} onClick={(event) => event.stopPropagation()}>
-    <div className="form-modal-head"><div><span className="eyebrow">{v.drawer}</span><h2>{v.scanTitle}</h2></div><button className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
+  }, [v, continuous]);
+  return <div className="drawer-layer" onClick={onClose}><div className="form-modal scan-dialog" role="dialog" aria-label={title ?? v.scanTitle} onClick={(event) => event.stopPropagation()}>
+    <div className="form-modal-head"><div><span className="eyebrow">{v.drawer}</span><h2>{title ?? v.scanTitle}</h2></div><button className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
     <div className="form-modal-body"><video ref={video} className="scan-video" muted playsInline /><p className="form-hint" role="status">{message}</p></div>
     <div className="form-modal-foot"><Button variant="outline" onClick={onClose}>{t.common.close}</Button></div>
   </div></div>;

@@ -1,4 +1,4 @@
-import type { Course, Enrollment, Group, GroupSession, GroupStudent, PayMode, Teacher } from "./queries";
+import type { Course, Enrollment, Group, GroupSession, GroupStudent, PayMode, Payment, Teacher } from "./queries";
 
 // Money worked out from what the school already records: course durations, enrollment prices,
 // the weekly timetable and each teacher's hourly rate. Months are "YYYY-MM" strings.
@@ -59,10 +59,25 @@ export const sessionsInMonth = (sessions: GroupSession[], groupId: number, month
 // and the members added from the group's own panel (no enrolment in it), but not someone whose
 // enrolment in this group has ended or was dropped. A group with no one enrolled counts once it
 // held a session that month.
+// "revenue" is what the students of the teacher's groups paid that month (deleted payments left
+// out); a teacher on a share of the fees (0038) gets revenue_share % of it, and the school keeps
+// revenue − amount whatever the mode.
 // ponytail: group_students has no dates, so a past month counts today's members; dated membership if that matters.
-export function teacherPay(month: string, data: { groups: Group[]; teachers: Teacher[]; enrollments: Enrollment[]; courses: Course[]; groupSessions: GroupSession[]; groupStudents?: GroupStudent[]; schoolSessions?: number }) {
+export type PayRow = { hours: number; students: number; held: number; planned: number; studentPay: number; revenue: number; amount: number; groups: Group[]; mode: PayMode };
+export function teacherPay(month: string, data: { groups: Group[]; teachers: Teacher[]; enrollments: Enrollment[]; courses: Course[]; groupSessions: GroupSession[]; groupStudents?: GroupStudent[]; schoolSessions?: number; payments?: Payment[] }) {
   const courseById = new Map(data.courses.map((course) => [course.id, course]));
-  const pay = new Map<number, { hours: number; students: number; held: number; planned: number; studentPay: number; amount: number; groups: Group[]; mode: PayMode }>();
+  const pay = new Map<number, PayRow>();
+  const groupOfEnrollment = new Map(data.enrollments.map((enrollment) => [enrollment.id, enrollment.group_id]));
+  const groupRevenue = new Map<number, number>();
+  for (const payment of data.payments ?? []) {
+    const groupId = groupOfEnrollment.get(payment.enrollment_id);
+    if (groupId == null || payment.status === "deleted" || !payment.paid_on.startsWith(month)) continue;
+    groupRevenue.set(groupId, (groupRevenue.get(groupId) ?? 0) + payment.amount);
+  }
+  const amountOf = (teacher: Teacher, row: PayRow) => row.mode === "month" ? teacher.monthly_salary ?? 0
+    : row.mode === "student" ? Math.round(row.studentPay)
+    : row.mode === "percent" ? Math.round(row.revenue * (teacher.revenue_share ?? 0) / 100)
+    : row.hours * (teacher.hourly_rate ?? 0);
   for (const group of data.groups) {
     const teacher = data.teachers.find((item) => item.id === group.teacher_id);
     if (!teacher || group.status === "Annulé") continue;
@@ -70,19 +85,18 @@ export function teacherPay(month: string, data: { groups: Group[]; teachers: Tea
     const here = data.enrollments.filter((enrollment) => enrollment.group_id === group.id);
     const runningIds = new Set(here.filter((enrollment) => (enrollment.monthly_fee != null || enrollment.status !== "Abandonné") && runsIn(enrollment, courseById.get(enrollment.course_id), month)).map((enrollment) => enrollment.student_id));
     const held = sessionsInMonth(data.groupSessions, group.id, month);
-    if (!runningIds.size && !held) continue;
+    const revenue = groupRevenue.get(group.id) ?? 0;
+    if (!runningIds.size && !held && !revenue) continue;
     const stopped = new Set(here.map((enrollment) => enrollment.student_id).filter((id) => !runningIds.has(id)));
     const members = (data.groupStudents ?? []).filter((member) => member.group_id === group.id && !stopped.has(member.student_id)).map((member) => member.student_id);
     const running = new Set([...runningIds, ...members]).size;
     const monthHours = Math.round(held * sessionHours(group));
     const planned = plannedSessions(group, courseById.get(group.course_id ?? -1), data.schoolSessions ?? 8, month);
     const share = planned > 0 ? Math.min(1, held / planned) : 1; // no timetable to compare with: paid in full
-    const row = pay.get(teacher.id) ?? { hours: 0, students: 0, held: 0, planned: 0, studentPay: 0, amount: 0, groups: [], mode: teacher.pay_mode ?? "hour" };
-    const hours = row.hours + monthHours;
-    const students = row.students + running;
-    const studentPay = row.studentPay + running * (teacher.per_student_rate ?? 0) * share;
-    const amount = row.mode === "month" ? teacher.monthly_salary ?? 0 : row.mode === "student" ? Math.round(studentPay) : hours * (teacher.hourly_rate ?? 0);
-    pay.set(teacher.id, { ...row, hours, students, held: row.held + held, planned: row.planned + planned, studentPay, amount, groups: [...row.groups, group] });
+    const row = pay.get(teacher.id) ?? { hours: 0, students: 0, held: 0, planned: 0, studentPay: 0, revenue: 0, amount: 0, groups: [], mode: teacher.pay_mode ?? "hour" };
+    const next = { ...row, hours: row.hours + monthHours, students: row.students + running, held: row.held + held, planned: row.planned + planned,
+      studentPay: row.studentPay + running * (teacher.per_student_rate ?? 0) * share, revenue: row.revenue + revenue, groups: [...row.groups, group] };
+    pay.set(teacher.id, { ...next, amount: amountOf(teacher, next) });
   }
   return pay;
 }
