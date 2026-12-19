@@ -47,10 +47,20 @@ end $$;
 
 -- Records saved before today: their author and last change come from the activity log (0004),
 -- which kept the actor's name at the time.
+-- Writing the stamps rewrites old rows, and Postgres checks every constraint on a rewritten row,
+-- the "not valid" ones of 0038/0047 included: an old row saved before those rules (a name with a
+-- digit, an old phone format) would stop the whole migration. Those checks are set aside for the
+-- backfill and put back exactly as they were, still not valid, so old rows stay as they are.
 do $$
-declare t text;
+declare t text; c record; v_back text[];
 begin
   foreach t in array array['students', 'enrollments', 'student_notes', 'groups', 'courses', 'teachers', 'rooms', 'discounts'] loop
+    v_back := '{}';
+    for c in select conname, pg_get_constraintdef(oid) as def from pg_constraint
+              where conrelid = format('public.%I', t)::regclass and contype = 'c' and not convalidated loop
+      execute format('alter table public.%I drop constraint %I', t, c.conname);
+      v_back := v_back || format('alter table public.%I add constraint %I %s', t, c.conname, c.def);
+    end loop;
     execute format($f$
       alter table public.%1$I disable trigger user;
       update public.%1$I r set created_by_name = a.actor_name
@@ -65,6 +75,7 @@ begin
        where a.id = r.id;
       alter table public.%1$I enable trigger user;
     $f$, t);
+    for i in 1 .. coalesce(array_length(v_back, 1), 0) loop execute v_back[i]; end loop;
   end loop;
 end $$;
 
