@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAppT } from "./appCopy";
 import { Button, COLORS, DAYS, Icon, formatDateTime } from "./ui";
 import type { FieldDef, IconName, Option } from "./ui";
 import { FILE_TYPES, fileProblem } from "./lib/files";
-import { LIMITS, checkEmail, checkName, checkPhone, checkText, checkWhole } from "./lib/validate";
+import { LIMITS, checkDate, checkEmail, checkName, checkPhone, checkText, checkWhole } from "./lib/validate";
+import { DateInput } from "./DateInput";
 
 // The pieces only the signed-in app uses. They live apart from ui.tsx so that the app copy
 // they read is downloaded with the app, not with the landing page.
@@ -48,8 +49,9 @@ export function ConfirmDialog({ question, onAnswer }: { question: Question; onAn
   </div>;
 }
 
-// Every typed value is checked by the kind of field it is in; selects, dates and times are not typed.
+// Every typed value is checked by the kind of field it is in; selects and times are not typed.
 const checkField = (field: FieldDef, value: string) => {
+  if (field.type === "date") return checkDate(value, field.minDate, field.maxDate);
   if (field.type === "number") return checkWhole(value, field.min ?? 0, field.max);
   if (field.type === "email") return checkEmail(value);
   if (field.type === "tel") return checkPhone(value);
@@ -71,6 +73,23 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<Record<string, File>>({});
   const [busy, setBusy] = useState(false);
+  // The form closes only with Cancel, × or Escape, never by a click beside it. × and Escape ask
+  // first when something was typed, so it is never lost by mistake.
+  const [confirmClose, setConfirmClose] = useState(false);
+  const dirty = Object.keys(files).length > 0 || Object.keys({ ...initial, ...values }).some((key) => (values[key] ?? "") !== (initial[key] ?? ""));
+  const requestClose = () => { if (dirty) setConfirmClose(true); else onClose(); };
+  const escape = useRef(() => {});
+  escape.current = () => { if (confirmClose) setConfirmClose(false); else requestClose(); };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      // A question shown by the app above the form answers its own Escape.
+      if (event.key !== "Escape" || [...document.querySelectorAll(".confirm-layer")].some((layer) => !layer.closest(".form-close-confirm-wrap"))) return;
+      event.stopPropagation();
+      escape.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const set = (key: string, value: string) => { setValues((prev) => ({ ...prev, [key]: value })); setErrors((prev) => ({ ...prev, [key]: "" })); };
   const submit = async () => {
     const next: Record<string, string> = {};
@@ -100,12 +119,15 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
   };
   const input = (field: FieldDef) => {
     const value = values[field.key] ?? "";
-    if (field.type === "select") return <select className="field" disabled={field.disabled} value={value} onChange={(event) => set(field.key, event.target.value)}>{(field.options ?? []).map((option) => <option key={optionValue(option)} value={optionValue(option)}>{optionLabel(option)}</option>)}</select>;
+    const invalid = Boolean(errors[field.key]) || undefined;
+    if (field.type === "date") return <DateInput value={value} onChange={(next) => set(field.key, next)} min={field.minDate} max={field.maxDate} disabled={field.disabled} invalid={invalid}
+      label={field.label} placeholder={t.common.datePlaceholder} calendarLabel={t.common.openCalendar} />;
+    if (field.type === "select") return <select className="field" aria-invalid={invalid} disabled={field.disabled} value={value} onChange={(event) => set(field.key, event.target.value)}>{(field.options ?? []).map((option) => <option key={optionValue(option)} value={optionValue(option)}>{optionLabel(option)}</option>)}</select>;
     if (field.type === "file") return <label className="field file-field">
       <input type="file" accept={FILE_TYPES.join(",")} onChange={(event) => { const file = event.target.files?.[0]; setFiles((prev) => { const next = { ...prev }; if (file) next[field.key] = file; else delete next[field.key]; return next; }); setErrors((prev) => ({ ...prev, [field.key]: "" })); }} />
       <Icon name="upload" size={16} /><span>{files[field.key]?.name ?? field.placeholder ?? t.common.chooseFile}</span>
     </label>;
-    if (field.type === "textarea") return <textarea className="field textarea" value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
+    if (field.type === "textarea") return <textarea className="field textarea" aria-invalid={invalid} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
     if (field.type === "days") {
       const selected = value ? value.split(",") : [];
       const toggle = (day: string) => set(field.key, DAYS.filter((d) => (d === day ? !selected.includes(d) : selected.includes(d))).join(","));
@@ -118,11 +140,11 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
         <input type="checkbox" checked={selected.includes(optionValue(option))} onChange={() => toggle(optionValue(option))} />{optionLabel(option)}
       </label>)}</div>;
     }
-    return <input className="field" disabled={field.disabled} type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} step={field.type === "number" ? 1 : undefined}
+    return <input className="field" aria-invalid={invalid} disabled={field.disabled} type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} step={field.type === "number" ? 1 : undefined}
       autoComplete={field.type === "tel" ? "tel" : field.type === "email" ? "email" : undefined} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
   };
-  return <div className="drawer-layer" onClick={onClose}><div className="form-modal" role="dialog" aria-label={title} onClick={(event) => event.stopPropagation()}>
-    <div className="form-modal-head"><div><span className="eyebrow">{subtitle || t.common.form}</span><h2>{title}</h2></div><button className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
+  return <div className="drawer-layer"><div className="form-modal" role="dialog" aria-label={title}>
+    <div className="form-modal-head"><div><span className="eyebrow">{subtitle || t.common.form}</span><h2>{title}</h2></div><button className="close-button" onClick={requestClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
     <div className="form-modal-body"><div className="form-modal-grid">{visibleFields.map((field) => <div className={`form-field ${field.full ? "full" : ""}`} key={field.key}>
       <label>{field.label}{field.required && " *"}</label>
       {input(field)}
@@ -130,7 +152,8 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
       {errors[field.key] && <span className="field-error">{errors[field.key]}</span>}
     </div>)}</div>{children}</div>
     <div className="form-modal-foot"><Button variant="outline" onClick={onClose}>{t.common.cancel}</Button><Button icon="check" disabled={busy} onClick={submit}>{busy ? t.common.saving : submitLabel}</Button></div>
-  </div></div>;
+  </div>{confirmClose && <div className="form-close-confirm-wrap"><ConfirmDialog question={{ title: t.common.closeUnsaved, text: t.common.closeUnsavedText, confirmLabel: t.common.closeUnsavedYes, icon: "warning" }}
+    onAnswer={(yes) => { setConfirmClose(false); if (yes) onClose(); }} /></div>}</div>;
 }
 
 // `actions`: small buttons shown right under the title, for what is done most often in this drawer.

@@ -12087,3 +12087,88 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 
 /* Who added / last changed a record (0054). */
 .stamp-line { margin: 4px 0 0; font-size: 12px; color: var(--muted, #6b7280); }
+
+/* Form errors in a real red (testing, error 1). The theme maps its "bad" colour to the ink
+   colour, which made an error read like an ordinary hint. */
+:root { --field-error: #c62828; --field-error-ring: rgba(198, 40, 40, 0.16); }
+:root:root[data-theme="dark"] { --field-error: #ff8a80; --field-error-ring: rgba(255, 138, 128, 0.22); }
+:root:root .field-error,
+:root:root .cs .field-error,
+:root:root .app-shell .form-field .field-error { color: var(--field-error); }
+:root:root .field[aria-invalid="true"],
+:root:root .cs .field[aria-invalid="true"],
+:root:root .app-shell .field[aria-invalid="true"] { border-color: var(--field-error); }
+:root:root .field[aria-invalid="true"]:focus,
+:root:root .cs .field[aria-invalid="true"]:focus,
+:root:root .app-shell .field[aria-invalid="true"]:focus {
+  border-color: var(--field-error);
+  outline-color: var(--field-error);
+  box-shadow: 0 0 0 3px var(--field-error-ring);
+}
+
+/* Date box typed as dd/mm/yyyy (testing, error 2): the calendar button sits inside the field and
+   opens the browser's own picker, which stays hidden under it. */
+.date-input { position: relative; display: block; width: 100%; }
+.date-input > .field, .date-input > .select { width: 100%; padding-inline-end: 40px; }
+.date-input-button {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px;
+  background: transparent; color: inherit; opacity: 0.7; cursor: pointer;
+}
+.date-input-button:hover { opacity: 1; background: rgba(0, 0, 0, 0.06); }
+.date-input-picker { position: absolute; right: 6px; bottom: 0; width: 30px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+
+/* Student pop-up: "See the full record" (main) and "Student card" side by side, stacked on a phone. */
+:root:root .app-shell .student-preview-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+:root:root .app-shell .student-preview-actions .button { width: 100%; min-height: 48px; }
+@media (max-width: 520px) { :root:root .app-shell .student-preview-actions { grid-template-columns: 1fr; } }
+
+/* A select shown but not a choice (one enrolment when paying from a student): plain text, no arrow. */
+select.field:disabled { appearance: none; -webkit-appearance: none; background-image: none; opacity: 1; cursor: default; }
+
+/* App-styled search list (testing, task 4), in place of the browser's datalist. */
+.search-picker { position: relative; flex: 1; min-width: 0; }
+.search-picker > .field { width: 100%; }
+.search-picker-list {
+  position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 40; margin: 0; padding: 4px; list-style: none;
+  max-height: 260px; overflow-y: auto; background: var(--paper, #fff); color: var(--ink, #1c2433);
+  border: 1px solid var(--border, #d5dfec); border-radius: 12px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+}
+.search-picker-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px;
+}
+.search-picker-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-picker-list li.active { background: rgba(31, 107, 79, 0.1); }
+.search-picker-list li.selected { background: rgba(31, 107, 79, 0.16); color: var(--paid, #1f6b4f); font-weight: 700; }
+.search-picker-list li.search-picker-empty { cursor: default; color: var(--muted, #6b7280); }
+
+/* Weekly timetable (testing, task 5): one label per hour, exactly on its line; fixed hour height;
+   the grid scrolls when the week runs long. */
+.planning-scroll { max-height: 72vh; overflow: auto; }
+.planning-scroll .calendar-grid { overflow: visible; padding-bottom: 8px; }
+.time-col { position: relative; padding-top: 0; margin-top: 31px; }
+.time-col span { position: absolute; inset-inline: 0; height: auto; transform: translateY(-50%); justify-content: center; line-height: 1; }
+.time-col span:last-child { height: auto; }
+.day-slots { height: auto; }
+.calendar-slot { height: 48px; box-sizing: border-box; }
+.calendar-event { min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; }
+.calendar-event span { margin-top: 0; }
+
+/* Search box (testing, task 6): only the rounded box shows focus, not also the field inside it. */
+.search-box input:focus,
+.search-box input:focus-visible,
+:root:root .search-box input:focus,
+:root:root .search-box input:focus-visible,
+:root:root .app-shell .search-box input:focus,
+:root:root .app-shell .search-box input:focus-visible { outline: none; box-shadow: none; border-color: transparent; }
+
+/* Students filters: search, then the course and level lists side by side on one row; stacked on a phone. */
+:root:root .app-shell .student-filter-main { flex-direction: row; flex-wrap: wrap; align-items: center; }
+:root:root .app-shell .student-filter-main .search-box { flex: 1 1 260px; min-width: 0; }
+:root:root .app-shell .student-filter-main .select { flex: 0 1 220px; width: auto; max-width: none; }
+@media (max-width: 640px) {
+  :root:root .app-shell .student-filter-main { flex-direction: column; align-items: stretch; }
+  :root:root .app-shell .student-filter-main .search-box,
+  :root:root .app-shell .student-filter-main .select { flex: none; width: 100%; }
+}

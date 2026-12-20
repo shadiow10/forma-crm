@@ -6,7 +6,7 @@ import { readSheet, studentsFromSheet } from "../lib/sheet";
 import { supabase } from "../lib/supabase";
 import { Badge, Button, COLORS, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, initialsBadge, statusTone } from "../ui";
 import { EnrollmentForm, StudentForm, levelOptions } from "./forms";
-import { CardScanner, useSignedUrl } from "./StudentCard";
+import { CardScanner, StudentCardDialog, useSignedUrl } from "./StudentCard";
 import type { Student } from "../lib/queries";
 import type { StudentSummary } from "../data";
 
@@ -161,13 +161,21 @@ function StudentRow({ student, summary, course, teacher, onOpen }: { student: St
   </button>;
 }
 
-// The small profile: who, how they are doing, and one button to the full record.
+// The small profile: who, how they are doing, a button to the full record and one to the student's
+// card (the printable card with the QR code), opened right here.
 function StudentPreview({ studentId, onClose, onFull }: { studentId: number; onClose: () => void; onFull: () => void }) {
   const t = useAppT();
   const s = t.students;
   const { studentById, summaryOf, courses, groupById, teachers, money } = useData();
+  const [card, setCard] = useState(false);
+  // Escape closes the card first when it is open, then the pop-up.
+  const cardOpen = useRef(false);
+  cardOpen.current = card;
   useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (cardOpen.current) setCard(false); else onClose();
+    };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [onClose]);
@@ -191,7 +199,11 @@ function StudentPreview({ studentId, onClose, onFull }: { studentId: number; onC
       <div className="student-preview-head"><StudentFace student={student} size="large" /><div><h2>{student.full_name}</h2>
         <div className="student-preview-badges"><Badge tone={statusTone(summary.status)}>{labelOf(t.v.status, summary.status)}</Badge><Badge tone={statusTone(summary.paymentStatus)}>{labelOf(t.v.status, summary.paymentStatus)}</Badge></div></div></div>
       <dl className="student-preview-facts">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={label === t.common.left && summary.balance ? "money-danger" : ""}>{value}</dd></div>)}</dl>
-      <Button icon="file" onClick={onFull}>{t.simple.fullRecord}</Button>
+      <div className="student-preview-actions">
+        <Button icon="file" onClick={onFull}>{t.simple.fullRecord}</Button>
+        <Button variant="outline" icon="print" onClick={() => setCard(true)}>{t.student.card}</Button>
+      </div>
     </div>
+    {card && <div onClick={(event) => event.stopPropagation()}><StudentCardDialog student={student} onClose={() => setCard(false)} /></div>}
   </div>;
 }

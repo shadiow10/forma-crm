@@ -7,6 +7,8 @@ import { supabase } from "../lib/supabase";
 import { Badge, Button, DAYS, EmptyState, Icon, PageHeader, Panel, downloadCSV, formatDate, initialsBadge, todayISO } from "../ui";
 import { useRoster } from "./Groups";
 import { CardScanner } from "./StudentCard";
+import { DateInput } from "../DateInput";
+import { checkDate } from "../lib/validate";
 
 // A card scanned up to this many minutes after the session starts counts as present; later, late.
 const LATE_AFTER = 15;
@@ -116,7 +118,8 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
     <PageHeader eyebrow={a.eyebrow} title={a.title} description={a.description} actionLabel={a.action} actionIcon="download" onAction={exportSheet} />
     <div className="attendance-controls">
       <div><label htmlFor="attendance-group">{a.group}</label><select id="attendance-group" className="select" value={groupId} onChange={(event) => setGroupId(Number(event.target.value))}>{usable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
-      <div><label htmlFor="attendance-date">{a.date}</label><input id="attendance-date" className="select" type="date" value={date} max={todayISO()} onChange={(event) => setDate(event.target.value || todayISO())} /></div>
+      <div><label htmlFor="attendance-date">{a.date}</label><DateInput id="attendance-date" className="select" value={date} min="2000-01-01" max={todayISO()} placeholder={t.common.datePlaceholder} calendarLabel={t.common.openCalendar}
+        onChange={(next) => { if (!checkDate(next, "2000-01-01", todayISO())) setDate(next); }} /></div>
       <div className="attendance-legend">{(Object.keys(LABELS) as AttendanceStatus[]).map((status) => <span key={status}><i className={`presence ${CLASSES[status]}`}>{SYMBOLS[status]}</i> {LABELS[status]} · {counts[status]}</span>)}</div>
     </div>
     <Panel className="table-panel attendance-panel">

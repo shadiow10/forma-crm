@@ -13,6 +13,10 @@ import { Drawer, FormModal } from "../appUI";
 import { Button, DAYS, EmptyState, PALETTE, formatDate, formatDateTime, formatTime, todayISO } from "../ui";
 
 // Stored values; their labels are translated where they are shown.
+// Enrolment and group dates (testing, error 3); a date of birth or a payment is never in the future.
+const DATE_RANGE = { minDate: "2000-01-01", maxDate: "2100-12-31" };
+const oddTime = (time: string | undefined) => Boolean(time) && (time! < "06:00" || time! > "23:00");
+
 export const METHODS = ["Espèces", "Virement", "Chèque"];
 // A transfer or a cheque is recorded with its proof (0040); cash needs none.
 export const needsProof = (method: string) => method === "Virement" || method === "Chèque";
@@ -58,7 +62,7 @@ export function StudentForm({ student, onClose, onSaved }: { student?: Student; 
         ...(values.level.endsWith("AS") ? [{ key: "filiere", label: t.so.fFiliere, type: "select" as const, options: [{ value: "", label: "—" }, ...FILIERES] }] : []),
       ] : []),
       { key: "email", label: t.common.email, type: "email", placeholder: f.fEmailPlaceholder },
-      { key: "dob", label: f.fDob, type: "date" },
+      { key: "dob", label: f.fDob, type: "date", minDate: "1900-01-01", maxDate: todayISO() },
     ]}
     onSubmit={async (values) => {
       const row = {
@@ -107,7 +111,7 @@ export function EnrollmentForm({ studentId, onClose }: { studentId?: number; onC
         ...(studentId ? [] : [{ key: "student", label: t.common.student, type: "select" as const, required: true, full: true, options: students.map((student) => ({ value: String(student.id), label: `${student.full_name} · ${student.phone}` })) }]),
         { key: "course", label: t.common.course, type: "select", required: true, options: courses.map((item) => ({ value: String(item.id), label: `${item.name} · ${money(item.price)}${item.billing === "monthly" ? ` ${t.so.perMonth}` : ""}` })) },
         { key: "group", label: t.common.group, type: "select", options: [{ value: "", label: e.noGroupYet }, ...groupsOf(values.course).map((group) => ({ value: String(group.id), label: groupLabel(group, t.v.day) }))] },
-        { key: "enrolled_on", label: e.date, type: "date", required: true },
+        { key: "enrolled_on", label: e.date, type: "date", required: true, ...DATE_RANGE },
         { key: "discount", label: e.discount, type: "select", hint: e.priceIs(`${money(priceOf(values))}${monthly ? ` ${t.so.perMonth}` : ""}`), options: [{ value: "", label: e.noDiscount }, ...offered.map((discount) => ({ value: String(discount.id), label: `${discount.name} · ${offLabel(discount, money)}` }))] },
         ...(isDirector ? [customPriceField(e)] : []),
         { key: "first_payment", label: monthly ? t.so.firstMonth : e.firstPayment, type: "number", placeholder: "0" },
@@ -166,10 +170,19 @@ export function PaymentForm({ enrollmentId, onClose }: { enrollmentId?: number; 
   const running = (id: number) => { const status = enrollmentById.get(id)?.status; return status === "Inscrit" || status === "En cours"; };
   const isMonthly = (id: number) => enrollmentById.get(id)?.monthly_fee != null;
   const maxAmount = (id: number) => balanceOf(id).balance + (isMonthly(id) && running(id) ? enrollmentById.get(id)!.monthly_fee! : 0);
-  const open = enrollments.filter((enrollment) => enrollment.status !== "Abandonné" && maxAmount(enrollment.id) > 0);
+  const allOpen = enrollments.filter((enrollment) => enrollment.status !== "Abandonné" && maxAmount(enrollment.id) > 0);
+  // Opened from a student's record: only that student's enrolments, so a payment never lands on
+  // someone else. From the Payments page: every open enrolment of the school.
+  const forStudent = enrollmentId ? enrollmentById.get(enrollmentId)?.student_id : undefined;
+  const open = forStudent === undefined ? allOpen : [
+    ...allOpen.filter((enrollment) => enrollment.student_id === forStudent),
+    ...(allOpen.some((enrollment) => enrollment.id === enrollmentId) ? [] : [enrollmentById.get(enrollmentId!)!]),
+  ];
+  const studentName = forStudent === undefined ? undefined : studentById.get(forStudent)?.full_name;
   const label = (id: number) => {
     const enrollment = enrollmentById.get(id)!;
-    return `${studentById.get(enrollment.student_id)?.full_name ?? "?"} · ${courses.find((course) => course.id === enrollment.course_id)?.name ?? "?"} ${p.left(money(balanceOf(id).balance))}`;
+    const course = `${courses.find((item) => item.id === enrollment.course_id)?.name ?? "?"} ${p.left(money(balanceOf(id).balance))}`;
+    return forStudent === undefined ? `${studentById.get(enrollment.student_id)?.full_name ?? "?"} · ${course}` : course;
   };
   // Months this payment can settle: from the first one not fully paid to one past what is due.
   const monthsOf = (id: number) => {
@@ -181,16 +194,17 @@ export function PaymentForm({ enrollmentId, onClose }: { enrollmentId?: number; 
   };
   const first = enrollmentId ?? open[0]?.id;
   return <FormModal
-    title={p.formTitle} subtitle={p.formSubject} submitLabel={p.formSubmit} onClose={onClose}
+    title={studentName ? `${p.formTitle} — ${studentName}` : p.formTitle} subtitle={p.formSubject} submitLabel={p.formSubmit} onClose={onClose}
     initial={{ enrollment: first ? String(first) : "", month_no: first ? String(monthsOf(first)[0] ?? "") : "", amount: "", paid_on: todayISO(), method: "Espèces" }}
     fields={(values) => {
       const id = Number(values.enrollment);
       const fee = enrollmentById.get(id)?.monthly_fee;
       return [
-        { key: "enrollment", label: p.fEnrollment, type: "select", required: true, full: true, options: open.map((enrollment) => ({ value: String(enrollment.id), label: label(enrollment.id) })) },
+        // A student with one enrolment: shown, not a choice.
+        { key: "enrollment", label: p.fEnrollment, type: "select", required: true, full: true, disabled: forStudent !== undefined && open.length === 1, options: open.map((enrollment) => ({ value: String(enrollment.id), label: label(enrollment.id) })) },
         ...(fee ? [{ key: "month_no", label: t.so.fMonthNo, type: "select" as const, options: monthsOf(id).map((n) => ({ value: String(n), label: `${t.so.month(n)}${n > (balanceOf(id).monthsDue ?? 1) ? ` ${t.so.nextMonth}` : ""}` })) }] : []),
         { key: "amount", label: p.fAmount(school.currency), type: "number", required: true, min: 1, placeholder: fee ? String(fee) : undefined },
-        { key: "paid_on", label: p.fDate, type: "date", required: true },
+        { key: "paid_on", label: p.fDate, type: "date", required: true, minDate: "2000-01-01", maxDate: todayISO() },
         { key: "method", label: p.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
         ...(needsProof(values.method) ? [proofField(t, values.method)] : []),
       ];
@@ -239,7 +253,7 @@ export function MultiPaymentForm({ onClose, onPaid }: { onClose: () => void; onP
         const next = nextMonth(enrollment.id);
         return { value: String(enrollment.id), label: `${s.monthOf(next.n, courseName(enrollment.course_id))} · ${money(next.amount)}${next.ahead ? ` ${s.nextMonth}` : ""}` };
       }) },
-      { key: "paid_on", label: t.payments.fDate, type: "date", required: true },
+      { key: "paid_on", label: t.payments.fDate, type: "date", required: true, minDate: "2000-01-01", maxDate: todayISO() },
       { key: "method", label: t.payments.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
       // One cheque or transfer for the whole visit: the same proof goes on each subject's payment.
       ...(needsProof(values.method) ? [proofField(t, values.method)] : []),
@@ -305,10 +319,11 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
       { key: "teacher", label: t.common.teacher, type: "select", options: [{ value: "", label: t.students.toAssign }, ...teachers.map((teacher) => ({ value: String(teacher.id), label: teacher.full_name }))] },
       ...(isSoutien ? [{ key: "level", label: t.so.fLevel, type: "select" as const, options: levelOptions(t.so.noLevel) }] : []),
       { key: "days", label: g.fDays, type: "days", full: true },
-      { key: "start_time", label: g.fStart, type: "time", required: true },
-      { key: "end_time", label: g.fEnd, type: "time", required: true },
-      { key: "starts_on", label: g.fStartsOn, type: "date", required: true },
-      { key: "ends_on", label: g.fEndsOn, type: "date", hint: autoMonths(values) ? g.fEndsAuto(autoMonths(values)!) : g.fEndsOpen },
+      // A time at night is most often a typo (02:04 for 14:04): said, not refused.
+      { key: "start_time", label: g.fStart, type: "time", required: true, hint: oddTime(values.start_time) ? g.timeOdd : undefined },
+      { key: "end_time", label: g.fEnd, type: "time", required: true, hint: oddTime(values.end_time) ? g.timeOdd : undefined },
+      { key: "starts_on", label: g.fStartsOn, type: "date", required: true, ...DATE_RANGE },
+      { key: "ends_on", label: g.fEndsOn, type: "date", ...DATE_RANGE, hint: autoMonths(values) ? g.fEndsAuto(autoMonths(values)!) : g.fEndsOpen },
       rooms.length
         ? { key: "room", label: t.rooms.pickFree, type: "select" as const, options: roomOptions(values) }
         : { key: "room", label: g.fRoom, placeholder: g.fRoomPlaceholder },
@@ -397,7 +412,7 @@ export function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enroll
     title={f.enrollEdit} subtitle={e.subject} submitLabel={t.common.save} onClose={onClose}
     initial={{ enrolled_on: enrollment.enrolled_on, discount: String(enrollment.discount_id ?? ""), custom_price: "", notes: enrollment.notes ?? "" }}
     fields={(values) => [
-      { key: "enrolled_on", label: e.date, type: "date", required: true },
+      { key: "enrolled_on", label: e.date, type: "date", required: true, ...DATE_RANGE },
       { key: "discount", label: e.discount, type: "select", hint: e.priceIs(money(priceOf(values))), options: [{ value: "", label: e.noDiscount }, ...choices.map((discount) => ({ value: String(discount.id), label: `${discount.name} · ${offLabel(discount, money)}` }))] },
       ...(isDirector ? [customPriceField(e)] : []),
       { key: "notes", label: e.notes, type: "textarea", full: true, placeholder: e.notesPlaceholder },
@@ -424,7 +439,7 @@ export function PaymentEditForm({ payment, onClose }: { payment: Payment; onClos
     initial={{ amount: String(payment.amount), paid_on: payment.paid_on, method: payment.method }}
     fields={[
       { key: "amount", label: p.fAmount(school.currency), type: "number", required: true, min: 1 },
-      { key: "paid_on", label: p.fDate, type: "date", required: true },
+      { key: "paid_on", label: p.fDate, type: "date", required: true, minDate: "2000-01-01", maxDate: todayISO() },
       { key: "method", label: p.methodLabel, type: "select", options: METHODS.map((value) => ({ value, label: labelOf(t.v.method, value) })) },
       reasonField(p),
     ]}

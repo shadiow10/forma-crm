@@ -832,3 +832,21 @@ console.log("field limits: ok");
   assert.deepEqual(log.changed, ["phone"], "the log names the real change, not the stamps");
   console.log("record stamps: ok");
 }
+
+// Date limits (0055).
+{
+  await db.exec("set test.uid = ''");
+  const [{ id }] = await as("S", "insert into students (school_id, full_name, phone) values (1, 'Dina Dates', '0661 00 00 03') returning id");
+  await assert.rejects(as("S", `update students set dob = '5555-11-04' where id = ${id}`), /Date impossible/, "a date of birth in 5555 is refused");
+  assert.ok(await fails("S", `update students set dob = '1899-12-31' where id = ${id}`), "and before 1900");
+  assert.ok(await fails("S", `update students set dob = private.today() + 1 where id = ${id}`), "and in the future");
+  assert.ok(!(await fails("S", `update students set dob = '2012-11-04' where id = ${id}`)), "a real one is saved");
+  const [{ id: enr }] = (await db.query("select id from enrollments where school_id = 1 order by id limit 1")).rows;
+  await assert.rejects(db.query(`update enrollments set enrolled_on = '1999-12-31' where id = ${enr}`), /Date impossible/, "an enrolment before 2000 is refused");
+  await assert.rejects(db.query("update payments set paid_on = '2101-01-01' where id = (select min(id) from payments where school_id = 1)"), /Date impossible/, "a payment after 2100 is refused");
+  await assert.rejects(db.query("update groups set ends_on = '2200-01-01' where id = (select min(id) from groups where school_id = 1)"), /Date impossible/, "a group date after 2100 is refused");
+  // A wrong date saved before 0055 does not block other changes to the row.
+  await db.exec(`alter table students disable trigger check_dates; update students set dob = '5555-11-04' where id = ${id}; alter table students enable trigger check_dates`);
+  assert.ok(!(await fails("S", `update students set phone = '0661 00 00 04' where id = ${id}`)), "an old wrong date does not block other edits");
+  console.log("date limits: ok");
+}

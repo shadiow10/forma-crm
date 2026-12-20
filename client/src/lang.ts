@@ -25,4 +25,4 @@ const snapshot = () => current;
 export const useLang = () => useSyncExternalStore(subscribe, snapshot, snapshot);
 
 // For Intl: Arabic dates are written with Latin digits in Algeria.
-export const locale = () => (current === "ar" ? "ar-DZ" : current);
+export const locale = () => (current === "ar" ? "ar-DZ" : current === "en" ? "en-GB" : current);
