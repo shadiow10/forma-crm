@@ -12172,3 +12172,13 @@ select.field:disabled { appearance: none; -webkit-appearance: none; background-i
   :root:root .app-shell .student-filter-main .search-box,
   :root:root .app-shell .student-filter-main .select { flex: none; width: 100%; }
 }
+
+/* No shadow under any button (site, sign-up page and dashboard), on hover and press too; without the
+   shadow they no longer sink on hover or press either. */
+:root:root .cl-btn, :root:root .cl-btn:hover, :root:root .cl-btn:active,
+:root:root .cs .lp-btn, :root:root .cs .lp-btn:hover, :root:root .cs .lp-btn:active,
+:root:root .app-shell .button, :root:root .app-shell .button:hover, :root:root .app-shell .button:active,
+:root:root[data-theme="dark"] .cl-btn, :root:root[data-theme="dark"] .cs .lp-btn, :root:root[data-theme="dark"] .app-shell .button {
+  box-shadow: none;
+  transform: none;
+}
