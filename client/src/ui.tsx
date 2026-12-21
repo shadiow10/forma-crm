@@ -171,6 +171,8 @@ export type FieldDef = {
   min?: number;
   max?: number;
   disabled?: boolean; // shown, not editable, and not checked
+  minDate?: string; // date fields: earliest and latest day allowed (ISO); default 01/01/1900 to 31/12/2100
+  maxDate?: string;
 };
 
 // Light or dark, remembered per browser. The dark rules only cover the public site and the

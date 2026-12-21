@@ -1,6 +1,7 @@
 import { useLang } from "./lang";
 import type { Lang } from "./lang";
 import type { Problem } from "./lib/validate";
+import { isoToDmy } from "./lib/validate";
 
 const num = (n: number) => n.toLocaleString("fr-FR");
 
@@ -40,12 +41,13 @@ const fr = {
     search: "Rechercher…", export: "Exporter", addedBy: (name: string, date: string) => `Ajouté par ${name} le ${date}`, changedBy: (name: string, date: string) => `Modifié par ${name} le ${date}`, cancel: "Annuler", save: "Enregistrer", saving: "Enregistrement…",
     add: "Ajouter", edit: "Modifier", remove: "Retirer", del: "Supprimer", close: "Fermer", confirm: "Confirmer", showMore: (left: number) => `Afficher plus (${left} restant${left > 1 ? "s" : ""})`,
     all: "Tous", allF: "Toutes", loading: "Chargement…", required: "Requis", form: "Formulaire",
-    fileRequired: "Joignez le fichier.", chooseFile: "Choisir un fichier (PDF, JPG ou PNG)",
+    fileRequired: "Joignez le fichier.", chooseFile: "Choisir un fichier (PDF, JPG ou PNG)", datePlaceholder: "jj/mm/aaaa", openCalendar: "Ouvrir le calendrier", closeUnsaved: "Fermer sans enregistrer ?", closeUnsavedText: "Ce que vous avez saisi sera perdu.", closeUnsavedYes: "Fermer sans enregistrer",
     wrong: (p: Problem) => p.kind === "name" ? "Nom incorrect. Il doit contenir uniquement des lettres, avec espaces, - ou ' (2 caractères minimum). Exemple : Mahfoud Djalal"
       : p.kind === "phone" ? "Numéro incorrect. Il doit être comme ceci : 0555 12 34 56 (mobile : 10 chiffres commençant par 05, 06 ou 07) ou 021 12 34 56 (fixe)."
       : p.kind === "email" ? "Email incorrect. Il doit être comme ceci : nom@exemple.com"
       : p.kind === "whole" ? `Nombre incorrect. Il doit être un nombre entier entre ${num(p.min)} et ${num(p.max)}, sans lettres, espaces ni virgule. Exemple : 2000`
       : p.kind === "tooLong" ? `Trop long. Il doit faire au maximum ${p.max} caractères.`
+      : p.kind === "date" ? `Date incorrecte. Elle doit être comme ceci : jj/mm/aaaa (exemple : 04/11/2012), entre le ${isoToDmy(p.min)} et le ${isoToDmy(p.max)}.`
       : "Caractères non autorisés. Utilisez uniquement du texte normal.",
     detail: "FICHE DÉTAILLÉE", signOut: "Se déconnecter", openMenu: "Ouvrir le menu", closeMenu: "Fermer le menu",
     noResult: "Aucun résultat", searchLabel: "Rechercher un étudiant ou un groupe", searchPlaceholder: "Rechercher un étudiant, un groupe…",
@@ -200,14 +202,14 @@ const fr = {
     noAttendance: "Aucune présence notée", attendance: (rate: number) => `Présence ${rate}%`,
     watch: "À surveiller", regular: "Régulier",
     emptyRoster: "Aucun étudiant", emptyRosterText: "Ajoutez des étudiants ou créez une inscription avec ce groupe.",
-    addStudent: "Rechercher un étudiant à ajouter…", addStudentLabel: "Étudiant à ajouter", added: "Étudiant ajouté au groupe.", addedEnrolled: (name: string, course: string) => `${name} ajouté(e) au groupe et inscrit(e) en ${course}.`,
+    addStudent: "Rechercher un étudiant à ajouter…", addStudentLabel: "Étudiant à ajouter", noStudentFound: "Aucun étudiant trouvé", added: "Étudiant ajouté au groupe.", addedEnrolled: (name: string, course: string) => `${name} ajouté(e) au groupe et inscrit(e) en ${course}.`,
     removeTitle: (name: string) => `Retirer ${name} du groupe ?`, removed: (name: string) => `${name} retiré(e) du groupe.`,
     takeAttendance: "Prendre les présences", attendanceShort: "Présences", editGroup: "Modifier le groupe", deleteGroup: "Supprimer le groupe",
     deleteTitle: (name: string) => `Supprimer le groupe « ${name} » ?`,
     deleteText: "Possible seulement s'il n'a encore aucune présence. Sinon, passez-le en « Annulé » pour garder l'historique.", deleted: "Groupe supprimé.",
     formNew: "Créer un groupe", formEdit: "Modifier le groupe", formSubject: "Groupe", submitNew: "Créer le groupe",
     fName: "Nom du groupe", fNamePlaceholder: "Ex. Excel avancé — Matin", fDays: "Jours de cours",
-    fStart: "Début", fEnd: "Fin", fStartsOn: "Premier cours le", fEndsOn: "Dernier cours le", fEndsAuto: (months: number) => `Vide = ${months} mois après le premier cours (durée de la formation).`, fEndsOpen: "Vide = pas de date de fin.", errEndsOn: "Le dernier cours doit venir après le premier.", fRoom: "Salle", fRoomPlaceholder: "Salle A1", fCapacity: "Capacité",
+    fStart: "Début", fEnd: "Fin", fStartsOn: "Premier cours le", fEndsOn: "Dernier cours le", fEndsAuto: (months: number) => `Vide = ${months} mois après le premier cours (durée de la formation).`, fEndsOpen: "Vide = pas de date de fin.", timeOdd: "Heure de nuit : vérifiez qu'il ne s'agit pas d'une faute de frappe (ex. 02:04 au lieu de 14:04).", errEndsOn: "Le dernier cours doit venir après le premier.", fRoom: "Salle", fRoomPlaceholder: "Salle A1", fCapacity: "Capacité",
     errDays: "Choisissez au moins un jour.", errEnd: "La fin doit être après le début.",
     savedNew: (name: string) => `Groupe « ${name} » créé.`, savedEdit: "Groupe mis à jour.",
   },
@@ -587,12 +589,13 @@ const en: AppCopy = {
     search: "Search…", export: "Export", addedBy: (name: string, date: string) => `Added by ${name} on ${date}`, changedBy: (name: string, date: string) => `Changed by ${name} on ${date}`, cancel: "Cancel", save: "Save", saving: "Saving…",
     add: "Add", edit: "Edit", remove: "Remove", del: "Delete", close: "Close", confirm: "Confirm", showMore: (left: number) => `Show more (${left} left)`,
     all: "All", allF: "All", loading: "Loading…", required: "Required", form: "Form",
-    fileRequired: "Attach the file.", chooseFile: "Choose a file (PDF, JPG or PNG)",
+    fileRequired: "Attach the file.", chooseFile: "Choose a file (PDF, JPG or PNG)", datePlaceholder: "dd/mm/yyyy", openCalendar: "Open the calendar", closeUnsaved: "Close without saving?", closeUnsavedText: "What you typed will be lost.", closeUnsavedYes: "Close without saving",
     wrong: (p: Problem) => p.kind === "name" ? "Wrong name. It must contain letters only, with spaces, - or ' (at least 2 characters). Example: Mahfoud Djalal"
       : p.kind === "phone" ? "Wrong phone number. It must be like this: 0555 12 34 56 (mobile: 10 digits starting with 05, 06 or 07) or 021 12 34 56 (landline)."
       : p.kind === "email" ? "Wrong email. It must be like this: name@example.com"
       : p.kind === "whole" ? `Wrong number. It must be a whole number between ${num(p.min)} and ${num(p.max)}, with no letters, spaces or commas. Example: 2000`
       : p.kind === "tooLong" ? `Too long. It must be at most ${p.max} characters.`
+      : p.kind === "date" ? `Wrong date. It must be like this: dd/mm/yyyy (example: 04/11/2012), between ${isoToDmy(p.min)} and ${isoToDmy(p.max)}.`
       : "Characters not allowed. Use plain text only.",
     detail: "RECORD", signOut: "Sign out", openMenu: "Open the menu", closeMenu: "Close the menu",
     noResult: "No result", searchLabel: "Search for a student or a group", searchPlaceholder: "Search a student, a group…",
@@ -747,14 +750,14 @@ const en: AppCopy = {
     noAttendance: "No attendance recorded", attendance: (rate: number) => `Attendance ${rate}%`,
     watch: "To watch", regular: "Regular",
     emptyRoster: "No student", emptyRosterText: "Add students, or create an enrolment with this group.",
-    addStudent: "Search a student to add…", addStudentLabel: "Student to add", added: "Student added to the group.", addedEnrolled: (name: string, course: string) => `${name} added to the group and enrolled in ${course}.`,
+    addStudent: "Search a student to add…", addStudentLabel: "Student to add", noStudentFound: "No student found", added: "Student added to the group.", addedEnrolled: (name: string, course: string) => `${name} added to the group and enrolled in ${course}.`,
     removeTitle: (name: string) => `Remove ${name} from the group?`, removed: (name: string) => `${name} removed from the group.`,
     takeAttendance: "Take attendance", attendanceShort: "Attendance", editGroup: "Edit the group", deleteGroup: "Delete the group",
     deleteTitle: (name: string) => `Delete the group “${name}”?`,
     deleteText: "Only possible while it has no attendance yet. Otherwise set it to “Cancelled” to keep the history.", deleted: "Group deleted.",
     formNew: "Create a group", formEdit: "Edit the group", formSubject: "Group", submitNew: "Create the group",
     fName: "Group name", fNamePlaceholder: "e.g. Advanced Excel, morning", fDays: "Class days",
-    fStart: "Start", fEnd: "End", fStartsOn: "First class on", fEndsOn: "Last class on", fEndsAuto: (months: number) => `Empty = ${months} month(s) after the first class (course length).`, fEndsOpen: "Empty = no end date.", errEndsOn: "The last class must come after the first.", fRoom: "Room", fRoomPlaceholder: "Room A1", fCapacity: "Capacity",
+    fStart: "Start", fEnd: "End", fStartsOn: "First class on", fEndsOn: "Last class on", fEndsAuto: (months: number) => `Empty = ${months} month(s) after the first class (course length).`, fEndsOpen: "Empty = no end date.", timeOdd: "A night-time hour: check it is not a typo (e.g. 02:04 instead of 14:04).", errEndsOn: "The last class must come after the first.", fRoom: "Room", fRoomPlaceholder: "Room A1", fCapacity: "Capacity",
     errDays: "Choose at least one day.", errEnd: "The end must be after the start.",
     savedNew: (name: string) => `Group “${name}” created.`, savedEdit: "Group updated.",
   },
@@ -1128,12 +1131,13 @@ const ar: AppCopy = {
     search: "بحث…", export: "تصدير", addedBy: (name: string, date: string) => `أضافه ${name} يوم ${date}`, changedBy: (name: string, date: string) => `عدّله ${name} يوم ${date}`, cancel: "إلغاء", save: "حفظ", saving: "جارٍ الحفظ…",
     add: "إضافة", edit: "تعديل", remove: "إزالة", del: "حذف", close: "إغلاق", confirm: "تأكيد", showMore: (left: number) => `عرض المزيد (${left} متبقٍ)`,
     all: "الكل", allF: "الكل", loading: "جارٍ التحميل…", required: "مطلوب", form: "استمارة",
-    fileRequired: "أرفق الملف.", chooseFile: "اختر ملفًا (PDF أو JPG أو PNG)",
+    fileRequired: "أرفق الملف.", chooseFile: "اختر ملفًا (PDF أو JPG أو PNG)", datePlaceholder: "يوم/شهر/سنة", openCalendar: "فتح التقويم", closeUnsaved: "الإغلاق دون حفظ؟", closeUnsavedText: "سيضيع ما كتبته.", closeUnsavedYes: "إغلاق دون حفظ",
     wrong: (p: Problem) => p.kind === "name" ? "اسم غير صحيح. يجب أن يحتوي على حروف فقط، مع مسافات أو - أو ' (حرفان على الأقل). مثال: محفوظ جلال"
       : p.kind === "phone" ? "رقم هاتف غير صحيح. يجب أن يكون هكذا: ⁦0555 12 34 56⁩ (جوال: 10 أرقام تبدأ بـ 05 أو 06 أو 07) أو ⁦021 12 34 56⁩ (ثابت)."
       : p.kind === "email" ? "بريد إلكتروني غير صحيح. يجب أن يكون هكذا: name@example.com"
       : p.kind === "whole" ? `رقم غير صحيح. يجب أن يكون عددًا صحيحًا بين ${num(p.min)} و ${num(p.max)}، دون حروف أو مسافات أو فواصل. مثال: 2000`
       : p.kind === "tooLong" ? `طويل جدًا. يجب ألا يتجاوز ${p.max} حرفًا.`
+      : p.kind === "date" ? `تاريخ غير صحيح. يجب أن يكون هكذا: يوم/شهر/سنة (مثال: ⁦04/11/2012⁩)، بين ⁦${isoToDmy(p.min)}⁩ و ⁦${isoToDmy(p.max)}⁩.`
       : "أحرف غير مسموح بها. استخدم نصًا عاديًا فقط.",
     detail: "بطاقة مفصّلة", signOut: "تسجيل الخروج", openMenu: "فتح القائمة", closeMenu: "إغلاق القائمة",
     noResult: "لا نتيجة", searchLabel: "ابحث عن طالب أو فوج", searchPlaceholder: "ابحث عن طالب أو فوج…",
@@ -1288,14 +1292,14 @@ const ar: AppCopy = {
     noAttendance: "لا حضور مسجَّل", attendance: (rate: number) => `الحضور ${rate}%`,
     watch: "للمتابعة", regular: "منتظم",
     emptyRoster: "لا طلبة", emptyRosterText: "أضف طلبة أو أنشئ تسجيلًا بهذا الفوج.",
-    addStudent: "ابحث عن طالب لإضافته…", addStudentLabel: "طالب للإضافة", added: "أُضيف الطالب إلى الفوج.", addedEnrolled: (name: string, course: string) => `أُضيف ${name} إلى الفوج وسُجّل في ${course}.`,
+    addStudent: "ابحث عن طالب لإضافته…", addStudentLabel: "طالب للإضافة", noStudentFound: "لم يُعثر على أي طالب", added: "أُضيف الطالب إلى الفوج.", addedEnrolled: (name: string, course: string) => `أُضيف ${name} إلى الفوج وسُجّل في ${course}.`,
     removeTitle: (name: string) => `إزالة ${name} من الفوج؟`, removed: (name: string) => `أُزيل ${name} من الفوج.`,
     takeAttendance: "تسجيل الحضور", attendanceShort: "الحضور", editGroup: "تعديل الفوج", deleteGroup: "حذف الفوج",
     deleteTitle: (name: string) => `حذف الفوج « ${name} »؟`,
     deleteText: "ممكن فقط إذا لم يُسجَّل له أي حضور بعد. وإلا اجعله «ملغى» للحفاظ على السجل.", deleted: "تم حذف الفوج.",
     formNew: "إنشاء فوج", formEdit: "تعديل الفوج", formSubject: "فوج", submitNew: "إنشاء الفوج",
     fName: "اسم الفوج", fNamePlaceholder: "مثال: إكسل متقدّم، صباحًا", fDays: "أيام الدراسة",
-    fStart: "البداية", fEnd: "النهاية", fStartsOn: "أول حصة يوم", fEndsOn: "آخر حصة يوم", fEndsAuto: (months: number) => `فارغ = ${months} شهر بعد أول حصة (مدة التكوين).`, fEndsOpen: "فارغ = بلا تاريخ نهاية.", errEndsOn: "يجب أن تكون آخر حصة بعد الأولى.", fRoom: "القاعة", fRoomPlaceholder: "القاعة A1", fCapacity: "الطاقة",
+    fStart: "البداية", fEnd: "النهاية", fStartsOn: "أول حصة يوم", fEndsOn: "آخر حصة يوم", fEndsAuto: (months: number) => `فارغ = ${months} شهر بعد أول حصة (مدة التكوين).`, fEndsOpen: "فارغ = بلا تاريخ نهاية.", timeOdd: "ساعة ليلية: تأكد أنها ليست خطأ في الكتابة (مثال: ⁦02:04⁩ بدل ⁦14:04⁩).", errEndsOn: "يجب أن تكون آخر حصة بعد الأولى.", fRoom: "القاعة", fRoomPlaceholder: "القاعة A1", fCapacity: "الطاقة",
     errDays: "اختر يومًا واحدًا على الأقل.", errEnd: "يجب أن تكون النهاية بعد البداية.",
     savedNew: (name: string) => `أُنشئ الفوج « ${name} ».`, savedEdit: "تم تحديث الفوج.",
   },

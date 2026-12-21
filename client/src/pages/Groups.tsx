@@ -10,6 +10,7 @@ import { supabase } from "../lib/supabase";
 import { Drawer, StampLine, useShowMore } from "../appUI";
 import { Badge, Button, COLORS, DAYS, tint, tintSoft, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, clampPercent, formatTime, initialsBadge, percent, statusTone, todayISO } from "../ui";
 import { GroupForm } from "./forms";
+import { SearchPicker } from "../SearchPicker";
 
 export const groupStatus = (group: Group, count: number) => (group.status === "Annulé" ? "Annulé" : count >= group.capacity ? "Complet" : "Ouvert");
 export const timeRange = (group: Group, fallback: string) => (group.start_time ? `${formatTime(group.start_time)}${group.end_time ? `–${formatTime(group.end_time)}` : ""}` : fallback);
@@ -154,9 +155,8 @@ export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClo
       {/* A full or cancelled group takes no one else (the database refuses it too, 0029). */}
       {canEdit && status === "Complet" && <p className="muted-copy">{t.errors.groupFull}</p>}
       {canEdit && status === "Ouvert" && candidates.length > 0 && <div className="inline-add">
-        <input className="field" type="search" list="group-candidates" aria-label={g.addStudentLabel} placeholder={g.addStudent} value={adding}
-          onChange={(event) => setAdding(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void addStudent(); }} />
-        <datalist id="group-candidates">{candidates.map((student) => <option key={student.id} value={pickLabel(student)} />)}</datalist>
+        <SearchPicker options={candidates.map((student) => ({ value: String(student.id), label: pickLabel(student) }))} query={adding} onQuery={setAdding}
+          onPick={(option) => setAdding(option.label)} onEnter={() => { if (picked) void addStudent(); }} label={g.addStudentLabel} placeholder={g.addStudent} empty={g.noStudentFound} />
         <Button icon="plus" disabled={!picked} onClick={addStudent}>{t.common.add}</Button>
       </div>}
     </div>
@@ -167,11 +167,24 @@ export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClo
   </>;
 }
 
-// Weekly grid, 08:00 → 20:00. Groups repeat every week; the arrows only move the dates shown.
-const GRID_START = 8;
-const GRID_HOURS = 12;
+// Weekly grid. It shows 08:00 → 20:00, widened to the week's earliest start and latest end, so a
+// session outside those hours sits at its true time instead of being squeezed to an edge. Each
+// hour has a fixed height; a card is never shorter than MIN_CARD, and lanes are decided on the
+// drawn size, so two cards never cover each other. Groups repeat every week; the arrows move the dates.
+const HOUR_PX = 48;
+const MIN_CARD = 40; // px: a name and a time
 const hours = (time: string) => Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60;
-const span = (group: Group) => { const from = hours(group.start_time!); return { from, to: group.end_time ? hours(group.end_time) : from + 2 }; };
+const span = (group: Group) => {
+  const from = hours(group.start_time!);
+  const to = group.end_time && hours(group.end_time) > from ? hours(group.end_time) : from + 2;
+  return { from, to, drawnTo: Math.max(to, from + MIN_CARD / HOUR_PX) };
+};
+export const gridHours = (weekGroups: Group[]) => {
+  const spans = weekGroups.map(span);
+  const first = Math.max(0, Math.min(8, ...spans.map((item) => Math.floor(item.from))));
+  const last = Math.min(24, Math.max(20, ...spans.map((item) => Math.ceil(item.drawnTo))));
+  return { first, last };
+};
 
 // Sessions that overlap share the column side by side instead of covering each other. Each run of
 // overlapping sessions gets as many lanes as it needs; a session takes the first lane free at its start.
@@ -181,7 +194,7 @@ export function layoutDay(dayGroups: Group[]) {
   let laneEnds: number[] = [];
   const close = () => { for (const item of run) item.lanes = laneEnds.length; run = []; laneEnds = []; };
   for (const group of [...dayGroups].sort((a, b) => span(a).from - span(b).from)) {
-    const { from, to } = span(group);
+    const { from, drawnTo: to } = span(group);
     if (run.length && from >= Math.max(...laneEnds)) close();
     const free = laneEnds.findIndex((end) => end <= from);
     const lane = free === -1 ? laneEnds.length : free;
@@ -239,23 +252,28 @@ export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
               lines={[<b key="name">{group.name}</b>, [group.room || t.common.noRoom, teachers.find((teacher) => teacher.id === group.teacher_id)?.full_name ?? t.common.unassigned].join(" · ")]} />)}</RecordList>
           </section>;
         })}</div> : <EmptyState title={t.groups.empty} text="" />;
-      })() : <div className="table-scroll"><div className="calendar-grid">
-        <div className="time-col">{[8, 10, 12, 14, 16, 18, 20].map((hour) => <span key={hour}>{String(hour).padStart(2, "0")}:00</span>)}</div>
-        {DAYS.map((day, index) => <div className={`day-col ${dates[index].toDateString() === todayKey ? "today" : ""}`} key={day}>
-          <div className="day-head">{t.v.day[day]}<small>{dates[index].getDate()}</small></div>
-          <div className="day-slots">
-            {[0, 1, 2, 3, 4, 5].map((slot) => <div className="calendar-slot" key={slot} />)}
-            {layoutDay(onDay(index)).map(({ group, lane, lanes }) => {
-              const { from, to } = span(group);
-              const top = clampPercent(((from - GRID_START) / GRID_HOURS) * 100);
-              const height = Math.max(8, clampPercent(((to - GRID_START) / GRID_HOURS) * 100) - top);
-              return <div className="calendar-event" key={group.id} style={{ top: `${top}%`, height: `${height}%`, insetInlineStart: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)`, background: tintSoft(group.color, 12), borderInlineStartColor: tint(group.color) }} onClick={() => openGroup(group.id)} title={group.name}>
-                <strong>{group.name.split(" — ")[0]}</strong><span>{timeRange(group, t.common.noTime)} · {group.room || "—"}</span>
-              </div>;
-            })}
-          </div>
-        </div>)}
-      </div></div>}
+      })() : (() => {
+        const { first, last } = gridHours(DAYS.flatMap((_, index) => onDay(index)));
+        const hourList = Array.from({ length: last - first }, (_, index) => first + index);
+        return <div className="table-scroll planning-scroll"><div className="calendar-grid">
+          <div className="time-col" style={{ height: (last - first) * HOUR_PX }}>{[...hourList, last].map((hour) =>
+            <span key={hour} style={{ top: (hour - first) * HOUR_PX }}>{String(hour).padStart(2, "0")}:00</span>)}</div>
+          {DAYS.map((day, index) => <div className={`day-col ${dates[index].toDateString() === todayKey ? "today" : ""}`} key={day}>
+            <div className="day-head">{t.v.day[day]}<small>{dates[index].getDate()}</small></div>
+            <div className="day-slots" style={{ height: (last - first) * HOUR_PX }}>
+              {hourList.map((hour) => <div className="calendar-slot" key={hour} />)}
+              {layoutDay(onDay(index)).map(({ group, lane, lanes }) => {
+                const { from, drawnTo } = span(group);
+                const time = timeRange(group, t.common.noTime);
+                return <div className="calendar-event" key={group.id} style={{ top: (from - first) * HOUR_PX, height: (drawnTo - from) * HOUR_PX - 2, insetInlineStart: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)`, background: tintSoft(group.color, 12), borderInlineStartColor: tint(group.color) }}
+                  onClick={() => openGroup(group.id)} title={[group.name, time, group.room].filter(Boolean).join(" · ")}>
+                  <strong>{group.name.split(" — ")[0]}</strong><span>{time}</span>{group.room && <span>{group.room}</span>}
+                </div>;
+              })}
+            </div>
+          </div>)}
+        </div></div>;
+      })()}
       {unscheduled.length > 0 && <p className="muted-copy">{p.unscheduled(unscheduled.map((group) => group.name).join(", "))}</p>}
     </Panel>
     {creating && <GroupForm onClose={() => setCreating(false)} />}
