@@ -11061,12 +11061,6 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
 }
 
 /* 11 · Skeleton on the first load: the app's outline, sand on sand, with a slow sheen. */
-.app-skeleton {
-  display: grid;
-  grid-template-columns: 248px 1fr;
-  min-height: 100vh;
-  background: var(--sand, var(--sand));
-}
 .app-skeleton .sk-label {
   position: absolute;
   width: 1px;
@@ -11075,68 +11069,104 @@ html:has(.app-shell .drawer-layer), html:has(.app-shell .drawer-layer) body { ov
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The sheen is one line running down the screen. --sweep is where it is: 0 = top of the screen, 1 = bottom. */
+@property --sweep {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: -0.25;
+}
+@keyframes cx-shimmer {
+  from { --sweep: -0.25; }
+  to { --sweep: 1.25; }
+}
+.app-skeleton { animation: cx-shimmer 1s linear infinite; }
 .app-skeleton .sk {
   display: block;
   border-radius: 10px;
-  background: linear-gradient(90deg, rgba(var(--umber-rgb), 0.07) 25%, rgba(var(--umber-rgb), 0.13) 50%, rgba(var(--umber-rgb), 0.07) 75%);
-  background-size: 200% 100%;
-  animation: cx-shimmer 1.4s linear infinite;
+  background: rgba(var(--umber-rgb), 0.13);
 }
-@keyframes cx-shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
+/* A veil in the page's own colour pales the blocks, except along the line. */
+.app-skeleton::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  --veil: color-mix(in srgb, var(--sand) 46%, transparent);
+  background: linear-gradient(var(--veil) calc((var(--sweep) - 0.25) * 100%), transparent calc(var(--sweep) * 100%), var(--veil) calc((var(--sweep) + 0.25) * 100%));
 }
-.app-skeleton .sk-side {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 22px 18px;
-  border-inline-end: 1px solid rgba(var(--umber-rgb), 0.12);
+/* The copy laid over the loaded app, then wiped away behind the line (Skeleton.tsx). */
+.app-skeleton.sk-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  overflow: hidden;
+  pointer-events: none;
 }
-.app-skeleton .sk-logo { width: 140px; height: 38px; margin-bottom: 18px; }
-.app-skeleton .sk-nav { height: 30px; }
-.app-skeleton .sk-nav:nth-child(odd) { width: 82%; }
-.app-skeleton .sk-main {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 22px clamp(16px, 4vw, 50px);
-  min-width: 0;
+.app-skeleton.sk-reveal {
+  mask: linear-gradient(transparent calc((var(--sweep) - 0.25) * 100%), #000 calc(var(--sweep) * 100%));
 }
-.app-skeleton .sk-search { width: min(320px, 70%); height: 36px; align-self: flex-end; margin-bottom: 14px; }
-.app-skeleton .sk-title { width: min(380px, 80%); height: 34px; }
-.app-skeleton .sk-text { width: min(520px, 90%); height: 14px; }
-.app-skeleton .sk-tasks,
-.app-skeleton .sk-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+/* Only the blocks are sized here, each to the box it stands for. Where they sit comes from the app's own
+   classes (sidebar, topbar, content-wrap, grids, panel), so a layout change there moves the outline too. */
+.app-skeleton .sk { flex: none; max-width: 100%; }
+.app-skeleton .nav-groups { overflow: hidden; }
+.app-skeleton .sk-logo { width: 140px; height: 38px; margin: 1px 10px 24px; }
+.app-skeleton .sk-school { height: 54px; margin-bottom: 14px; border-radius: 12px; }
+.app-skeleton .sk-lang { width: 146px; height: 34px; margin: 0 4px 18px; border-radius: 999px; }
+.app-skeleton .sk-section { width: 96px; height: 14px; margin: 0 14px 8px; border-radius: 7px; }
+.app-skeleton .sk-nav { width: auto; height: 20px; margin: 7px 12px; }
+.app-skeleton .sk-crumb { width: 138px; height: 18px; }
+.app-skeleton .sk-search { width: 260px; height: 36px; border-radius: 999px; }
+.app-skeleton .sk-account { width: 136px; height: 40px; border-radius: 999px; }
+.app-skeleton .sk-date { width: 180px; height: 14px; margin: 1px 0 9px; border-radius: 7px; }
+.app-skeleton .sk-title { width: 200px; height: 26px; margin-bottom: 6px; }
+.app-skeleton .sk-text { width: 350px; height: 15px; margin: 2px 0 1.5px; border-radius: 7px; }
+.app-skeleton .sk-text.always { height: 34px; }
+.app-skeleton .sk-action { width: 144px; height: 38px; border-radius: 999px; }
+.app-skeleton .sk-action:nth-child(2) { width: 160px; }
+.app-skeleton .sk-action:nth-child(3) { width: 122px; }
+.app-skeleton .sk-question { width: 220px; height: 20px; margin: 1px 0 10.5px; }
+.app-skeleton .sk-task { height: 56px; border-radius: 14px; }
+.app-skeleton .sk-card { height: 104px; border-radius: 12px; }
+.app-skeleton .metrics-grid-4 .sk-card { height: 125px; }
+.app-skeleton .sk-tile { height: 235px; border-radius: 14px; }
+.app-skeleton .short .sk-tile { height: 199px; }
+.app-skeleton .teacher-grid .sk-tile { height: 250px; }
+.app-skeleton .sk-filters { height: 128px; margin-bottom: 16px; border-radius: 12px; }
+.app-skeleton .sk-tools { height: 46px; margin: 14px 14px 24px; }
+.app-skeleton .sk-record { height: 56px; margin: 0 14px 6px; border-radius: 12px; }
+.app-skeleton .sk-heading { width: 135px; height: 18px; }
+.app-skeleton .sk-link { width: 136px; height: 30px; border-radius: 999px; }
+.app-skeleton .sk-row { display: flex; align-items: center; gap: 10px; height: 57px; }
+.app-skeleton .sk-row:last-child { height: 56px; }
+.app-skeleton .sk-avatar { width: 30px; height: 30px; border-radius: 50%; }
+.app-skeleton .sk-line { width: 112px; height: 38px; }
+@media (min-width: 651px) {
+  .app-skeleton .five .sk-card { grid-column: span 2; }
+  .app-skeleton .five .sk-card:nth-child(n + 4) { grid-column: span 3; }
 }
-.app-skeleton .sk-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.app-skeleton .sk-task { height: 64px; border-radius: 14px; }
-.app-skeleton .sk-card { height: 120px; border-radius: 14px; }
-.app-skeleton .sk-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px;
-  border: 1px solid rgba(var(--umber-rgb), 0.12);
-  border-radius: 16px;
-}
-.app-skeleton .sk-row { display: flex; align-items: center; gap: 14px; }
-.app-skeleton .sk-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; }
-.app-skeleton .sk-line { flex: 1; height: 14px; max-width: 420px; }
 @media (max-width: 950px) {
-  .app-skeleton { grid-template-columns: 1fr; }
-  .app-skeleton .sk-side { display: none; }
-  .app-skeleton .sk-cards { grid-template-columns: 1fr; }
-  .app-skeleton .sk-card { height: 96px; }
+  .app-skeleton .sk-side { visibility: hidden; }
+}
+@media (max-width: 650px) {
+  .app-skeleton .sk-crumb { display: none; }
+  .app-skeleton .sk-text.long { height: 34px; }
+  .app-skeleton .sk-action:nth-child(n) { width: 100%; }
+  .app-skeleton .sk-filters { height: 237px; }
+  .app-skeleton .sk-search { width: 143px; }
+  .app-skeleton .sk-account { width: 40px; }
+  .app-skeleton .sk-card { height: 95px; }
+  .app-skeleton .metrics-grid-4 .sk-card { height: 117px; }
+  .app-skeleton .five .sk-card { height: 133px; }
+  .app-skeleton .sk-card:last-child:nth-child(odd) { grid-column: 1 / -1; height: 104px; }
+  .app-skeleton .metrics-grid-4 .sk-card:last-child:nth-child(odd),
+  .app-skeleton .five .sk-card:last-child { height: 125px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root:root .app-shell .toast > .toast-check,
   .cx-icon.icon-swap,
-  .app-skeleton .sk {
+  .app-skeleton {
     animation: none;
   }
 }
