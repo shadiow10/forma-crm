@@ -4,7 +4,7 @@ import { friendlyError, useData } from "../data";
 import { teacherPay } from "../lib/finance";
 import type { Teacher, TeacherDocument } from "../lib/queries";
 import { supabase } from "../lib/supabase";
-import { Button, Icon, formatDate, todayISO } from "../ui";
+import { decimal, Button, Icon, formatDate, todayISO } from "../ui";
 
 // The director's view of what a teacher earns in a month and what the school keeps, with the
 // sum written out so it can be checked by hand.
@@ -20,7 +20,7 @@ export function TeacherPaySection({ teacher }: { teacher: Teacher }) {
   const how = mode === "month" ? w.payHowMonth(money(amount))
     : mode === "student" ? w.payHowStudent(row?.students ?? 0, money(teacher.per_student_rate ?? 0), money(amount))
     : mode === "percent" ? w.payHowPercent(teacher.revenue_share ?? 0, money(revenue), money(amount))
-    : w.payHowHour(row?.hours ?? 0, money(teacher.hourly_rate ?? 0), money(amount));
+    : w.payHowHour(decimal(row?.hours ?? 0), money(teacher.hourly_rate ?? 0), money(amount));
   return <div className="drawer-section teacher-pay">
     <div className="teacher-pay-head">
       <h4>{w.payTitle}</h4>
@@ -29,7 +29,7 @@ export function TeacherPaySection({ teacher }: { teacher: Teacher }) {
     {row || mode === "month" ? <>
       <div className="info-grid">
         <div><span>{w.payHeld}</span><strong>{row ? `${row.held}${row.planned ? ` / ${row.planned}` : ""}` : "0"}</strong></div>
-        <div><span>{w.payHours}</span><strong>{row?.hours ?? 0} {w.hourShort}</strong></div>
+        <div><span>{w.payHours}</span><strong>{decimal(row?.hours ?? 0)} {w.hourShort}</strong></div>
         <div><span>{w.payStudents}</span><strong>{row?.students ?? 0}</strong></div>
         <div><span>{w.payRevenue}</span><strong>{money(revenue)}</strong></div>
       </div>

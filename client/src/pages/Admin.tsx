@@ -366,7 +366,7 @@ function Subscription() {
 function StudentLimit() {
   const t = useAppT();
   const s = t.settings;
-  const { school, students, money, save, notify } = useData();
+  const { school, students, archivedStudents, money, save, notify } = useData();
   const [pending, setPending] = useState<{ pack: number | null; on_quote: boolean }[]>([]);
   const [choice, setChoice] = useState<string>(String(EXTRA_PACKS[0].students));
   const [busy, setBusy] = useState(false);
@@ -375,14 +375,17 @@ function StudentLimit() {
   useEffect(() => { void load(); }, [school.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (pack: number | null, onQuote: boolean) => onQuote || pack === null ? s.packQuote : `+${pack} · ${money(EXTRA_PACKS.find((item) => item.students === pack)?.price ?? 0)}`;
   const request = async () => {
-    setBusy(true);
     const onQuote = choice === "quote";
+    if (pending.some((item) => item.on_quote === onQuote && (onQuote || item.pack === Number(choice)))) return notify(t.track.packSame, true);
+    setBusy(true);
     if (await save(() => supabase.from("student_packs").insert({ school_id: school.id, pack: onQuote ? null : Number(choice), on_quote: onQuote }), s.packSent)) await load();
     setBusy(false);
   };
-  const near = school.student_limit !== null && students.length >= school.student_limit * 0.9;
+  const count = students.length + archivedStudents.length; // what the database counts (0027): archived ones too
+  const near = school.student_limit !== null && count >= school.student_limit * 0.9;
   return <Panel title={s.students}>
-    <p className={`student-count ${near ? "near" : ""}`}><Icon name="users" size={15} /> {school.student_limit === null ? s.noLimit(students.length) : s.studentsOf(students.length, school.student_limit)}</p>
+    <p className={`student-count ${near ? "near" : ""}`}><Icon name="users" size={15} /> {school.student_limit === null ? s.noLimit(students.length) : s.studentsOf(count, school.student_limit)}</p>
+    {school.student_limit !== null && archivedStudents.length > 0 && <p className="form-hint">{t.track.archivedCount(archivedStudents.length)}</p>}
     {school.student_limit !== null && <>
       <h4 className="pack-title">{s.packTitle}</h4>
       <div className="inline-add">

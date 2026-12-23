@@ -21,7 +21,7 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   const t = useAppT();
   const a = t.attendance;
   const LABELS = a.labels as Record<AttendanceStatus, string>;
-  const { groups, school, attendanceRate, notify, reload, blocked, studentById } = useData();
+  const { groups, school, attendanceRate, notify, reload, blocked, studentById, enrollments } = useData();
   const [scanning, setScanning] = useState(false);
   const usable = groups.filter((group) => group.status !== "Annulé");
   const [groupId, setGroupId] = useState<number | undefined>(initialGroupId ?? usable[0]?.id);
@@ -79,6 +79,24 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   // Nobody is set absent by itself: opening an old session must not write anything. "Mark the
   // other X absent" does it, on a click.
   const isToday = date === todayISO();
+  // Who was in the group that day (group_members_on, BACKEND-ISLEM.md). Until the database can say,
+  // the enrolment date tells for whoever may read it; a teacher keeps the whole list.
+  const [members, setMembers] = useState<Set<number> | null>(null);
+  useEffect(() => {
+    setMembers(null);
+    if (!groupId || isToday) return;
+    let live = true;
+    void supabase.rpc("group_members_on", { p_group_id: groupId, p_day: date }).then(({ data, error }) => {
+      if (live && !error && data) setMembers(new Set((data as { student_id: number }[]).map((row) => row.student_id)));
+    });
+    return () => { live = false; };
+  }, [groupId, date, isToday]);
+  const joinedAfter = (studentId: number) => {
+    if (isToday) return false;
+    if (members) return !members.has(studentId);
+    const since = enrollments.filter((item) => item.student_id === studentId && item.group_id === groupId).map((item) => item.enrolled_on).sort()[0];
+    return since !== undefined && since > date;
+  };
 
   const exportSheet = async () => {
     if (!group) return;
@@ -105,6 +123,7 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   const counts = { P: 0, L: 0, A: 0, E: 0 } as Record<AttendanceStatus, number>;
   for (const student of roster) if (marks[student.id]) counts[marks[student.id]] += 1;
   const unmarked = roster.filter((student) => !marks[student.id]);
+  const missing = unmarked.filter((student) => !joinedAfter(student.id)); // who can be set absent
 
   return <>
     <PageHeader eyebrow={a.eyebrow} title={a.title} description={a.description} actionLabel={a.action} actionIcon="download" onAction={exportSheet} />
@@ -119,9 +138,10 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
         <div><h3>{group?.name}</h3><p>{formatDate(date, "long")} · {t.common.students(roster.length)}{group && !group.days.includes(weekday) ? a.warnDay(t.v.day[weekday]) : ""}</p></div>
         {roster.length > 0 && <Button icon="scan" onClick={() => (isToday ? setScanning(true) : notify(a.scanOnlyToday))}>{a.scanAction}</Button>}
         {unmarked.length > 0 && <Button variant="outline" icon="check" disabled={saving !== null} onClick={() => mark(unmarked.map((student) => student.id), "P")}>{a.markRest(unmarked.length)}</Button>}
-        {unmarked.length > 0 && <Button variant="outline" icon="close" disabled={saving !== null} onClick={() => mark(unmarked.map((student) => student.id), "A")}>{a.markRestAbsent(unmarked.length)}</Button>}
+        {missing.length > 0 && <Button variant="outline" icon="close" disabled={saving !== null} onClick={() => mark(missing.map((student) => student.id), "A")}>{a.markRestAbsent(missing.length)}</Button>}
         {roster.length > 0 && !unmarked.length && <Badge tone="success" dot>{a.complete}</Badge>}
       </div>
+      {unmarked.length > missing.length && <p className="form-hint">{t.track.joinedLater(unmarked.length - missing.length)}</p>}
       {/* One block per student, with the four choices written out in full (validated). */}
       {roster.length ? <div className="roll-list">{roster.map((student) => {
         const rate = attendanceRate(student.id, groupId);

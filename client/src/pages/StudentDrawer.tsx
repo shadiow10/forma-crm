@@ -7,9 +7,10 @@ import { offLabel } from "../lib/discounts";
 import { Drawer, ShowMore, StampLine } from "../appUI";
 import { StudentComplaints } from "./Complaints";
 import { Badge, Button, EmptyState, Icon, formatDate, formatDateTime, initials, statusTone } from "../ui";
-import { EnrollmentEditForm, EnrollmentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
+import { EnrollmentEditForm, EnrollmentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, ProofDialog, StudentForm, refundedOf } from "./forms";
 import { PaymentPanel, PaymentStatusBadge, Receipt, paymentChangeNote, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
+import { useSessionCount, useSessionText } from "./Sessions";
 import { BUCKET, looksLikeItsType, openFile, studentFiles } from "../lib/files";
 
 type NoteRow = { id: number; body: string; created_at: string; created_by_name?: string | null; updated_at?: string | null; updated_by_name?: string | null };
@@ -19,7 +20,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const t = useAppT();
   const f = t.student;
   const store = useData();
-  const { stamps, studentById, summaryOf, courses, groupById, paymentLog, money, save, notify, isDirector, canEdit, school, balanceOf, attendanceRate, blocked, ask } = store;
+  const { stamps, studentById, summaryOf, courses, groupById, paymentLog, money, save, notify, isDirector, canEdit, school, balanceOf, attendanceRate, blocked, ask, features } = store;
   const student = studentById.get(studentId);
   const [form, setForm] = useState<"edit" | "enroll" | "pay" | null>(null);
   const [proofFor, setProofFor] = useState<Payment | null>(null);
@@ -47,11 +48,13 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   }, [studentId, notify, t]);
   useEffect(() => { void loadExtras(); }, [loadExtras]);
 
+  const sessionsOf = useSessionCount(summaryOf(studentId).enrollments);
+  const sessionText = useSessionText();
   if (!student) return null; // deleted meanwhile
   const summary = summaryOf(student.id);
   // Every payment, deleted ones included, with its status: nothing leaves the history.
   const studentPayments = paymentLog.filter((payment) => summary.enrollments.some((enrollment) => enrollment.id === payment.enrollment_id)).reverse();
-  const lastReceipt = studentPayments.find((payment) => payment.status !== "deleted");
+  const lastReceipt = studentPayments.find((payment) => payment.status !== "deleted" && payment.status !== "refund");
   const discountById = new Map(store.discounts.map((discount) => [discount.id, discount]));
   const courseName = (id: number) => courses.find((course) => course.id === id)?.name ?? f.deletedCourse;
 
@@ -105,8 +108,16 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
     if (blocked() || !(await ask({ title: f.dropOutTitle(courseName(enrollment.course_id)), text: f.dropOutText + (left > 0 ? f.dropOutLeft(money(left)) : ""), confirmLabel: f.dropOut, icon: "warning" }))) return;
     await save(() => supabase.from("enrollments").update({ status: "Abandonné" }).eq("id", enrollment.id), f.statusSaved);
   };
+  // Opening a finished or dropped enrolment again: not beside another running one in the same course,
+  // and a monthly one is billed again, so its last day goes.
+  const setStatus = (enrollment: Enrollment, status: EnrollmentStatus) => {
+    const runs = (value: EnrollmentStatus) => value === "Inscrit" || value === "En cours";
+    const reopened = runs(status) && !runs(enrollment.status);
+    if (reopened && summary.enrollments.some((other) => other.id !== enrollment.id && other.course_id === enrollment.course_id && runs(other.status))) return notify(t.errors.alreadyEnrolled, true);
+    void save(() => supabase.from("enrollments").update({ status, ...(reopened && enrollment.ends_on && !features.months ? { ends_on: null } : {}) }).eq("id", enrollment.id), f.statusSaved);
+  };
   // The reason is asked in PaymentDeleteForm (0053).
-  const deletePayment = (payment: Payment) => { if (!blocked()) setRemovePayment(payment); };
+  const deletePayment = (payment: Payment) => { if (refundedOf(payment, paymentLog) > 0) return notify(t.track.deleteBlocked, true); if (!blocked()) setRemovePayment(payment); };
   const saveNote = async () => {
     if (!editNote?.body.trim() || blocked()) return;
     const { error } = await supabase.from("student_notes").update({ body: editNote.body.trim() }).eq("id", editNote.id);
@@ -177,12 +188,13 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       <div className="drawer-section-head"><div><h4>{f.enrollments}</h4><span className="section-caption">{f.enrollmentsCaption}</span></div><Button icon="plus" onClick={() => setForm("enroll")}>{t.dash.newEnrollment}</Button></div>
       {summary.enrollments.length ? <ShowMore items={[...summary.enrollments].reverse()}>{(list) => <div className="registration-list">{list.map((enrollment) => {
         const { paid, balance } = balanceOf(enrollment.id);
+        const sessions = enrollment.status === "Abandonné" ? null : sessionsOf(enrollment);
         const group = enrollment.group_id ? groupById.get(enrollment.group_id) : undefined;
         const rate = group ? attendanceRate(student.id, group.id) : null;
         return <div className="registration-card" key={enrollment.id}>
           <div className="registration-card-head">
             <div><strong>{courseName(enrollment.course_id)}</strong><span>{group ? group.name : t.common.noGroup}{rate !== null ? f.presence(rate) : ""}</span></div>
-            <select className="compact-select" aria-label={f.statusLabel} value={enrollment.status} onChange={(event) => save(() => supabase.from("enrollments").update({ status: event.target.value }).eq("id", enrollment.id), f.statusSaved)}>
+            <select className="compact-select" aria-label={f.statusLabel} value={enrollment.status} onChange={(event) => setStatus(enrollment, event.target.value as EnrollmentStatus)}>
               {STATUSES.map((status) => <option key={status} value={status}>{labelOf(t.v.status, status)}</option>)}
             </select>
             <button type="button" className="row-menu" onClick={() => setEditEnrollment(enrollment)} aria-label={f.enrollEdit} title={f.enrollEdit}><Icon name="edit" size={15} /></button>
@@ -194,6 +206,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
             {enrollment.discount_id !== null && discountById.get(enrollment.discount_id) && <span>{t.enrollForm.discount} <strong>{discountById.get(enrollment.discount_id)!.name} · {offLabel(discountById.get(enrollment.discount_id)!, money)}</strong></span>}
             <span>{t.common.paid} <strong>{money(paid)}</strong></span>
             <span>{f.left} <strong className={balance > 0 ? "money-danger" : "money-ok"}>{money(balance)}</strong></span>
+            {sessions && <span>{t.track.sessions} <strong>{sessionText(sessions)}</strong></span>}
           </div>
           {enrollment.notes && <p className="muted-copy">{enrollment.notes}</p>}
           <StampLine stamp={stamps[`enrollments:${enrollment.id}`]} />
@@ -210,12 +223,12 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       <div className="drawer-section-head"><h4>{f.payments}</h4>{lastReceipt && <Button small variant="outline" icon="print" onClick={() => printReceipt([lastReceipt.id])}>{f.printLastReceipt}</Button>}</div>
       {studentPayments.length ? <ShowMore items={studentPayments}>{(list) => <div className="document-list">{list.map((payment) => <div className="document-row payment-row" key={payment.id} onClick={(event) => { const button = (event.target as Element).closest("button"); if (!button || button.classList.contains("payment-open")) setSeen(payment.id); }}>
         <span className="document-icon"><Icon name="wallet" size={16} /></span>
-        <div><button type="button" className="payment-open" title={t.payments.seeReceipt}><strong className={payment.status === "deleted" ? "money-deleted" : undefined}>{money(payment.amount)}</strong></button><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}{payment.status === "ok" ? "" : ` · ${paymentChangeNote(payment, t.payments, money)}`}</span>
-          <span>{t.payments.recordedLine(formatDateTime(payment.created_at), payment.recorded_by_name ? t.payments.receipt.who(payment.recorded_by_name, payment.recorded_by_role ? t.roles[payment.recorded_by_role] : "—") : null)}</span></div>
+        <div><button type="button" className="payment-open" title={t.payments.seeReceipt}><strong className={payment.status === "deleted" ? "money-deleted" : undefined}>{money(payment.amount)}</strong></button><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}{payment.status === "ok" ? "" : ` · ${paymentChangeNote(payment, t, money)}`}</span>
+          <span>{refundedOf(payment, paymentLog) > 0 && `${t.track.refunded(money(refundedOf(payment, paymentLog)))} · `}{t.payments.recordedLine(formatDateTime(payment.created_at), payment.recorded_by_name ? t.payments.receipt.who(payment.recorded_by_name, payment.recorded_by_role ? t.roles[payment.recorded_by_role] : "—") : null)}</span></div>
         <PaymentStatusBadge payment={payment} />
         {payment.proof_path && payment.status !== "deleted" && <Button small variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(f.docMissing); }}>{t.payments.viewProof}</Button>}
-        {canEdit && payment.status !== "deleted" && <Button small variant="outline" icon="upload" onClick={() => setProofFor(payment)}>{payment.proof_path ? t.payments.changeProof : t.payments.addProof}</Button>}
-        {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => setEditPayment(payment)} aria-label={t.payments.editTitle} title={t.payments.editTitle}><Icon name="edit" size={15} /></button>}
+        {canEdit && payment.status !== "deleted" && payment.status !== "refund" && <Button small variant="outline" icon="upload" onClick={() => setProofFor(payment)}>{payment.proof_path ? t.payments.changeProof : t.payments.addProof}</Button>}
+        {isDirector && payment.status !== "deleted" && payment.status !== "refund" && <button type="button" className="row-menu" onClick={() => setEditPayment(payment)} aria-label={t.payments.editTitle} title={t.payments.editTitle}><Icon name="edit" size={15} /></button>}
         {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => deletePayment(payment)} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyPayments} text={f.emptyPaymentsText} />}
     </div>

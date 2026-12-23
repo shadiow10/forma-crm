@@ -45,7 +45,7 @@ export function useAuth(): AuthState {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       if (event === "PASSWORD_RECOVERY") setMustSetPassword(true);
-      if (event === "SIGNED_OUT") setMustSetPassword(false);
+      if (event === "SIGNED_OUT") { setMustSetPassword(false); clearSchoolCache(); } // however it ended: another tab, an expired session
       setSession(next);
     });
     return () => { data.subscription.unsubscribe(); passwordListener = null; };

@@ -1,4 +1,4 @@
-import { checkEmail, checkName, checkPhone } from "./validate.ts";
+import { checkDate, checkEmail, checkName, checkPhone } from "./validate.ts";
 // Reads the first sheet of an .xlsx file, or a .csv/.tsv export, as rows of text. No library: an
 // .xlsx is a zip of XML files, and the browser already ships the deflate decoder and the XML parser.
 // ponytail: no legacy .xls or .ods; Excel and LibreOffice both save as .xlsx or .csv.
@@ -40,14 +40,19 @@ async function readXlsx(buffer: ArrayBuffer) {
   const target = tags(await read("xl/_rels/workbook.xml.rels"), "Relationship").find((rel) => rel.getAttribute("Id") === relId)?.getAttribute("Target");
   const sheetPath = target ? (target.startsWith("/") ? target.slice(1) : `xl/${target}`) : "xl/worksheets/sheet1.xml";
   const shared = tags(await read("xl/sharedStrings.xml"), "si").map((si) => tags(si, "t").map((t) => t.textContent).join(""));
-  return tags(await read(sheetPath), "row").map((row) => {
+  const rows: string[][] = [];
+  for (const row of tags(await read(sheetPath), "row")) {
     const cells: string[] = [];
     for (const cell of tags(row, "c")) {
       const value = tags(cell, "v")[0]?.textContent ?? tags(cell, "t").map((t) => t.textContent).join("");
       cells[columnIndex(cell.getAttribute("r") ?? "A")] = cell.getAttribute("t") === "s" ? shared[Number(value)] ?? "" : value;
     }
-    return Array.from(cells, (cell) => cell ?? "");
-  });
+    // Excel leaves empty rows out: put them back, so a row keeps the number shown in Excel.
+    const missing = Number(row.getAttribute("r")) - 1 - rows.length;
+    if (missing > 0 && missing < 5000) for (let i = 0; i < missing; i++) rows.push([]);
+    rows.push(Array.from(cells, (cell) => cell ?? ""));
+  }
+  return rows;
 }
 
 // Quoted fields may hold the separator, quotes ("") and line breaks.
@@ -82,7 +87,7 @@ export async function readSheet(file: File): Promise<string[][]> {
       const utf8 = new TextDecoder().decode(buffer);
       return (utf8.includes("�") ? new TextDecoder("windows-1252").decode(buffer) : utf8).replace(/^﻿/, "");
     })());
-  return rows.map((row) => row.map((cell) => cell.trim())).filter((row) => row.some(Boolean));
+  return rows.map((row) => row.map((cell) => cell.trim())); // empty rows stay: studentsFromSheet skips them, and row numbers hold
 }
 
 // ---------------------------------------------------------------- Students from a sheet
@@ -120,11 +125,15 @@ const toLevel = (value: string) => { const match = value.toUpperCase().replace(/
 const personKey = (name: string, phone: string) => `${name.split(/\s+/).map(normalize).filter(Boolean).sort().join(" ")}|${phone.replace(/\D/g, "")}`;
 
 // Maps the header row to columns. Without a recognisable header, the columns are read as name, phone, email.
+// A date that does not exist (31/02) or in the future is left out, and its row number given back:
+// one of them must not make the whole import fail.
+const today = () => new Date().toLocaleDateString("sv-SE");
 // A wrong optional detail is dropped rather than refusing the whole row.
 const optional = (value: string, check: (value: string) => unknown) => (value && !check(value) ? value : null);
 
 export function studentsFromSheet(rows: string[][], existing: { full_name: string; phone: string }[]) {
-  const header = (rows[0] ?? []).map(normalize);
+  const top = Math.max(0, rows.findIndex((row) => row.some(Boolean))); // the first row with something in it
+  const header = (rows[top] ?? []).map(normalize);
   const taken = new Set<number>();
   const find = (column: Column) => {
     const index = header.findIndex((cell, i) => !taken.has(i) && HEADERS[column].some((alias) => cell === alias || (alias.length >= 5 && cell.startsWith(alias))));
@@ -139,7 +148,9 @@ export function studentsFromSheet(rows: string[][], existing: { full_name: strin
   const seen = new Set(existing.map((student) => personKey(student.full_name, student.phone)));
   const students: ImportedStudent[] = [];
   let incomplete = 0, duplicates = 0;
-  for (const row of hasHeader ? rows.slice(1) : rows) {
+  const wrongDates: number[] = []; // row numbers, as in Excel
+  for (const [index, row] of rows.entries()) {
+    if (index < top + (hasHeader ? 1 : 0) || !row.some(Boolean)) continue;
     // Separate columns keep the two names (0032); full_name is then "NOM Prénom", like the form.
     const split = !cell(row, "full");
     const last_name = split ? cell(row, "last").trim() || null : null, first_name = split ? cell(row, "first").trim() || null : null;
@@ -150,7 +161,11 @@ export function studentsFromSheet(rows: string[][], existing: { full_name: strin
     if (!full_name || !phone || checkName(full_name, 161) || checkPhone(phone) || [last_name, first_name].some((name) => name && checkName(name))) { incomplete++; continue; }
     if (seen.has(personKey(full_name, phone))) { duplicates++; continue; }
     seen.add(personKey(full_name, phone));
-    students.push({ full_name, last_name, first_name, phone, email: optional(cell(row, "email"), checkEmail), dob: toISODate(cell(row, "dob")), level: toLevel(cell(row, "level")), parent_phone });
+    const typed = cell(row, "dob");
+    const date = toISODate(typed);
+    const dob = date && !checkDate(date, undefined, today()) ? date : null;
+    if (typed && !dob) wrongDates.push(index + 1);
+    students.push({ full_name, last_name, first_name, phone, email: optional(cell(row, "email"), checkEmail), dob, level: toLevel(cell(row, "level")), parent_phone });
   }
-  return { students, incomplete, duplicates };
+  return { students, incomplete, duplicates, wrongDates };
 }

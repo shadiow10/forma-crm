@@ -32,10 +32,41 @@ export function ShowMore<T>({ items, children }: { items: T[]; children: (visibl
   return <>{children(more.visible)}{more.button}</>;
 }
 
+// A window takes the focus when it opens, keeps Tab inside, and gives the focus back when it closes.
+// On a touch screen the focus goes to the window, not a field, so the keyboard does not jump up.
+export function useDialog<T extends HTMLElement>(onEscape?: () => void) {
+  const ref = useRef<T>(null);
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+  useEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const before = document.activeElement as HTMLElement | null;
+    const stops = () => [...box.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")]
+      .filter((item) => item.tabIndex >= 0 && !(item as HTMLButtonElement).disabled && item.getClientRects().length > 0);
+    box.tabIndex = -1; // a click on empty space keeps the focus in the window
+    box.style.outline = "none";
+    const field = window.matchMedia("(pointer: coarse)").matches ? undefined : stops().find((item) => item.matches(".field, .confirm-actions button"));
+    (field ?? box).focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && escape.current) { event.stopPropagation(); escape.current(); return; }
+      if (event.key !== "Tab" || event.defaultPrevented) return; // a window inside this one already answered
+      const items = stops();
+      if (!items.length) { event.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1], active = document.activeElement;
+      if (event.shiftKey ? active === first || active === box : active === last) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+    };
+    box.addEventListener("keydown", onKey);
+    return () => { box.removeEventListener("keydown", onKey); if (before?.isConnected) before.focus({ preventScroll: true }); };
+  }, []);
+  return ref;
+}
+
 export function ConfirmDialog({ question, onAnswer }: { question: Question; onAnswer: (yes: boolean) => void }) {
   const t = useAppT();
+  const box = useDialog<HTMLDivElement>(() => onAnswer(false));
   return <div className="drawer-layer confirm-layer" onClick={() => onAnswer(false)}>
-    <div className={`confirm-box${question.danger ? " danger" : ""}`} role="alertdialog" aria-labelledby="confirm-title" onClick={(event) => event.stopPropagation()}>
+    <div ref={box} className={`confirm-box${question.danger ? " danger" : ""}`} role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onClick={(event) => event.stopPropagation()}>
       <span className="confirm-icon" style={{ background: question.danger ? "var(--p-red-deep)" : COLORS.tealLight, color: question.danger ? "var(--p-white)" : COLORS.teal }}>
         <Icon name={question.icon ?? (question.danger ? "trash" : "warning")} size={19} />
       </span>
@@ -61,13 +92,15 @@ const checkField = (field: FieldDef, value: string) => {
   return null;
 };
 
-export function FormModal({ title, subtitle, fields, initial, submitLabel, onClose, onSubmit, validate, children }: {
+export function FormModal({ title, subtitle, fields, initial, submitLabel, onClose, onSubmit, validate, derive, children }: {
   title: string; subtitle?: string; fields: FieldDef[] | ((values: Record<string, string>) => FieldDef[]); initial: Record<string, string>; submitLabel: string;
   onClose: () => void; onSubmit: (values: Record<string, string>, files: Record<string, File>) => Promise<boolean> | boolean;
   validate?: (values: Record<string, string>) => Record<string, string>;
+  derive?: (key: string, values: Record<string, string>) => { [field: string]: string | undefined }; // other fields a change fills in
   children?: ReactNode; // shown under the fields, e.g. a history
 }) {
   const t = useAppT();
+  const box = useDialog<HTMLDivElement>();
   const [values, setValues] = useState<Record<string, string>>(initial);
   const visibleFields = typeof fields === "function" ? fields(values) : fields;
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -90,7 +123,12 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const set = (key: string, value: string) => { setValues((prev) => ({ ...prev, [key]: value })); setErrors((prev) => ({ ...prev, [key]: "" })); };
+  const set = (key: string, value: string) => {
+    const next = { ...values, [key]: value };
+    const filled = (derive?.(key, next) ?? {}) as Record<string, string>;
+    setValues({ ...next, ...filled });
+    setErrors((prev) => ({ ...prev, ...Object.fromEntries([key, ...Object.keys(filled)].map((name) => [name, ""])) }));
+  };
   const submit = async () => {
     const next: Record<string, string> = {};
     for (const field of visibleFields) {
@@ -149,7 +187,7 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
     return <input id={id} className="field" aria-invalid={invalid} disabled={field.disabled} type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} step={field.type === "number" ? 1 : undefined}
       autoComplete={field.type === "tel" ? "tel" : field.type === "email" ? "email" : undefined} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
   };
-  return <div className="drawer-layer"><div className="form-modal" role="dialog" aria-label={title}>
+  return <div className="drawer-layer"><div ref={box} className="form-modal" role="dialog" aria-modal="true" aria-label={title}>
     <div className="form-modal-head"><div><span className="eyebrow">{subtitle || t.common.form}</span><h2>{title}</h2></div><button className="close-button" onClick={requestClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
     <div className="form-modal-body"><div className="form-modal-grid">{visibleFields.map((field) => <div className={`form-field ${field.full ? "full" : ""}`} key={field.key}>
       <label id={`${idOf(field)}-label`} htmlFor={isGroup(field) ? undefined : idOf(field)}>{field.label}{field.required && " *"}</label>
@@ -165,7 +203,8 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
 // `actions`: small buttons shown right under the title, for what is done most often in this drawer.
 export function Drawer({ title, eyebrow, actions, children, onClose, full = false }: { title: string; eyebrow?: string; actions?: ReactNode; children: ReactNode; onClose: () => void; full?: boolean }) {
   const t = useAppT();
-  return <div className="drawer-layer" onClick={onClose}><aside className={full ? "drawer full" : "drawer"} role="dialog" aria-label={title} onClick={(event) => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">{eyebrow ?? t.common.detail}</span><h2>{title}</h2>{actions && <div className="drawer-head-actions">{actions}</div>}</div><button className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>{children}</aside></div>;
+  const box = useDialog<HTMLElement>();
+  return <div className="drawer-layer" onClick={onClose}><aside ref={box} className={full ? "drawer full" : "drawer"} role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">{eyebrow ?? t.common.detail}</span><h2>{title}</h2>{actions && <div className="drawer-head-actions">{actions}</div>}</div><button className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>{children}</aside></div>;
 }
 
 

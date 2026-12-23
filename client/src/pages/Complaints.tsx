@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAppT } from "../appCopy";
 import { Drawer, FormModal, useShowMore } from "../appUI";
 import { friendlyError, useData } from "../data";
+import { fetchAll } from "../lib/queries";
 import { matches as textMatches } from "../lib/search";
 import { supabase } from "../lib/supabase";
 import { Badge, Button, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, formatDateTime, todayISO } from "../ui";
@@ -39,13 +40,18 @@ export function Complaints({ openStudent }: { openStudent: (id: number) => void 
   const [openId, setOpenId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    const [list, follow] = await Promise.all([
-      supabase.from("complaints").select("id, student_id, source, category, subject, details, status, created_at, reported_by_name, closed_at, closed_by_name").eq("school_id", school.id).order("created_at", { ascending: false }),
-      supabase.from("complaint_steps").select("id, complaint_id, body, old_status, new_status, author_name, created_at").eq("school_id", school.id).order("created_at"),
-    ]);
-    if (list.error) notify(friendlyError(list.error, t.errors));
-    setComplaints((list.data as Complaint[] | null) ?? []);
-    setSteps((follow.data as Step[] | null) ?? []);
+    // fetchAll: the API gives at most 1,000 rows a time, and the latest follow-ups would be cut.
+    try {
+      const [list, follow] = await Promise.all([
+        fetchAll<Complaint>(() => supabase.from("complaints").select("id, student_id, source, category, subject, details, status, created_at, reported_by_name, closed_at, closed_by_name").eq("school_id", school.id), ["created_at", "id"]),
+        fetchAll<Step>(() => supabase.from("complaint_steps").select("id, complaint_id, body, old_status, new_status, author_name, created_at").eq("school_id", school.id), ["created_at", "id"]),
+      ]);
+      setComplaints(list.reverse()); // newest first
+      setSteps(follow);
+    } catch (error) {
+      notify(friendlyError(error as { code?: string; message: string }, t.errors), true);
+      setComplaints((current) => current ?? []);
+    }
   }, [school.id, notify, t]);
   useEffect(() => { void load(); }, [load]);
 

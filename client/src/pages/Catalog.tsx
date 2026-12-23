@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { label as labelOf, useAppT } from "../appCopy";
 import type { AppCopy } from "../appCopy";
-import { useData } from "../data";
+import { friendlyError, useData } from "../data";
+import { usedSessions } from "../lib/finance";
+import type { SessionMark } from "../lib/finance";
+import { fetchAll } from "../lib/queries";
 import type { Course, PayMode, Teacher } from "../lib/queries";
 import { checkText, checkWhole } from "../lib/validate";
 import { supabase } from "../lib/supabase";
 import { Drawer, FormModal, StampLine, useShowMore } from "../appUI";
-import { Badge, Button, COLORS, EmptyState, Icon, PALETTE, tint, tintSoft, PageHeader, Panel, clampPercent, downloadCSV, percent } from "../ui";
+import { Badge, Button, COLORS, EmptyState, Icon, PALETTE, tint, tintSoft, PageHeader, Panel, clampPercent, downloadCSV, percent, todayISO } from "../ui";
 import { timeRange } from "./Groups";
 import { levelOptions } from "./forms";
 import { TeacherDocuments, TeacherPaySection } from "./TeacherRecord";
@@ -21,14 +24,30 @@ const text = (value: string | undefined) => value?.trim() || null;
 function CourseForm({ course, onClose }: { course?: Course; onClose: () => void }) {
   const t = useAppT();
   const c = t.courses;
-  const { school, courses, save, isSoutien, isDirector } = useData();
+  const { school, courses, save, isSoutien, isDirector, enrollments, groupSessions, balanceOf, money, ask, notify, blocked, features } = useData();
   // The price (and how it is billed) is the director's (0039): the office sees it, cannot change it.
   const locked = Boolean(course) && !isDirector;
+  // A monthly course already sold: its price and its sessions per month decide what students owe.
+  const termsChanged = (values: Record<string, string>) => course?.billing === "monthly" && values.billing === "monthly"
+    && (Number(values.price) !== course.price || Number(values.sessions) !== (course.sessions_per_month ?? school.sessions_per_month));
+  // Today a new number of sessions recounts every month already owed: the difference, worked out here.
+  const effectOf = async (sessions: number) => {
+    const followed = enrollments.filter((item) => item.course_id === course!.id && item.monthly_fee !== null && item.status !== "Abandonné");
+    const marks = await fetchAll<SessionMark>(() => supabase.from("attendance").select("student_id, group_id, session_date, status").in("student_id", followed.map((item) => item.student_id)).in("status", ["P", "L", "E"]), ["session_date", "group_id", "student_id"]);
+    let students = 0, before = 0, after = 0;
+    for (const item of followed) {
+      const { paid, balance } = balanceOf(item.id);
+      const left = Math.max(0, item.monthly_fee! * Math.max(1, Math.ceil(usedSessions(item, groupSessions, marks) / sessions)) - paid);
+      if (left !== balance) students++;
+      before += balance; after += left;
+    }
+    return t.track.courseEffect(students, money(before), money(after));
+  };
   // An école de soutien bills by the month by default; a formation may still sell a monthly subject.
   return <FormModal title={course ? c.formEdit : c.formNew} subtitle={c.formSubject} submitLabel={course ? t.common.save : c.submitNew} onClose={onClose}
     initial={{
       name: course?.name ?? "", short_name: course?.short_name ?? "", duration: course?.duration || "3 mois", price: course ? String(course.price) : "", billing: course?.billing ?? (isSoutien ? "monthly" : "total"), level: course?.level ?? "",
-      sessions: String(course?.sessions_per_month ?? school.sessions_per_month ?? 4),
+      sessions: String(course?.sessions_per_month ?? school.sessions_per_month ?? 4), from: todayISO(),
     }}
     fields={(values) => [
       { key: "name", label: c.fName, required: true, full: true, placeholder: isSoutien ? "Maths" : c.fNamePlaceholder },
@@ -40,15 +59,34 @@ function CourseForm({ course, onClose }: { course?: Course; onClose: () => void 
            { key: "sessions", label: t.so.fSessions, type: "number" as const, required: true, min: 1, placeholder: "4", disabled: locked }]
         : [{ key: "duration", label: c.fDuration, type: "select" as const, options: (course && course.duration && !DURATIONS.includes(course.duration) ? [course.duration, ...DURATIONS] : DURATIONS).map((value) => ({ value, label: t.v.months(monthsOf(value)) })) }]),
       { key: "price", label: `${values.billing === "monthly" ? t.so.fMonthlyPrice(school.currency) : c.fPrice(school.currency)}${locked ? ` · ${c.priceDirectorOnly}` : ""}`, type: "number", required: true, full: true, disabled: locked, placeholder: values.billing === "monthly" ? "3000" : "45000" },
+      // From which day it holds: only once the database records each month (features.months).
+      ...(features.months && termsChanged(values) ? [{ key: "from", label: t.track.from, type: "date" as const, required: true, full: true, minDate: "2000-01-01", maxDate: "2100-12-31", hint: t.track.fromHint }] : []),
     ]}
     validate={(values) => ({ sessions: values.billing === "monthly" && !(Number.isInteger(Number(values.sessions)) && Number(values.sessions) >= 1 && Number(values.sessions) <= 31) ? t.so.sessionsRange : "" })}
-    onSubmit={(values) => {
+    onSubmit={async (values) => {
       const monthly = values.billing === "monthly";
       const row = {
         name: values.name.trim(), short_name: text(values.short_name) ?? values.name.trim().split(" ")[0], price: Number(values.price),
         billing: values.billing, duration: monthly ? "" : values.duration, level: monthly ? values.level || null : null,
         sessions_per_month: monthly ? Number(values.sessions) : null,
       };
+      if (course && termsChanged(values)) {
+        if (blocked()) return false;
+        const change = { p_course_id: course.id, p_price: row.price, p_sessions: row.sessions_per_month, p_from: values.from };
+        let effect: string;
+        if (features.months) {
+          const { data, error } = await supabase.rpc("change_course_terms", { ...change, p_dry: true });
+          if (error) { notify(friendlyError(error, t.errors), true); return false; }
+          const { students, old_owed, new_owed } = data as { students: number; old_owed: number; new_owed: number };
+          effect = t.track.courseEffect(students, money(old_owed), money(new_owed));
+        } else effect = row.sessions_per_month === (course.sessions_per_month ?? school.sessions_per_month) ? t.track.courseEffect(0, "", "") : await effectOf(row.sessions_per_month!).catch(() => t.track.courseUnknown);
+        if (!(await ask({ title: t.track.courseTitle, text: `${effect}${row.price !== course.price ? ` ${t.track.priceKept}` : ""}`, confirmLabel: t.track.changeAnyway, icon: "warning" }))) return false;
+        if (features.months) return save(async () => {
+          const changed = await supabase.rpc("change_course_terms", { ...change, p_dry: false });
+          const { price: _price, sessions_per_month: _sessions, ...rest } = row; // those two were just set, from their date
+          return changed.error ? changed : supabase.from("courses").update(rest).eq("id", course.id);
+        }, c.savedEdit);
+      }
       return save(() => course ? supabase.from("courses").update(row).eq("id", course.id) : supabase.from("courses").insert({ ...row, school_id: school.id, color: PALETTE[courses.length % PALETTE.length] }),
         course ? c.savedEdit : c.savedNew(row.name));
     }} />;

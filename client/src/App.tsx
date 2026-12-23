@@ -101,7 +101,7 @@ function AccountMenu({ name, onSignOut }: { name: string; onSignOut: () => void 
 }
 
 export default function App({ member, email, userId, onSignOut }: { member: Member; email: string; userId: string; onSignOut: () => void }) {
-  const { school, students, groups, canEdit, readOnly, notice, noticeWarning, clearNotice, isSoutien, syncing } = useData();
+  const { school, students, groups, canEdit, readOnly, notice, noticeWarning, noticeRetry, clearNotice, isSoutien, syncing } = useData();
   const t = useAppT();
   const page_ = usePage();
   // An école de soutien hands out no certificates.
@@ -216,6 +216,6 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
     </nav>
     {studentId !== null && <StudentDrawer key={studentId} studentId={studentId} onClose={() => setStudentId(null)} />}
     {groupId !== null && <GroupDrawer key={groupId} groupId={groupId} onClose={() => setGroupId(null)} goTo={goTo} />}
-    {notice && <div key={notice} className="toast" role={noticeWarning ? "alert" : "status"}><span className={noticeWarning ? "toast-check toast-warning" : "toast-check"}><Icon name={noticeWarning ? "warning" : "check"} size={14} /></span><span>{notice}</span><button onClick={clearNotice} aria-label={t.common.close}><Icon name="close" size={14} /></button></div>}
+    {notice && <div key={notice} className="toast" role={noticeWarning ? "alert" : "status"}><span className={noticeWarning ? "toast-check toast-warning" : "toast-check"}><Icon name={noticeWarning ? "warning" : "check"} size={14} /></span><span>{notice}</span>{noticeRetry && <button className="toast-retry" onClick={noticeRetry}>{t.errors.retry}</button>}<button onClick={clearNotice} aria-label={t.common.close}><Icon name="close" size={14} /></button></div>}
   </div>;
 }

@@ -12211,3 +12211,13 @@ select.field:disabled { appearance: none; -webkit-appearance: none; background-i
 :root:root .app-shell .payment-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 :root:root .app-shell .payment-facts strong { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 :root:root .app-shell .payment-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+/* A list card reached with the keyboard, and « Réessayer » on a notice. */
+:root:root .app-shell .record-card:focus-visible { outline: 3px solid var(--p-deep); outline-offset: 2px; }
+:root:root .app-shell .toast .toast-retry { width: auto; height: auto; padding: 4px 10px; text-decoration: underline; font: inherit; font-weight: 700; white-space: nowrap; }
+
+/* Phone: a payment's amount and date keep their own line, its buttons go under. */
+@media (max-width: 600px) {
+  :root:root .app-shell .drawer .payment-row { flex-wrap: wrap; }
+  :root:root .app-shell .drawer .payment-row > div:first-of-type { flex: 1 1 60%; }
+}
