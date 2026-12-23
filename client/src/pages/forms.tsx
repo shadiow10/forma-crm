@@ -230,7 +230,8 @@ export function MultiPaymentForm({ onClose, onPaid }: { onClose: () => void; onP
   const t = useAppT();
   const s = t.so;
   const { school, enrollments, students, courses, balanceOf, money, save } = useData();
-  const monthly = enrollments.filter((enrollment) => enrollment.monthly_fee != null && (enrollment.status === "Inscrit" || enrollment.status === "En cours"));
+  // A free subject (fee 0) has nothing to pay, so it is not offered.
+  const monthly = enrollments.filter((enrollment) => (enrollment.monthly_fee ?? 0) > 0 && (enrollment.status === "Inscrit" || enrollment.status === "En cours"));
   const pupils = students.filter((student) => monthly.some((enrollment) => enrollment.student_id === student.id));
   // The next month to settle for each subject, with what is left on it (it may be partly paid).
   const nextMonth = (enrollmentId: number) => {

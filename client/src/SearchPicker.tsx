@@ -1,11 +1,11 @@
 import { useId, useState } from "react";
 import { Icon } from "./icons";
+import { fold } from "./lib/search";
 
 // A search field with the app's own suggestion list, in place of the browser's <datalist> (drawn by
 // the browser, black on some, unstyled everywhere). It filters as you type (any part of the label,
 // accents and case ignored); ↑/↓ and Enter pick, Escape closes. Reusable for any search-and-pick.
 export type PickerOption = { value: string; label: string };
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function SearchPicker({ options, query, onQuery, onPick, onEnter, placeholder, label, empty, max = 50 }: {
   options: PickerOption[]; query: string; onQuery: (text: string) => void; onPick: (option: PickerOption) => void;

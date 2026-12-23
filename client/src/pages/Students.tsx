@@ -3,6 +3,7 @@ import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
 import { useShowMore } from "../appUI";
 import { readSheet, studentsFromSheet } from "../lib/sheet";
+import { matches } from "../lib/search";
 import { supabase } from "../lib/supabase";
 import { Badge, Button, COLORS, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, initialsBadge, statusTone } from "../ui";
 import { EnrollmentForm, StudentForm, levelOptions } from "./forms";
@@ -12,7 +13,6 @@ import type { StudentSummary } from "../data";
 
 // Stored values: the filter compares them, the label is translated when shown.
 const STATUS_FILTERS = ["Tous", "Inscrit", "En cours", "Terminé", "Abandonné", "Sans inscription"];
-const matches = (query: string, ...values: (string | null | undefined)[]) => values.join(" ").toLowerCase().includes(query.trim().toLowerCase());
 
 export function Students({ openStudent }: { openStudent: (id: number) => void }) {
   const t = useAppT();

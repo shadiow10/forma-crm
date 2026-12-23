@@ -5,6 +5,7 @@ import type { Member, PageKey } from "./auth";
 import { useAppT } from "./appCopy";
 import { friendlyError, useData } from "./data";
 import { usePage } from "./i18n";
+import { matches } from "./lib/search";
 import { supabase } from "./lib/supabase";
 import { Certificates, Settings } from "./pages/Admin";
 import type { SettingsTab } from "./pages/Admin";
@@ -100,7 +101,7 @@ function AccountMenu({ name, onSignOut }: { name: string; onSignOut: () => void 
 }
 
 export default function App({ member, email, userId, onSignOut }: { member: Member; email: string; userId: string; onSignOut: () => void }) {
-  const { school, students, groups, canEdit, readOnly, notice, clearNotice, isSoutien, syncing } = useData();
+  const { school, students, groups, canEdit, readOnly, notice, noticeWarning, clearNotice, isSoutien, syncing } = useData();
   const t = useAppT();
   const page_ = usePage();
   // An école de soutien hands out no certificates.
@@ -135,12 +136,12 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
     window.scrollTo({ top: 0 });
   };
 
-  const query = search.trim().toLowerCase();
+  const query = search.trim();
   const results = query.length < 2 ? [] : [
-    ...students.filter((student) => `${student.full_name} ${student.phone} ${student.email ?? ""}`.toLowerCase().includes(query)).slice(0, 6)
+    ...students.filter((student) => matches(query, student.full_name, student.phone, student.email)).slice(0, 6)
       .map((student) => ({ key: `s${student.id}`, label: student.full_name, hint: student.phone, open: () => setStudentId(student.id) })),
-    ...groups.filter((group) => group.name.toLowerCase().includes(query)).slice(0, 4)
-      .map((group) => ({ key: `g${group.id}`, label: group.name, hint: "Groupe", open: () => setGroupId(group.id) })),
+    ...groups.filter((group) => matches(query, group.name)).slice(0, 4)
+      .map((group) => ({ key: `g${group.id}`, label: group.name, hint: t.common.group, open: () => setGroupId(group.id) })),
   ];
 
   const renderPage = () => {
@@ -215,6 +216,6 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
     </nav>
     {studentId !== null && <StudentDrawer key={studentId} studentId={studentId} onClose={() => setStudentId(null)} />}
     {groupId !== null && <GroupDrawer key={groupId} groupId={groupId} onClose={() => setGroupId(null)} goTo={goTo} />}
-    {notice && <div key={notice} className="toast" role="status"><span className="toast-check"><Icon name="check" size={14} /></span><span>{notice}</span><button onClick={clearNotice} aria-label={t.common.close}><Icon name="close" size={14} /></button></div>}
+    {notice && <div key={notice} className="toast" role={noticeWarning ? "alert" : "status"}><span className={noticeWarning ? "toast-check toast-warning" : "toast-check"}><Icon name={noticeWarning ? "warning" : "check"} size={14} /></span><span>{notice}</span><button onClick={clearNotice} aria-label={t.common.close}><Icon name="close" size={14} /></button></div>}
   </div>;
 }

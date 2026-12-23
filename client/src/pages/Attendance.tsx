@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppT } from "../appCopy";
 import { friendlyError, useData } from "../data";
 import type { AttendanceStatus } from "../lib/queries";
@@ -23,7 +23,6 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   const LABELS = a.labels as Record<AttendanceStatus, string>;
   const { groups, school, attendanceRate, notify, reload, blocked, studentById } = useData();
   const [scanning, setScanning] = useState(false);
-  const [loaded, setLoaded] = useState(false);
   const usable = groups.filter((group) => group.status !== "Annulé");
   const [groupId, setGroupId] = useState<number | undefined>(initialGroupId ?? usable[0]?.id);
   const [date, setDate] = useState(todayISO());
@@ -32,14 +31,17 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   const roster = useRoster(groupId);
   const group = groups.find((item) => item.id === groupId);
 
+  // Only the latest request counts: a slow answer for another group or date must not land on this one.
+  const request = useRef(0);
   const loadMarks = useCallback(async () => {
+    const mine = ++request.current;
     if (!groupId) return;
     const { data, error } = await supabase.from("attendance").select("student_id, status").eq("group_id", groupId).eq("session_date", date);
+    if (mine !== request.current) return;
     if (error) return notify(friendlyError(error, t.errors));
     setMarks(Object.fromEntries((data ?? []).map((row) => [row.student_id, row.status as AttendanceStatus])));
-    setLoaded(true);
   }, [groupId, date, notify, t]);
-  useEffect(() => { setMarks({}); setLoaded(false); void loadMarks(); }, [loadMarks]);
+  useEffect(() => { setMarks({}); void loadMarks(); }, [loadMarks]);
 
   // Optimistic: the roll call is the most repeated action, so the choice shows at once (well under
   // the 400 ms Doherty threshold) and is undone only if the server refuses it.
@@ -74,19 +76,9 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
     return status === "L" ? a.scanLate(name, late) : a.scanPresent(name);
   };
 
-  // No scan and no mark: absent, once the session is over (a past day, or today after the end
-  // time) and the roll was taken (at least one mark: a session nobody attended is left alone).
+  // Nobody is set absent by itself: opening an old session must not write anything. "Mark the
+  // other X absent" does it, on a click.
   const isToday = date === todayISO();
-  const ended = !isToday || (group?.end_time ? minutesSince(date, group.end_time) >= 0 : false);
-  const missing = roster.filter((student) => !marks[student.id]);
-  const rollTaken = roster.some((student) => marks[student.id]);
-  const autoKey = loaded && ended && rollTaken && missing.length ? `${groupId}|${date}|${missing.map((student) => student.id).join(",")}` : "";
-  useEffect(() => {
-    if (!autoKey) return;
-    const ids = autoKey.split("|")[2].split(",").map(Number);
-    void mark(ids, "A").then((ok) => { if (ok) notify(a.autoAbsent(ids.length)); });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoKey]);
 
   const exportSheet = async () => {
     if (!group) return;

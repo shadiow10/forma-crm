@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAppT } from "../appCopy";
 import { Drawer, FormModal, useShowMore } from "../appUI";
 import { friendlyError, useData } from "../data";
+import { matches as textMatches } from "../lib/search";
 import { supabase } from "../lib/supabase";
 import { Badge, Button, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, formatDateTime, todayISO } from "../ui";
 import type { Tone } from "../ui";
@@ -51,8 +52,7 @@ export function Complaints({ openStudent }: { openStudent: (id: number) => void 
   const all = complaints ?? [];
   const studentName = (id: number | null) => (id ? studentById.get(id)?.full_name ?? c.deletedStudent : "");
   const matches = (item: Complaint) => {
-    const text = `${item.subject} ${item.details ?? ""} ${studentName(item.student_id)}`.toLowerCase();
-    return (!query.trim() || text.includes(query.trim().toLowerCase()))
+    return textMatches(query, item.subject, item.details, studentName(item.student_id))
       && (!category || item.category === category)
       && (view === "all" || (view === "open" ? !isClosed(item.status) : isClosed(item.status)));
   };

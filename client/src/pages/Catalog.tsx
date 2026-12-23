@@ -68,7 +68,7 @@ export function Courses() {
   };
   const remove = async (course: Course) => await ask({ title: c.deleteTitle(course.name), danger: true, confirmLabel: t.common.del, text: c.deleteText })
     && save(() => supabase.from("courses").delete().eq("id", course.id), c.deleted);
-  const exportCatalogue = () => downloadCSV(c.csvFile, [c.csv, ...courses.map((course) => { const s = stats(course); return [course.name, t.v.months(monthsOf(course.duration)), course.price, s.active, s.groups]; })]);
+  const exportCatalogue = () => downloadCSV(c.csvFile, [c.csv, ...courses.map((course) => { const s = stats(course); return [course.name, course.billing === "monthly" ? "" : t.v.months(monthsOf(course.duration)), course.price, s.active, s.groups]; })]);
 
   const more = useShowMore(courses);
   return <>

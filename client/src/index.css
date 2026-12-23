@@ -12202,3 +12202,12 @@ select.field:disabled { appearance: none; -webkit-appearance: none; background-i
   :root:root .app-shell .student-filter-main .search-box,
   :root:root .app-shell .student-filter-main .select { flex: none; width: 100%; }
 }
+
+/* A refusal is not a success: the notice's round icon turns saffron, with a warning sign. */
+:root:root .app-shell .toast > .toast-check.toast-warning { background: var(--sun); color: var(--on-sun); }
+
+/* The receipt panel, and the payment rows that open it. */
+:root:root .app-shell .payment-row { cursor: pointer; }
+:root:root .app-shell .payment-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+:root:root .app-shell .payment-facts strong { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+:root:root .app-shell .payment-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

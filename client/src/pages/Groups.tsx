@@ -22,11 +22,14 @@ export function useRoster(groupId: number | undefined) {
   const [teacherRoster, setTeacherRoster] = useState<{ id: number; full_name: string }[]>([]);
   useEffect(() => {
     if (canEdit || !groupId) return;
+    let live = true; // false once another group is asked for: its late answer is ignored
     setTeacherRoster([]); // never show the previous group's list while the new one loads
     supabase.rpc("group_roster", { p_group_id: groupId }).then(({ data, error }) => {
+      if (!live) return;
       if (error) notify(friendlyError(error, errors));
       setTeacherRoster(((data ?? []) as { student_id: number; full_name: string }[]).map((row) => ({ id: row.student_id, full_name: row.full_name })));
     });
+    return () => { live = false; };
   }, [canEdit, groupId, notify, errors]);
   if (!groupId) return [];
   if (!canEdit) return teacherRoster;

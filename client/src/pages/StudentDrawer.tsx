@@ -8,7 +8,7 @@ import { Drawer, ShowMore, StampLine } from "../appUI";
 import { StudentComplaints } from "./Complaints";
 import { Badge, Button, EmptyState, Icon, formatDate, formatDateTime, initials, statusTone } from "../ui";
 import { EnrollmentEditForm, EnrollmentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, ProofDialog, StudentForm } from "./forms";
-import { PaymentStatusBadge, Receipt, paymentChangeNote, usePrintReceipt } from "./Payments";
+import { PaymentPanel, PaymentStatusBadge, Receipt, paymentChangeNote, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
 import { BUCKET, looksLikeItsType, openFile, studentFiles } from "../lib/files";
 
@@ -32,6 +32,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const [note, setNote] = useState("");
   const [uploading, setUploading] = useState(false);
   const [receipt, printReceipt] = usePrintReceipt();
+  const [seen, setSeen] = useState<number | null>(null); // the payment whose receipt is open
   const [card, setCard] = useState(false);
   const closeCard = useCallback(() => setCard(false), []);
   const photo = useSignedUrl(studentById.get(studentId)?.photo_path);
@@ -67,8 +68,10 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
     if (!file || blocked()) return;
     if (!["image/jpeg", "image/png"].includes(file.type) || !(await looksLikeItsType(file))) return notify(f.photoBad);
     setUploading(true);
+    const small = await shrinkImage(file, 600, "image/jpeg").catch(() => null); // null: the image is damaged
+    if (!small) { setUploading(false); return notify(f.photoBad); }
     const path = `${school.id}/${student.id}/photo-${Date.now()}.jpg`;
-    const stored = await supabase.storage.from(BUCKET).upload(path, await shrinkImage(file, 600, "image/jpeg"), { contentType: "image/jpeg" });
+    const stored = await supabase.storage.from(BUCKET).upload(path, small, { contentType: "image/jpeg" });
     if (stored.error) { setUploading(false); return notify(f.uploadFailed(stored.error.message)); }
     const old = student.photo_path;
     const ok = await save(() => supabase.from("students").update({ photo_path: path }).eq("id", student.id), f.photoSaved);
@@ -87,7 +90,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   // student's seat in its group.
   const hasPayments = (enrollment: Enrollment) => paymentLog.some((payment) => payment.enrollment_id === enrollment.id);
   const deleteEnrollment = async (enrollment: Enrollment) => {
-    if (hasPayments(enrollment)) return notify(f.enrollHasPayments);
+    if (hasPayments(enrollment)) return notify(f.enrollHasPayments, true);
     if (blocked() || !(await ask({ title: f.enrollDeleteTitle(courseName(enrollment.course_id)), text: f.enrollDeleteText, confirmLabel: t.common.del, danger: true }))) return;
     const stillInGroup = enrollment.group_id !== null && summary.enrollments.some((other) => other.id !== enrollment.id && other.group_id === enrollment.group_id);
     await save(async () => {
@@ -95,6 +98,12 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
       if (removed.error || enrollment.group_id === null || stillInGroup) return removed;
       return supabase.from("group_students").delete().eq("group_id", enrollment.group_id).eq("student_id", student.id);
     }, f.enrollDeleted);
+  };
+  // With payments the bin cannot work: this takes its place.
+  const dropOut = async (enrollment: Enrollment) => {
+    const { balance: left } = balanceOf(enrollment.id);
+    if (blocked() || !(await ask({ title: f.dropOutTitle(courseName(enrollment.course_id)), text: f.dropOutText + (left > 0 ? f.dropOutLeft(money(left)) : ""), confirmLabel: f.dropOut, icon: "warning" }))) return;
+    await save(() => supabase.from("enrollments").update({ status: "Abandonné" }).eq("id", enrollment.id), f.statusSaved);
   };
   // The reason is asked in PaymentDeleteForm (0053).
   const deletePayment = (payment: Payment) => { if (!blocked()) setRemovePayment(payment); };
@@ -177,7 +186,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
               {STATUSES.map((status) => <option key={status} value={status}>{labelOf(t.v.status, status)}</option>)}
             </select>
             <button type="button" className="row-menu" onClick={() => setEditEnrollment(enrollment)} aria-label={f.enrollEdit} title={f.enrollEdit}><Icon name="edit" size={15} /></button>
-            {isDirector && <button type="button" className="row-menu" onClick={() => { void deleteEnrollment(enrollment); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
+            {isDirector && !hasPayments(enrollment) && <button type="button" className="row-menu" onClick={() => { void deleteEnrollment(enrollment); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
           </div>
           <div className="registration-meta">
             <span>{f.enrolledOn} <strong>{formatDate(enrollment.enrolled_on)}</strong></span>
@@ -190,6 +199,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
           <StampLine stamp={stamps[`enrollments:${enrollment.id}`]} />
           <div className="registration-actions">
             {balance > 0 && enrollment.status !== "Abandonné" && <Button variant="soft" icon="wallet" onClick={() => { setPayFor(enrollment.id); setForm("pay"); }}>{t.payments.collect}</Button>}
+            {isDirector && hasPayments(enrollment) && enrollment.status !== "Abandonné" && <Button variant="outline" icon="close" onClick={() => { void dropOut(enrollment); }}>{f.dropOut}</Button>}
           </div>
         </div>;
       })}</div>}</ShowMore> : <EmptyState title={f.emptyEnrollments} text={f.emptyEnrollmentsText} />}
@@ -198,9 +208,9 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
     <div className="drawer-section profile-section">
       {/* Its own small button, apart from the profile's main actions: the newest payment's receipt. */}
       <div className="drawer-section-head"><h4>{f.payments}</h4>{lastReceipt && <Button small variant="outline" icon="print" onClick={() => printReceipt([lastReceipt.id])}>{f.printLastReceipt}</Button>}</div>
-      {studentPayments.length ? <ShowMore items={studentPayments}>{(list) => <div className="document-list">{list.map((payment) => <div className="document-row" key={payment.id}>
+      {studentPayments.length ? <ShowMore items={studentPayments}>{(list) => <div className="document-list">{list.map((payment) => <div className="document-row payment-row" key={payment.id} onClick={(event) => { const button = (event.target as Element).closest("button"); if (!button || button.classList.contains("payment-open")) setSeen(payment.id); }}>
         <span className="document-icon"><Icon name="wallet" size={16} /></span>
-        <div><strong className={payment.status === "deleted" ? "money-deleted" : undefined}>{money(payment.amount)}</strong><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}{payment.status === "ok" ? "" : ` · ${paymentChangeNote(payment, t.payments, money)}`}</span>
+        <div><button type="button" className="payment-open" title={t.payments.seeReceipt}><strong className={payment.status === "deleted" ? "money-deleted" : undefined}>{money(payment.amount)}</strong></button><span>{formatDate(payment.paid_on)} · {labelOf(t.v.method, payment.method)} · {courseName(summary.enrollments.find((enrollment) => enrollment.id === payment.enrollment_id)!.course_id)}{payment.status === "ok" ? "" : ` · ${paymentChangeNote(payment, t.payments, money)}`}</span>
           <span>{t.payments.recordedLine(formatDateTime(payment.created_at), payment.recorded_by_name ? t.payments.receipt.who(payment.recorded_by_name, payment.recorded_by_role ? t.roles[payment.recorded_by_role] : "—") : null)}</span></div>
         <PaymentStatusBadge payment={payment} />
         {payment.proof_path && payment.status !== "deleted" && <Button small variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(f.docMissing); }}>{t.payments.viewProof}</Button>}
@@ -236,6 +246,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
     {editEnrollment && <EnrollmentEditForm enrollment={editEnrollment} onClose={() => setEditEnrollment(null)} />}
     {editPayment && <PaymentEditForm payment={editPayment} onClose={() => setEditPayment(null)} />}
     {removePayment && <PaymentDeleteForm payment={removePayment} onClose={() => setRemovePayment(null)} />}
+    {seen !== null && <PaymentPanel paymentId={seen} onClose={() => setSeen(null)} />}
     {receipt && <Receipt paymentIds={receipt} />}
     {proofFor && <ProofDialog payment={proofFor} studentId={student.id} onClose={() => setProofFor(null)} />}
     {card && <StudentCardDialog student={student} onClose={closeCard} onPickPhoto={(file) => { void uploadPhoto(file); }} busy={uploading} />}

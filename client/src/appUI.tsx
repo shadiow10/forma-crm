@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAppT } from "./appCopy";
 import { Button, COLORS, DAYS, Icon, formatDateTime } from "./ui";
@@ -113,40 +113,46 @@ export function FormModal({ title, subtitle, fields, initial, submitLabel, onClo
     if (Object.values(next).some(Boolean)) { setErrors(next); return; }
     setBusy(true);
     // Only the files of fields still shown: a proof picked before switching to cash is not sent.
-    const ok = await onSubmit(values, Object.fromEntries(visibleFields.filter((field) => field.type === "file" && files[field.key]).map((field) => [field.key, files[field.key]])));
-    setBusy(false);
+    let ok = false;
+    try { ok = await onSubmit(values, Object.fromEntries(visibleFields.filter((field) => field.type === "file" && files[field.key]).map((field) => [field.key, files[field.key]]))); }
+    finally { setBusy(false); } // whatever happens, the window is never stuck on "Saving…"
     if (ok) onClose();
   };
+  // Each label is tied to its field: read out by a screen reader, and a click on it goes to the field.
+  const formId = useId();
+  const idOf = (field: FieldDef) => `${formId}-${field.key}`;
+  const isGroup = (field: FieldDef) => field.type === "days" || field.type === "checks"; // several buttons under one label
   const input = (field: FieldDef) => {
+    const id = idOf(field);
     const value = values[field.key] ?? "";
     const invalid = Boolean(errors[field.key]) || undefined;
-    if (field.type === "date") return <DateInput value={value} onChange={(next) => set(field.key, next)} min={field.minDate} max={field.maxDate} disabled={field.disabled} invalid={invalid}
+    if (field.type === "date") return <DateInput id={id} value={value} onChange={(next) => set(field.key, next)} min={field.minDate} max={field.maxDate} disabled={field.disabled} invalid={invalid}
       label={field.label} placeholder={t.common.datePlaceholder} calendarLabel={t.common.openCalendar} />;
-    if (field.type === "select") return <select className="field" aria-invalid={invalid} disabled={field.disabled} value={value} onChange={(event) => set(field.key, event.target.value)}>{(field.options ?? []).map((option) => <option key={optionValue(option)} value={optionValue(option)}>{optionLabel(option)}</option>)}</select>;
+    if (field.type === "select") return <select id={id} className="field" aria-invalid={invalid} disabled={field.disabled} value={value} onChange={(event) => set(field.key, event.target.value)}>{(field.options ?? []).map((option) => <option key={optionValue(option)} value={optionValue(option)}>{optionLabel(option)}</option>)}</select>;
     if (field.type === "file") return <label className="field file-field">
-      <input type="file" accept={FILE_TYPES.join(",")} onChange={(event) => { const file = event.target.files?.[0]; setFiles((prev) => { const next = { ...prev }; if (file) next[field.key] = file; else delete next[field.key]; return next; }); setErrors((prev) => ({ ...prev, [field.key]: "" })); }} />
+      <input id={id} type="file" accept={FILE_TYPES.join(",")} onChange={(event) => { const file = event.target.files?.[0]; setFiles((prev) => { const next = { ...prev }; if (file) next[field.key] = file; else delete next[field.key]; return next; }); setErrors((prev) => ({ ...prev, [field.key]: "" })); }} />
       <Icon name="upload" size={16} /><span>{files[field.key]?.name ?? field.placeholder ?? t.common.chooseFile}</span>
     </label>;
-    if (field.type === "textarea") return <textarea className="field textarea" aria-invalid={invalid} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
+    if (field.type === "textarea") return <textarea id={id} className="field textarea" aria-invalid={invalid} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
     if (field.type === "days") {
       const selected = value ? value.split(",") : [];
       const toggle = (day: string) => set(field.key, DAYS.filter((d) => (d === day ? !selected.includes(d) : selected.includes(d))).join(","));
-      return <div className="days-picker">{DAYS.map((day) => <button type="button" key={day} className={selected.includes(day) ? "active" : ""} aria-pressed={selected.includes(day)} onClick={() => toggle(day)}>{t.v.day[day]}</button>)}</div>;
+      return <div className="days-picker" role="group" aria-labelledby={`${id}-label`}>{DAYS.map((day) => <button type="button" key={day} className={selected.includes(day) ? "active" : ""} aria-pressed={selected.includes(day)} onClick={() => toggle(day)}>{t.v.day[day]}</button>)}</div>;
     }
     if (field.type === "checks") {
       const selected = value ? value.split(",") : [];
       const toggle = (item: string) => set(field.key, selected.includes(item) ? selected.filter((other) => other !== item).join(",") : [...selected, item].join(","));
-      return <div className="check-list">{(field.options ?? []).map((option) => <label key={optionValue(option)}>
+      return <div className="check-list" role="group" aria-labelledby={`${id}-label`}>{(field.options ?? []).map((option) => <label key={optionValue(option)}>
         <input type="checkbox" checked={selected.includes(optionValue(option))} onChange={() => toggle(optionValue(option))} />{optionLabel(option)}
       </label>)}</div>;
     }
-    return <input className="field" aria-invalid={invalid} disabled={field.disabled} type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} step={field.type === "number" ? 1 : undefined}
+    return <input id={id} className="field" aria-invalid={invalid} disabled={field.disabled} type={field.type ?? "text"} min={field.type === "number" ? field.min ?? 0 : undefined} step={field.type === "number" ? 1 : undefined}
       autoComplete={field.type === "tel" ? "tel" : field.type === "email" ? "email" : undefined} value={value} onChange={(event) => set(field.key, event.target.value)} placeholder={field.placeholder} />;
   };
   return <div className="drawer-layer"><div className="form-modal" role="dialog" aria-label={title}>
     <div className="form-modal-head"><div><span className="eyebrow">{subtitle || t.common.form}</span><h2>{title}</h2></div><button className="close-button" onClick={requestClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
     <div className="form-modal-body"><div className="form-modal-grid">{visibleFields.map((field) => <div className={`form-field ${field.full ? "full" : ""}`} key={field.key}>
-      <label>{field.label}{field.required && " *"}</label>
+      <label id={`${idOf(field)}-label`} htmlFor={isGroup(field) ? undefined : idOf(field)}>{field.label}{field.required && " *"}</label>
       {input(field)}
       {field.hint && <span className="field-hint">{field.hint}</span>}
       {errors[field.key] && <span className="field-error">{errors[field.key]}</span>}

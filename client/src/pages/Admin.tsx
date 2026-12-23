@@ -70,7 +70,8 @@ export function Certificates() {
       <p className="formal-copy">{c.copy}</p>
       <h3>{course?.name ?? c.coursePlaceholder}</h3>
       <div className="document-stats">
-        <div><span>{c.duration}</span><strong>{course ? t.v.months(Number(course.duration.split(" ")[0]) || 0) : "—"}</strong></div>
+        {/* A monthly course has no fixed length: nothing rather than "0 months". */}
+        {course?.billing !== "monthly" && <div><span>{c.duration}</span><strong>{course ? t.v.months(Number(course.duration.split(" ")[0]) || 0) : "—"}</strong></div>}
         <div><span>{c.attendance}</span><strong>{rate === null ? "—" : `${rate}%`}</strong></div>
       </div>
       <div className="document-bottom">
@@ -141,8 +142,10 @@ function SchoolSettings() {
     if (!file || blocked()) return;
     if (!["image/png", "image/jpeg"].includes(file.type)) return notify(s.logoBad);
     setUploading(true);
+    const small = await shrinkImage(file, 400, "image/png").catch(() => null); // null: the image is damaged
+    if (!small) { setUploading(false); return notify(s.logoBad); }
     const path = `${school.id}/0/logo-${Date.now()}.png`;
-    const stored = await supabase.storage.from(BUCKET).upload(path, await shrinkImage(file, 400, "image/png"), { contentType: "image/png" });
+    const stored = await supabase.storage.from(BUCKET).upload(path, small, { contentType: "image/png" });
     if (stored.error) { setUploading(false); return notify(s.logoBad); }
     const old = school.logo_path;
     const ok = await save(() => supabase.from("schools").update({ logo_path: path }).eq("id", school.id), s.logoSaved);
