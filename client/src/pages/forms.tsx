@@ -43,32 +43,36 @@ export const levelOptions = (none: string) => [{ value: "", label: none }, ...LE
 export function StudentForm({ student, onClose, onSaved }: { student?: Student; onClose: () => void; onSaved?: (id: number) => void }) {
   const t = useAppT();
   const f = t.student;
-  const { school, save, isSoutien } = useData();
+  const { school, save, isSoutien, members, students, me } = useData();
+  // Who follows the student: the team, as far as this person may see it, and the names already in use.
+  const team = [...new Set([...members.map((member) => member.full_name || member.email), me.full_name, ...students.map((item) => item.staff), student?.staff].filter((name): name is string => Boolean(name)))].sort();
   return <FormModal
     title={student ? f.formEdit : f.formNew} subtitle={f.formSubject} submitLabel={student ? t.common.save : f.submitNew} onClose={onClose}
     initial={{
       // Saved before names were split: the old full name goes in "Nom", to be divided by hand.
       last_name: student?.last_name ?? (student?.first_name ? "" : student?.full_name ?? ""), first_name: student?.first_name ?? "", phone: student?.phone ?? "", email: student?.email ?? "", dob: student?.dob ?? "",
-      level: student?.level ?? "", filiere: student?.filiere ?? "", parent_name: student?.parent_name ?? "", parent_phone: student?.parent_phone ?? "",
+      level: student?.level ?? "", filiere: student?.filiere ?? "", parent_name: student?.parent_name ?? "", parent_phone: student?.parent_phone ?? "", staff: student?.staff ?? "",
     }}
     fields={(values) => [
       { key: "last_name", label: f.fLast, required: true, name: true, placeholder: f.fLastPlaceholder },
       { key: "first_name", label: f.fFirst, required: true, name: true, placeholder: f.fFirstPlaceholder },
       { key: "phone", label: t.common.phone, type: "tel", required: true, placeholder: f.fPhonePlaceholder },
+      { key: "parent_phone", label: t.track.emergencyPhone, type: "tel", placeholder: f.fPhonePlaceholder },
+      { key: "parent_name", label: t.track.emergencyName, name: true },
       ...(isSoutien ? [
-        { key: "parent_phone", label: t.so.fParentPhone, type: "tel" as const, placeholder: f.fPhonePlaceholder },
-        { key: "parent_name", label: t.so.fParentName, name: true },
         { key: "level", label: t.so.fLevel, type: "select" as const, options: levelOptions("—") },
         ...(values.level.endsWith("AS") ? [{ key: "filiere", label: t.so.fFiliere, type: "select" as const, options: [{ value: "", label: "—" }, ...FILIERES] }] : []),
       ] : []),
       { key: "email", label: t.common.email, type: "email", placeholder: f.fEmailPlaceholder },
       { key: "dob", label: f.fDob, type: "date", minDate: "1900-01-01", maxDate: todayISO() },
+      { key: "staff", label: t.track.staff, type: "select", options: [{ value: "", label: t.track.staffNone }, ...team.map((name) => ({ value: name, label: name }))] },
     ]}
     onSubmit={async (values) => {
       const row = {
         // full_name stays what the app searches and sorts on: "NOM Prénom", as on an Algerian card.
         last_name: values.last_name.trim(), first_name: values.first_name.trim(), full_name: `${values.last_name.trim()} ${values.first_name.trim()}`, phone: values.phone.trim(), email: text(values.email), dob: values.dob || null,
-        ...(isSoutien ? { level: values.level || null, filiere: values.level.endsWith("AS") ? values.filiere || null : null, parent_name: text(values.parent_name), parent_phone: text(values.parent_phone) } : {}),
+        parent_name: text(values.parent_name), parent_phone: text(values.parent_phone), staff: values.staff || null,
+        ...(isSoutien ? { level: values.level || null, filiere: values.level.endsWith("AS") ? values.filiere || null : null } : {}),
       };
       let id = student?.id;
       const ok = await save(async () => {
@@ -496,6 +500,46 @@ export function PaymentEditForm({ payment, onClose }: { payment: Payment; onClos
       method: needsProof(values.method) && !payment.proof_path ? p.correctProofFirst : "",
     })}
     onSubmit={(values) => save(() => supabase.from("payments").update({ amount: Number(values.amount), paid_on: values.paid_on, method: values.method, change_reason: values.reason.trim(), ...(features.payments ? { months_ahead: canAhead ? Number(values.ahead) || 0 : 0 } : {}) }).eq("id", payment.id), p.edited)}
+  />;
+}
+
+// Other running or finished enrolments of the same student that owe at least this payment.
+export function useMoveTargets(payment: Payment | undefined) {
+  const { enrollments, balanceOf } = useData();
+  const from = enrollments.find((item) => item.id === payment?.enrollment_id);
+  return !payment || !from ? [] : enrollments.filter((item) => item.student_id === from.student_id && item.id !== from.id && item.status !== "Abandonné" && balanceOf(item.id).balance >= payment.amount);
+}
+
+// A payment recorded on the wrong course (director): moved to another enrolment of the same student.
+// The history keeps no old enrolment, so the reason starts with where the payment came from.
+export function PaymentMoveForm({ payment, onClose }: { payment: Payment; onClose: () => void }) {
+  const t = useAppT();
+  const p = t.payments;
+  const m = t.track;
+  const { enrollments, courses, balanceOf, money, save, features } = useData();
+  const targets = useMoveTargets(payment);
+  const nameOf = (id: number) => courses.find((course) => course.id === enrollments.find((item) => item.id === id)?.course_id)?.name ?? "?";
+  const from = enrollments.find((item) => item.id === payment.enrollment_id);
+  const leftBehind = Math.max(0, (from?.total ?? 0) - (balanceOf(payment.enrollment_id).paid - payment.amount));
+  return <FormModal
+    title={m.moveTitle(money(payment.amount))} subtitle={p.formSubject} submitLabel={m.move} onClose={onClose}
+    initial={{ enrollment: String(targets[0]?.id ?? ""), reason: "" }}
+    fields={[
+      { key: "enrollment", label: m.moveTo, type: "select", required: true, full: true, hint: m.moveHint(nameOf(payment.enrollment_id), money(leftBehind)),
+        options: targets.map((item) => ({ value: String(item.id), label: `${nameOf(item.id)} · ${t.student.left} ${money(balanceOf(item.id).balance)}` })) },
+      reasonField(p),
+    ]}
+    validate={(values) => ({ reason: reasonError(values.reason, p) })}
+    onSubmit={(values) => {
+      const target = targets.find((item) => item.id === Number(values.enrollment))!;
+      const { paid, monthsPaid } = balanceOf(target.id);
+      const fee = target.monthly_fee;
+      const settled = fee && monthsPaid !== null ? monthsPaid * fee + (paid % fee) : paid;
+      return save(() => supabase.from("payments").update({
+        enrollment_id: target.id, month_no: fee ? monthsCovered(settled, payment.amount, fee)[0] : null,
+        change_reason: `${m.moveNote(nameOf(payment.enrollment_id))}${values.reason.trim()}`.slice(0, 300), ...(features.payments ? { months_ahead: 0 } : {}),
+      }).eq("id", payment.id), m.moved);
+    }}
   />;
 }
 

@@ -21,7 +21,7 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   const t = useAppT();
   const a = t.attendance;
   const LABELS = a.labels as Record<AttendanceStatus, string>;
-  const { groups, school, attendanceRate, notify, reload, blocked, studentById, enrollments } = useData();
+  const { groups, school, attendanceRate, notify, reload, blocked, studentById, enrollments, canEdit, ask } = useData();
   const [scanning, setScanning] = useState(false);
   const usable = groups.filter((group) => group.status !== "Annulé");
   const [groupId, setGroupId] = useState<number | undefined>(initialGroupId ?? usable[0]?.id);
@@ -62,6 +62,21 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
     }
     void reload(); // refresh attendance rates
     return true;
+  };
+
+  // A mark set by mistake (the office; the database refuses a teacher). A session is "held" as long as
+  // one mark is left, so the last one is asked about first.
+  const erase = async (studentId: number) => {
+    if (!groupId || blocked()) return;
+    if (Object.keys(marks).length === 1 && !(await ask({ title: t.track.eraseLastTitle, text: t.track.eraseLastText, confirmLabel: t.track.erase, danger: true }))) return;
+    const old = marks[studentId];
+    setMarks((prev) => { const next = { ...prev }; delete next[studentId]; return next; });
+    const { error } = await supabase.from("attendance").delete().eq("group_id", groupId).eq("student_id", studentId).eq("session_date", date);
+    if (error) {
+      setMarks((prev) => (prev[studentId] ? prev : { ...prev, [studentId]: old }));
+      return notify(friendlyError(error, t.errors), true);
+    }
+    void reload();
   };
 
   // A scanned card: present up to LATE_AFTER minutes after the start, late after that. A student
@@ -151,7 +166,8 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
           <div className="roll-choices" role="group" aria-label={student.full_name}>{(Object.keys(LABELS) as AttendanceStatus[]).map((status) => <button type="button" key={status}
             className={`roll-choice ${CLASSES[status]} ${marks[student.id] === status ? "selected" : ""}`} aria-pressed={marks[student.id] === status}
             aria-label={`${student.full_name} : ${LABELS[status]}`} disabled={saving === "all"}
-            onClick={() => mark([student.id], status)}><span className="roll-symbol" aria-hidden="true">{SYMBOLS[status]}</span>{LABELS[status]}</button>)}</div>
+            onClick={() => mark([student.id], status)}><span className="roll-symbol" aria-hidden="true">{SYMBOLS[status]}</span>{LABELS[status]}</button>)}
+            {canEdit && marks[student.id] && <button type="button" className="text-button roll-erase" disabled={saving !== null} aria-label={t.track.eraseMark(student.full_name)} onClick={() => { void erase(student.id); }}>{t.track.erase}</button>}</div>
         </div>;
       })}</div> : <EmptyState title={a.emptyRoster} text={a.emptyRosterText} />}
     </Panel>

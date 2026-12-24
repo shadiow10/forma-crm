@@ -537,6 +537,11 @@ const fr = {
   },
   // Sessions left, paying ahead, refunds, price changes (tasks 7, 8, 12, 13).
   track: {
+    erase: "Effacer", eraseMark: (name: string) => `Effacer la marque de ${name}`, eraseLastTitle: "Effacer la dernière marque de cette séance ?", eraseLastText: "Sans aucune marque, la séance ne compte plus comme tenue : ni dans la paie de l'enseignant, ni dans les mois dus.",
+    emergencyPhone: "Téléphone d'urgence (parent)", emergencyName: "Nom du parent", staff: "Responsable du suivi", staffNone: "Personne",
+    docEdit: "Modifier le document", docName: "Nom du fichier", docEdited: "Document modifié.",
+    move: "Déplacer", moveTitle: (amount: string) => `Déplacer le paiement de ${amount}`, moveTo: "Vers l'inscription", moveHint: (from: string, left: string) => `Quitte « ${from} », où il restera ${left} à payer.`, moveNote: (from: string) => `Déplacé depuis « ${from} » : `, moved: "Paiement déplacé.",
+    moveNone: "Aucune autre inscription de cet étudiant n'a assez à payer pour recevoir ce paiement.",
     sessions: "Séances", held: (held: number, planned: number) => `${held} sur ${planned} tenues · ${planned - held} restante${planned - held > 1 ? "s" : ""}`,
     paidUpTo: (n: number) => `payé jusqu'au mois ${n}`, sessionsLeft: (n: number) => `${n} restante${n > 1 ? "s" : ""}`, sessionsOwed: (n: number) => `${n} à payer`,
     ahead: "Payer des mois à l'avance", aheadHint: "Vide : seulement ce qui est dû.", aheadSoon: "Un mois à l'avance au plus pour une modification.",
@@ -1104,6 +1109,11 @@ students: "Students", discountsTitle: "Discounts", discountsHint: "You set the d
     dashAllPaidText: "No current month is waiting for payment.",
   },
   track: {
+    erase: "Clear", eraseMark: (name: string) => `Clear ${name}'s mark`, eraseLastTitle: "Clear the last mark of this session?", eraseLastText: "With no mark left, the session no longer counts as held: neither in the teacher's pay nor in the months owed.",
+    emergencyPhone: "Emergency phone (parent)", emergencyName: "Parent's name", staff: "Followed by", staffNone: "Nobody",
+    docEdit: "Edit the document", docName: "File name", docEdited: "Document updated.",
+    move: "Move", moveTitle: (amount: string) => `Move the ${amount} payment`, moveTo: "To the enrolment", moveHint: (from: string, left: string) => `Leaves “${from}”, which will have ${left} left to pay.`, moveNote: (from: string) => `Moved from “${from}”: `, moved: "Payment moved.",
+    moveNone: "No other enrolment of this student owes enough to take this payment.",
     sessions: "Sessions", held: (held: number, planned: number) => `${held} of ${planned} held · ${planned - held} left`,
     paidUpTo: (n: number) => `paid up to month ${n}`, sessionsLeft: (n: number) => `${n} left`, sessionsOwed: (n: number) => `${n} to pay`,
     ahead: "Pay months ahead", aheadHint: "Empty: only what is owed.", aheadSoon: "One month ahead at most for an edit.",
@@ -1669,6 +1679,11 @@ students: "الطلبة", discountsTitle: "التخفيضات", discountsHint: "
     dashAllPaidText: "لا يوجد شهر جارٍ ينتظر الدفع.",
   },
   track: {
+    erase: "مسح", eraseMark: (name: string) => `مسح علامة ${name}`, eraseLastTitle: "مسح آخر علامة في هذه الحصة؟", eraseLastText: "بدون أي علامة لا تُحسب الحصة منجزة: لا في أجر الأستاذ ولا في الأشهر المستحقة.",
+    emergencyPhone: "هاتف الطوارئ (الولي)", emergencyName: "اسم الولي", staff: "المكلّف بالمتابعة", staffNone: "لا أحد",
+    docEdit: "تعديل الوثيقة", docName: "اسم الملف", docEdited: "تم تعديل الوثيقة.",
+    move: "نقل", moveTitle: (amount: string) => `نقل دفعة ${amount}`, moveTo: "إلى التسجيل", moveHint: (from: string, left: string) => `تغادر « ${from} »، وسيبقى فيه ${left} للدفع.`, moveNote: (from: string) => `نُقلت من « ${from} »: `, moved: "تم نقل الدفعة.",
+    moveNone: "لا يوجد تسجيل آخر لهذا الطالب عليه مبلغ كافٍ لاستقبال هذه الدفعة.",
     sessions: "الحصص", held: (held: number, planned: number) => `أُنجزت ${held} من ${planned} · بقيت ${planned - held}`,
     paidUpTo: (n: number) => `مدفوع إلى غاية الشهر ${n}`, sessionsLeft: (n: number) => `بقيت ${n}`, sessionsOwed: (n: number) => `${n} للدفع`,
     ahead: "دفع أشهر مسبقاً", aheadHint: "فارغ: المبلغ المستحق فقط.", aheadSoon: "شهر واحد مسبقاً على الأكثر عند التعديل.",

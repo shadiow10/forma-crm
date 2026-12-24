@@ -8,7 +8,7 @@ import type { Enrollment, Payment } from "../lib/queries";
 import { matches } from "../lib/search";
 import { decimal, Badge, Button, COLORS, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, formatDateTime, todayISO } from "../ui";
 import { payRate } from "./Catalog";
-import { METHODS, MultiPaymentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, ProofDialog, RefundForm, refundedOf } from "./forms";
+import { METHODS, MultiPaymentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, PaymentMoveForm, ProofDialog, RefundForm, refundedOf, useMoveTargets } from "./forms";
 import { openFile } from "../lib/files";
 import { loadMarks, useSessionCount, useSessionText } from "./Sessions";
 
@@ -214,7 +214,7 @@ export function PaymentPanel({ paymentId, onClose, openStudent }: { paymentId: n
   const p = t.payments;
   const r = p.receipt;
   const { paymentLog, enrollments, studentById, courses, groupById, members, balanceOf, school, money, isDirector, notify, features } = useData();
-  const [form, setForm] = useState<"edit" | "delete" | "refund" | null>(null);
+  const [form, setForm] = useState<"edit" | "delete" | "refund" | "move" | null>(null);
   const m = t.track;
   const [printing, setPrinting] = usePrintReceipt();
   useEffect(() => {
@@ -224,6 +224,7 @@ export function PaymentPanel({ paymentId, onClose, openStudent }: { paymentId: n
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
   const payment = paymentLog.find((item) => item.id === paymentId);
+  const targets = useMoveTargets(payment);
   const enrollment = enrollments.find((item) => item.id === payment?.enrollment_id);
   const sessionsOf = useSessionCount(enrollment ? [enrollment] : []);
   const sessionText = useSessionText();
@@ -280,12 +281,14 @@ export function PaymentPanel({ paymentId, onClose, openStudent }: { paymentId: n
         {!deleted && <Button icon="print" onClick={() => setPrinting([payment.id])}>{p.printReceipt}</Button>}
         {!deleted && payment.proof_path && <Button variant="outline" icon="file" onClick={async () => { if (!(await openFile(payment.proof_path!))) notify(t.student.docMissing, true); }}>{p.viewProof}</Button>}
         {!deleted && !refund && isDirector && features.payments && refunded < payment.amount && <Button variant="outline" icon="wallet" onClick={() => setForm("refund")}>{m.refund}</Button>}
+        {!deleted && !refund && isDirector && !refunded && targets.length > 0 && <Button variant="outline" icon="arrow" onClick={() => setForm("move")}>{m.move}</Button>}
         {!deleted && !refund && isDirector && <Button variant="outline" icon="edit" onClick={() => setForm("edit")}>{p.editPayment}</Button>}
         {!deleted && isDirector && <Button variant="danger" icon="trash" onClick={() => refunded > 0 ? notify(m.deleteBlocked, true) : setForm("delete")}>{p.deletePayment}</Button>}
         <Button variant="outline" onClick={onClose}>{t.common.close}</Button>
       </div>
     </Drawer>
     {form === "edit" && <PaymentEditForm payment={payment} onClose={() => setForm(null)} />}
+    {form === "move" && <PaymentMoveForm payment={payment} onClose={() => setForm(null)} />}
     {form === "refund" && <RefundForm payment={payment} onClose={() => setForm(null)} />}
     {form === "delete" && <PaymentDeleteForm payment={payment} onClose={() => setForm(null)} />}
     {printing && <Receipt paymentIds={printing} />}

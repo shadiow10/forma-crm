@@ -15,7 +15,7 @@ export type TeacherDocument = { id: number; teacher_id: number; kind: "cv" | "di
 export type Group = { id: number; name: string; course_id: number | null; teacher_id: number | null; room: string | null; days: string[]; start_time: string | null; end_time: string | null; capacity: number; status: "Ouvert" | "Complet" | "Annulé"; color: string; level: string | null; starts_on: string | null; ends_on: string | null };
 // A group meets on a date when it falls on one of its days and between its first and last class (0039).
 export const groupRunsOn = (group: Group, isoDate: string) => (!group.starts_on || isoDate >= group.starts_on) && (!group.ends_on || isoDate <= group.ends_on);
-export type Student = { id: number; full_name: string; phone: string; email: string | null; dob: string | null; created_at: string; level: string | null; filiere: string | null; parent_name: string | null; parent_phone: string | null; last_name: string | null; first_name: string | null; photo_path: string | null; archived_at?: string | null; archived_by_name?: string | null };
+export type Student = { id: number; full_name: string; phone: string; email: string | null; dob: string | null; created_at: string; level: string | null; filiere: string | null; staff?: string | null; parent_name: string | null; parent_phone: string | null; last_name: string | null; first_name: string | null; photo_path: string | null; archived_at?: string | null; archived_by_name?: string | null };
 // archived_at: set by the director's « Archiver » (0044); an archived student keeps their payments and receipts.
 export type GroupStudent = { group_id: number; student_id: number };
 export type Enrollment = { id: number; student_id: number; course_id: number; group_id: number | null; enrolled_on: string; status: EnrollmentStatus; total: number; notes: string | null; monthly_fee: number | null; ends_on: string | null; discount_id: number | null };
@@ -126,7 +126,7 @@ export async function loadSchoolData(client: SupabaseClient, schoolId: number): 
     fetchAll<Omit<Teacher, "hourly_rate" | "monthly_salary" | "pay_mode" | "per_student_rate" | "revenue_share">>(from("teachers", "id, full_name, subject, phone, email, contract, color"), ["full_name", "id"]),
     fetchAll<{ teacher_id: number; hourly_rate: number; monthly_salary: number | null; pay_mode: PayMode; per_student_rate: number | null; revenue_share: number | null }>(from("teacher_pay", "teacher_id, hourly_rate, monthly_salary, pay_mode, per_student_rate, revenue_share"), ["teacher_id"]),
     fetchAll<Group>(from("groups", "id, name, course_id, teacher_id, room, days, start_time, end_time, capacity, status, color, level, starts_on, ends_on"), ["name", "id"]),
-    fetchAll<Student>(from("students", "id, full_name, phone, email, dob, created_at, level, filiere, parent_name, parent_phone, last_name, first_name, photo_path"), ["full_name", "id"]),
+    fetchAll<Student>(from("students", "id, full_name, phone, email, dob, created_at, level, filiere, parent_name, parent_phone, last_name, first_name, photo_path, staff"), ["full_name", "id"]),
     fetchAll<GroupStudent>(from("group_students", "group_id, student_id"), ["group_id", "student_id"]),
     fetchAll<Enrollment>(from("enrollments", "id, student_id, course_id, group_id, enrolled_on, status, total, notes, monthly_fee, ends_on, discount_id"), ["enrolled_on", "id"]),
     fetchAll<Balance>(from("enrollment_balances", "enrollment_id, total, paid, balance, months_due"), ["enrollment_id"]),

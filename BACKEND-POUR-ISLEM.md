@@ -1,11 +1,12 @@
 # Pour Islem : ce qui a changé dans ma branche et le backend à faire
 
-Branche `redesign-yanis`, comparée à `main`, le 23 décembre 2026.
+Branche `redesign-yanis`, comparée à `main`, mise à jour le 24 décembre 2026.
 
 **En bref**
 - Je n'ai touché **qu'au frontend** : aucune migration, aucune fonction, aucun workflow. La dernière migration reste `0055_date_limits.sql`.
 - Les écrans des tâches 7, 8, 9, 12, 13 et 16 sont prêts. Ils marchent avec la base actuelle, et les parties qui ont besoin de toi **s'activent toutes seules** quand tes colonnes et tes fonctions existent.
 - Pour ça, il faut **exactement les noms de la partie 2**. Si tu préfères d'autres noms, dis-le-moi avant.
+- **Nouveau le 24 décembre :** l'espace équipe Classtra (`/equipe`). L'écran est prêt, et la **partie 6** dit ce qu'il faut côté base. La page reste fermée d'ici là.
 - Tout ce qui est décrit ici est sur GitHub, dans `redesign-yanis`.
 
 ---
@@ -43,6 +44,19 @@ Branche `redesign-yanis`, comparée à `main`, le 23 décembre 2026.
 | LO-04, LO-10 | Réclamations au-delà de 1 000 lignes ; cache vidé à chaque fin de session |
 
 Fichiers à regarder : `lib/finance.ts`, `lib/queries.ts` (`Features`), `data.tsx`, `pages/forms.tsx`, `pages/Payments.tsx`, `pages/Sessions.tsx` (nouveau), `appUI.tsx` (`useDialog`).
+
+### 1.4 Cinq écrans pour du backend qui existait déjà (rien à faire pour toi)
+
+| Écran | Ce qu'il utilise |
+|---|---|
+| Présences : « Effacer » une marque (directeur, secrétaire) | `delete` sur `attendance` |
+| Fiche élève : téléphone d'urgence, nom du parent, responsable du suivi | `parent_phone`, `parent_name`, `staff` |
+| Documents d'un enseignant : changer le nom ou le type | `update (kind, name)` sur `teacher_documents` |
+| Documents d'un élève : ajouter, voir, valider, supprimer | `student_documents` |
+| Paiement : « Déplacer » vers une autre inscription du même élève (directeur) | `payments.enrollment_id`, avec l'ancienne formation écrite dans `change_reason` |
+
+### 1.5 Espace équipe Classtra
+- Nouvelle page `/equipe` : `pages/Team.tsx`, `pages/teamCopy.ts` et la route dans `main.tsx`. Voir la partie 6.
 
 > Les montants de paie affichés changent aussi pour les **mois passés** (tâches 14 et 15).
 
@@ -181,6 +195,7 @@ change_course_terms(p_course_id, p_price, p_sessions, p_from, p_dry)
 3. Migration des mois dus : A, E, F et ME-07 (active `features.months`).
 4. Migration des doublons : D, une fois les anciens réglés.
 5. G, puis la priorité 4.
+6. L'espace équipe (partie 6) est indépendant : il peut se faire avant ou après.
 
 Avant d'appliquer en ligne : `npx supabase migration list` pour vérifier que `0055` y est, puis les tests `supabase/tests/rls.test.mjs` et `old_rows.test.mjs`.
 
@@ -195,3 +210,78 @@ Cas à ajouter aux tests :
 ## 5. Ce qui est testé et ce qui ne l'est pas
 - **Testé :** types, calculs (`finance.check.mjs`, `sheet.check.mjs`), build, et les écrans avec des données d'essai, avec et sans les nouvelles colonnes **simulées**.
 - **Pas testé :** la vraie base, un compte secrétaire ou enseignant, et tes vraies fonctions. Il faudra essayer ensemble après ta migration.
+
+---
+
+## 6. Espace équipe Classtra (`/equipe`)
+
+**But :** ne plus gérer les commandes, les packs, les demandes et les abonnements à la main dans Supabase.
+
+La page appelle d'abord `is_classtra_team()`. Si la fonction n'existe pas ou renvoie `false`, elle affiche « Page réservée à l'équipe Classtra » et ne demande rien d'autre. Cacher la page ne protège rien : **c'est chaque fonction qui doit vérifier l'accès.**
+
+### 6.1 Qui est dans l'équipe
+- Une table dans le schéma `private`, par exemple `private.classtra_team (user_id uuid primary key references auth.users on delete cascade, added_at timestamptz)`.
+- Aucun droit pour `anon` ni `authenticated`. On ajoute quelqu'un seulement en SQL dans Supabase, jamais depuis l'application.
+- Ne pas ajouter de rôle à `school_members` : ce rôle est lié à une seule école.
+- Un membre de l'équipe n'a pas besoin d'avoir une école.
+
+### 6.2 Les fonctions attendues (noms et paramètres exacts)
+
+```
+is_classtra_team()                                        -> boolean
+team_overview()                                           -> jsonb (voir 6.3)
+team_set_order_status(p_order_id, p_status)               -> void
+team_set_order_notes(p_order_id, p_notes)                 -> void
+team_set_pack_status(p_pack_id, p_status, p_students)     -> void
+team_set_request_status(p_request_id, p_status)           -> void
+team_cancel_deletion(p_school_id)                         -> void
+team_extend_school(p_school_id, p_billing)                -> date (nouveau paid_until)
+```
+
+Mets-les toutes dans **la même migration** : dès que `is_classtra_team()` renvoie `true`, la page appelle les autres.
+
+Pour toutes :
+- `security definer set search_path = ''`, puis `revoke execute … from public, anon` et `grant execute … to authenticated` ;
+- première ligne : si l'appelant n'est pas dans l'équipe, erreur `42501`. Seule exception, `is_classtra_team()`, qui renvoie `false` ;
+- `select … for update` sur la ligne avant de changer un statut, pour que deux clics ne comptent pas deux fois ;
+- garder une trace : qui, quelle action, sur quoi, quand.
+
+### 6.3 Ce que renvoie `team_overview()`
+
+Un seul objet, avec quatre listes. Une liste vide doit être `[]`, pas `null`. Les plus récentes d'abord ; pour les écoles, la fin d'abonnement la plus proche d'abord. Sans les écoles de démonstration.
+
+| Liste | Champs |
+|---|---|
+| `orders` | `id, created_at, school_name, school_type, wilaya, director_name, email, phone, billing, extra_students, extra_on_quote, status, notes, school_id, renews_school_id` |
+| `packs` | `id, created_at, school_id, pack, on_quote, status` |
+| `requests` | `id, created_at, school_id, kind, status, note` |
+| `schools` | `id, name, billing, paid_until, delete_after, student_limit, students, director_name, email, phone` |
+
+- `students` : nombre d'élèves compté comme dans `enforce_student_limit`.
+- `director_name`, `email`, `phone` : comme dans `renewals.sql` (premier directeur, téléphone de la dernière commande).
+- Ne pas renvoyer `ip_hash` ni `user_id`, ni aucune donnée d'élève.
+
+### 6.4 Règles de chaque action
+
+| Fonction | Règle |
+|---|---|
+| `team_set_order_status` | De `nouveau` ou `contacté` vers `contacté`, `payé` ou `annulé`. Une commande déjà `payé` ou `annulé` ne change plus. `payé` doit déclencher l'ouverture ou le renouvellement comme aujourd'hui (`0026`, `order-approved`) : changer le statut suffit, ne pas refaire l'ouverture |
+| `team_set_order_notes` | Remplace `notes` ; `null` efface |
+| `team_set_pack_status` | De `nouveau` vers `payé` ou `annulé`. Pack de 500 ou 1 000 : `p_students` est `null`, et `grow_student_limit` augmente déjà la limite. Pack sur devis (`pack` est `null`) : `p_students` est obligatoire et s'ajoute à `student_limit` dans la même transaction |
+| `team_set_request_status` | De `nouveau` vers `fait` ou `annulé`. Le déclencheur `handle_school_request` programme déjà la suppression |
+| `team_cancel_deletion` | Vide `delete_after` et `delete_requested_by`. À faire avec RI-08 : refuser si la purge a commencé |
+| `team_extend_school` | `p_billing` vaut `monthly`, `semester` ou `yearly`. Même calcul que `approve_order` : à partir de `paid_until`, ou d'aujourd'hui (`private.today()`) si c'est passé. Mettre aussi `billing`, sinon une école en essai garde seulement 3 jours de grâce |
+
+**À vérifier :** `grow_student_limit` fait `coalesce(student_limit, 500) + pack`. Une école **sans limite** (`null`) se retrouverait donc limitée après l'achat d'un pack.
+
+### 6.5 Tests à ajouter
+- un directeur, une secrétaire, un enseignant et un visiteur : `is_classtra_team()` ne renvoie jamais `true`, et toutes les autres fonctions sont refusées ;
+- aucun compte ne peut s'ajouter à l'équipe ni lire la liste de ses membres ;
+- commande marquée `payé` deux fois : une seule école ouverte, un seul mois ajouté ;
+- pack sur devis sans `p_students` : refusé ;
+- fermeture, puis annulation : l'école peut de nouveau écrire.
+
+### 6.6 État
+- **Testé :** la page avec ces fonctions **simulées**, sur ordinateur et sur téléphone en arabe, et le refus quand les fonctions n'existent pas.
+- **Pas testé :** la vraie base, l'ouverture réelle d'une école et l'email envoyé.
+- **Conseillé :** mot de passe fort et double authentification pour les comptes de l'équipe, car ils voient les coordonnées de toutes les écoles.

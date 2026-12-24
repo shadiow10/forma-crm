@@ -12221,3 +12221,13 @@ select.field:disabled { appearance: none; -webkit-appearance: none; background-i
   :root:root .app-shell .drawer .payment-row { flex-wrap: wrap; }
   :root:root .app-shell .drawer .payment-row > div:first-of-type { flex: 1 1 60%; }
 }
+
+/* Attendance: clearing a mark set by mistake, after the four choices. */
+:root:root .app-shell .roll-erase { padding: 6px 8px; }
+
+/* The Classtra team's page (/equipe): no side menu, one centred column. */
+:root:root .app-shell.team-shell { display: block; min-height: 100vh; }
+:root:root .app-shell.team-shell .team-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; height: auto; padding: 12px 24px; }
+:root:root .app-shell.team-shell .brand { padding: 0; margin: 0; border: 0; }
+:root:root .app-shell.team-shell .content-wrap { max-width: 1160px; margin: 0 auto; }
+@media (max-width: 640px) { :root:root .app-shell.team-shell .team-bar { padding: 10px 16px; } }

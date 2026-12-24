@@ -10,6 +10,7 @@ import { Badge, Button, EmptyState, Icon, formatDate, formatDateTime, initials, 
 import { EnrollmentEditForm, EnrollmentForm, PaymentDeleteForm, PaymentEditForm, PaymentForm, ProofDialog, StudentForm, refundedOf } from "./forms";
 import { PaymentPanel, PaymentStatusBadge, Receipt, paymentChangeNote, usePrintReceipt } from "./Payments";
 import { StudentCardDialog, shrinkImage, useSignedUrl } from "./StudentCard";
+import { StudentDocuments } from "./StudentDocuments";
 import { useSessionCount, useSessionText } from "./Sessions";
 import { BUCKET, looksLikeItsType, openFile, studentFiles } from "../lib/files";
 
@@ -135,8 +136,7 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
   const deleteStudent = async () => {
     const sure = await ask({ title: f.deleteTitle(student.full_name), danger: true, confirmLabel: f.deleteConfirm, text: f.deleteText });
     if (!sure) return;
-    // Documents uploaded before the Documents section was removed, the photo and the payment proofs
-    // (with replaced ones) go with the student. Read before the rows are gone.
+    // The documents, the photo and the payment proofs (with replaced ones) go with the student. Read before the rows are gone.
     const docs = await supabase.from("student_documents").select("file_path").eq("student_id", student.id);
     const paths = [...new Set([...(docs.data ?? []).map((doc) => doc.file_path as string), ...(student.photo_path ? [student.photo_path] : []), ...(await studentFiles(school.id, student.id))])];
     if (await save(() => supabase.from("students").delete().eq("id", student.id), f.deleted(student.full_name))) {
@@ -180,6 +180,8 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
         <div><span>{t.common.phone}</span><strong>{student.phone}</strong></div>
         <div><span>{t.common.email}</span><strong>{student.email || f.notGiven}</strong></div>
         <div><span>{f.dob}</span><strong>{formatDate(student.dob, "long")}</strong></div>
+        <div><span>{t.track.emergencyPhone}</span><strong>{student.parent_phone ? <a href={`tel:${student.parent_phone}`}>{student.parent_phone}</a> : f.notGiven}{student.parent_name ? ` · ${student.parent_name}` : ""}</strong></div>
+        <div><span>{t.track.staff}</span><strong>{student.staff || t.track.staffNone}</strong></div>
         <div><span>{f.createdOn}</span><strong>{formatDate(student.created_at, "long")}</strong></div>
       </div>
     </div>
@@ -232,6 +234,8 @@ export function StudentDrawer({ studentId, onClose }: { studentId: number; onClo
         {isDirector && payment.status !== "deleted" && <button type="button" className="row-menu" onClick={() => deletePayment(payment)} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>}
       </div>)}</div>}</ShowMore> : <EmptyState title={f.emptyPayments} text={f.emptyPaymentsText} />}
     </div>
+
+    <StudentDocuments studentId={student.id} />
 
     <div className="drawer-section">
       <h4>{f.notes}</h4>
