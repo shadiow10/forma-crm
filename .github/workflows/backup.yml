@@ -64,7 +64,7 @@ jobs:
       # The database dump does not contain the files themselves, only the rows pointing at them.
       # Identity cards and medical certificates are the least replaceable thing here: a phone
       # number can be typed again, a scanned document has to be collected from the student again.
-      - name: Copy the documents bucket and encrypt
+      - name: Copy the document buckets and encrypt
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -81,18 +81,22 @@ jobs:
           # The storage catalogue is the authoritative list, and we already hold a database
           # connection — more reliable than walking the storage API's folder listing.
           docker run --rm -i postgres:17-alpine psql "$DB_URL" -Atc \
-            "select name from storage.objects where bucket_id = 'student-documents' order by name" > paths.txt
+            "select bucket_id || '/' || name from storage.objects where bucket_id in ('student-documents', 'teacher-documents') order by 1" > paths.txt
           expected=$(grep -c . paths.txt || true)
-          echo "$expected object(s) in the bucket"
+          for bucket in student-documents teacher-documents; do
+            echo "$bucket: $(grep -c "^$bucket/" paths.txt || true) object(s)"
+          done
 
           mkdir -p docs
-          # Upload paths are built as <school>/<student>/<timestamp>-<sanitised name>, and the
+          # Each line is <bucket>/<path>, and the archive keeps the same folders, so a restore knows
+          # which bucket a file goes back to.
+          # Upload paths are built as <school>/<person>/<timestamp>-<sanitised name>, and the
           # client strips everything outside [A-Za-z0-9._-], so no path here needs URL escaping.
           while IFS= read -r object; do
             [ -z "$object" ] && continue
             mkdir -p "docs/$(dirname "$object")"
             curl -fsSL --retry 3 -H "Authorization: Bearer $SERVICE_KEY" \
-              "$SUPABASE_URL/storage/v1/object/student-documents/$object" -o "docs/$object"
+              "$SUPABASE_URL/storage/v1/object/$object" -o "docs/$object"
           done < paths.txt
 
           got=$(find docs -type f | wc -l)

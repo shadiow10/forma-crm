@@ -67,17 +67,13 @@ Deno.serve(async (req) => {
   // Cap attempts, not successes: the row goes in before the email is sent, so a request that fails
   // later still counts. invite_attempts is closed to the app, so a director cannot clear their own
   // counter. Without this, a stolen director session could send unlimited mail from our domain.
-  const since = new Date(Date.now() - 3600_000).toISOString();
-  const { count: recent } = await admin.from("invite_attempts")
-    .select("id", { count: "exact", head: true })
-    .eq("school_id", schoolId)
-    .gte("at", since);
-  if ((recent ?? 0) >= MAX_INVITES_PER_HOUR) return reply({ error: "Trop d'invitations en une heure. Réessayez plus tard." }, 429);
-  const { error: attemptError } = await admin.from("invite_attempts").insert({ school_id: schoolId, actor: user.id });
+  // Counted and recorded in one locked step (0060): requests sent together cannot pass the cap.
+  const { data: allowed, error: attemptError } = await admin.rpc("claim_invite", { p_school_id: schoolId, p_actor: user.id, p_max: MAX_INVITES_PER_HOUR });
   if (attemptError) {
     console.error("could not record invite attempt:", attemptError.message);
     return reply({ error: "L'invitation n'a pas pu être envoyée. Réessayez dans un instant." }, 503);
   }
+  if (!allowed) return reply({ error: "Trop d'invitations en une heure. Réessayez plus tard." }, 429);
 
   // No redirectTo from the request: the email link always goes to the project's Site URL (Auth → URL Configuration).
   const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(cleanEmail);
@@ -107,10 +103,10 @@ Deno.serve(async (req) => {
     reactivated = true;
   }
 
-  const { error: memberError } = await caller.from("school_members").insert({
-    school_id: schoolId, user_id: userId, role, email: cleanEmail,
-    full_name: String(full_name ?? "").trim() || null,
-    teacher_id: teacherId,
+  // The app can no longer add members itself (0060): this checks the director and the school again.
+  const { error: memberError } = await admin.rpc("add_invited_member", {
+    p_actor: user.id, p_school_id: schoolId, p_user_id: userId, p_role: role, p_email: cleanEmail,
+    p_full_name: String(full_name ?? "").trim(), p_teacher_id: teacherId,
   });
   if (memberError) {
     if (!reactivated) await admin.auth.admin.deleteUser(userId!); // invited a moment ago: undo it

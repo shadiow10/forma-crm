@@ -2,8 +2,9 @@
 -- Soonest first. "à relancer" and "expirée" are the ones to act on today.
 --
 -- To renew, take the id from this list:
---   update schools set paid_until = greatest(paid_until, current_date) + interval '1 month' where id = 3;
---   update schools set paid_until = greatest(paid_until, current_date) + interval '1 year'  where id = 3;
+--   update schools set billing = 'monthly', paid_until = greatest(paid_until, private.today()) + interval '1 month' where id = 3;
+--   update schools set billing = 'yearly',  paid_until = greatest(paid_until, private.today()) + interval '1 year'  where id = 3;
+-- (or from /equipe). billing too: left on 'trial', the school would keep only 3 days of grace.
 -- greatest(...) so a school that let its subscription lapse pays from today, not from an old date.
 
 select
@@ -13,21 +14,22 @@ select
   s.paid_until,
   case
     when s.paid_until is null then 'jamais facturée'
-    when current_date <= s.paid_until then 'à jour'
-    when current_date <= s.paid_until + 15 then 'à relancer'   -- échue, encore modifiable
+    when private.today() <= s.paid_until then 'à jour'
+    when private.today() <= s.paid_until + g.days then 'à relancer'   -- échue, encore modifiable
     else 'expirée'                                             -- lecture seule
   end as etat,
-  case when s.paid_until is not null and current_date <= s.paid_until
-       then s.paid_until - current_date end as jours_restants,
+  case when s.paid_until is not null and private.today() <= s.paid_until
+       then s.paid_until - private.today() end as jours_restants,
   case
-    when s.paid_until is null or current_date <= s.paid_until then null
-    else greatest(s.paid_until + 15 - current_date, 0)
+    when s.paid_until is null or private.today() <= s.paid_until then null
+    else greatest(s.paid_until + g.days - private.today(), 0)
   end as jours_avant_blocage,
   d.full_name as directeur,
   d.email,
   o.phone,
   o.plan
 from schools s
+cross join lateral (select case when s.billing = 'trial' then 3 else 15 end as days) g -- grace, as private.is_frozen
 left join lateral (
   select m.full_name, m.email from school_members m
   where m.school_id = s.id and m.role = 'director'
