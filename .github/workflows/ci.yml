@@ -22,5 +22,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm test:lib
       - run: pnpm test:db
       - run: pnpm build
