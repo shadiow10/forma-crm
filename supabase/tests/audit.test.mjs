@@ -168,6 +168,26 @@ const newGroup = async (course = 1, teacher = 1) => (await sql(`insert into grou
   assert.equal(await code("D", `insert into enrollments (school_id, student_id, course_id, total) values (1, ${other}, 1, 5000)`), "42501", "a monthly course is not sold as a whole");
   assert.equal(await code("D", `insert into enrollments (school_id, student_id, course_id, total, monthly_fee) values (1, ${other}, 3, 0, 5000)`), "42501", "nor the other way");
 }
+{ // The enrolment date, the student and the course decide what is owed: not the secretary's to change.
+  const [s, g] = [await student(), await newGroup()];
+  const id = await enrol(s, { group: g, days: 40 });
+  await as("S", `update enrollments set enrolled_on = private.today() - 41 where id = ${id}`); // a typing mistake, before any session
+  for (const d of [-39, -37, -35, -33, -20]) await session(g, d, s);
+  assert.equal((await bal(id)).total, 6000);
+  assert.equal(await code("S", `update enrollments set enrolled_on = private.today() where id = ${id}`), "42501", "a debt is not erased by moving the date");
+  assert.equal(await code("S", `update enrollments set student_id = ${await student()} where id = ${id}`), "42501", "nor by changing the student");
+  assert.equal(await code("S", `update enrollments set course_id = 2, monthly_fee = 2500 where id = ${id}`), "42501", "nor the course");
+  await as("S", `update enrollments set enrolled_on = private.today() - 41, notes = 'vu' where id = ${id}`); // the form sends the same date back
+  await as("D", `update enrollments set enrolled_on = private.today() - 25 where id = ${id}`);
+  assert.deepEqual([(await bal(id)).total, (await bal(id)).sessions_used], [3000, 1], "the director may correct it");
+  // A group joined later keeps its own first day.
+  const [late, h] = [await student(), await newGroup()];
+  const loose = await enrol(late, { group: null, days: 40 });
+  await session(h, -10, late);
+  await as("S", `update enrollments set group_id = ${h} where id = ${loose}`);
+  await as("D", `update enrollments set enrolled_on = private.today() - 41 where id = ${loose}`);
+  assert.equal((await bal(loose)).sessions_used, 0, "a corrected date does not bill what was held before joining");
+}
 { // Corrected registers, and what each role reads.
   const [s, g] = [await student(), await newGroup()];
   const id = await enrol(s, { group: g, days: 40 });

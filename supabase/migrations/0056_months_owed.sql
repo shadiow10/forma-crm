@@ -149,8 +149,9 @@ begin
     insert into private.enrollment_fees values (new.id, v_from, new.monthly_fee);
   end if;
   if new.enrolled_on <> old.enrolled_on then
+    -- The group followed since the enrolment moves with it; one joined later keeps its own day.
     update private.enrollment_periods set from_on = new.enrolled_on
-     where id = (select min(p.id) from private.enrollment_periods p where p.enrollment_id = new.id);
+     where enrollment_id = new.id and (from_on <= old.enrolled_on or from_on < new.enrolled_on);
   end if;
 
   select * into v_last from private.enrollment_periods p where p.enrollment_id = new.id order by p.id desc limit 1;
@@ -268,6 +269,13 @@ begin
      and exists (select 1 from public.courses c where c.id = new.course_id and c.school_id = new.school_id
                  and (c.billing = 'monthly') <> (new.monthly_fee is not null)) then
     raise exception 'L''inscription se paie comme sa formation : au mois, ou en totalité.' using errcode = '42501';
+  end if;
+  -- The months owed are counted from these: once sessions were held, changing one would erase a debt.
+  if tg_op = 'UPDATE' and auth.uid() is not null and old.monthly_fee is not null and not private.has_role(new.school_id, '{director}')
+     and ((new.student_id, new.course_id) <> (old.student_id, old.course_id)
+       or (new.enrolled_on <> old.enrolled_on
+           and exists (select 1 from public.enrollment_months m where m.enrollment_id = old.id and m.used > 0))) then
+    raise exception 'Seul le directeur peut changer la date, l''élève ou la formation d''une inscription déjà commencée.' using errcode = '42501';
   end if;
   return new;
 end $$;
