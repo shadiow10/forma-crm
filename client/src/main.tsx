@@ -1,6 +1,7 @@
 import { Component, StrictMode, Suspense, lazy, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { Analytics } from "@vercel/analytics/react";
 import { signOut, useAuth } from "./auth";
 import { useT } from "./i18n";
 import { supabase } from "./lib/supabase";
@@ -136,5 +137,6 @@ createRoot(document.getElementById("root")!).render(
         <Root />
       </Suspense>
     </Boundary>
+    <Analytics />
   </StrictMode>
 );
