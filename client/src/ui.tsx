@@ -52,6 +52,8 @@ export const formatDate = (iso: string | null | undefined, style: "short" | "lon
   iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(locale(), style === "long" ? { day: "numeric", month: "long", year: "numeric" } : { day: "2-digit", month: "short", year: "numeric" }) : "—";
 export const formatTime = (time: string | null) => (time ? time.slice(0, 5) : "");
 // A moment (timestamptz) as the person's local date and hour: "18 déc. 2026, 14:32".
+// 4.5 hours reads "4,5" in French.
+export const decimal = (value: number) => value.toLocaleString(locale(), { maximumFractionDigits: 2 });
 export const formatDateTime = (iso: string) => new Date(iso).toLocaleString(locale(), { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 export const percent = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0);
 export const clampPercent = (value: number) => Math.max(0, Math.min(100, value));
@@ -138,7 +140,8 @@ export const Panel = ({ children, className = "", title, action }: { children: R
 export const RecordCard = ({ title, lines = [], status, avatar, extra, actions, onOpen, openLabel }: {
   title: ReactNode; lines?: ReactNode[]; status?: ReactNode; avatar?: ReactNode; extra?: ReactNode; actions?: ReactNode; onOpen?: () => void; openLabel?: string;
 }) => (
-  <article className={`record-card${onOpen ? " clickable" : ""}`} onClick={onOpen}>
+  <article className={`record-card${onOpen ? " clickable" : ""}`} onClick={onOpen} tabIndex={onOpen ? 0 : undefined}
+    onKeyDown={onOpen && ((event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpen(); } })}>
     {avatar && <div className="record-avatar">{avatar}</div>}
     <div className="record-main">
       <h3 className="record-title">{title}</h3>
@@ -147,7 +150,7 @@ export const RecordCard = ({ title, lines = [], status, avatar, extra, actions, 
     {(status || extra) && <div className="record-side">{status}{extra}</div>}
     {(actions || (onOpen && openLabel)) && <div className="record-actions" onClick={(event) => event.stopPropagation()}>
       {actions}
-      {onOpen && openLabel && <button type="button" className="record-open" onClick={onOpen}>{openLabel}<Icon name="chevron" size={16} /></button>}
+      {onOpen && openLabel && <button type="button" className="record-open" tabIndex={-1} onClick={onOpen}>{openLabel}<Icon name="chevron" size={16} /></button>}
     </div>}
   </article>
 );

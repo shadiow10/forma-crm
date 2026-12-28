@@ -24,6 +24,12 @@ Deno.serve(async (req) => {
 
   const done: number[] = [];
   for (const schoolId of (due ?? []) as number[]) {
+    // Asked again just before the first file goes, and locked in: a deletion cancelled since the list
+    // was read is left alone, and from here it can no longer be cancelled (0059).
+    const { data: begun, error: beginError } = await admin.rpc("begin_school_purge", { p_school_id: schoolId });
+    if (beginError) { console.error("school", schoolId, "purge not begun:", beginError.message); continue; }
+    if (!begun) continue;
+
     // Files first: once the school row is gone, nothing would point to them any more. A school
     // whose files could not all be removed is left for tomorrow's run rather than half-deleted.
     let removed = true;

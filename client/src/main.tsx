@@ -4,18 +4,23 @@ import { createRoot } from "react-dom/client";
 import { signOut, useAuth } from "./auth";
 import { useT } from "./i18n";
 import { supabase } from "./lib/supabase";
+// A page file that loads ends an update reload (see Boundary), so the next release can reload too.
+const arrived = <T,>(module: T) => { try { sessionStorage.removeItem("reloaded-for-update"); } catch { /* storage blocked */ } return module; };
 const LEGAL_PATHS = new Set(["/mentions-legales", "/cgv", "/confidentialite"]);
-const Landing = lazy(() => import("./Landing").then((m) => ({ default: m.Landing })));
-const Checkout = lazy(() => import("./Landing").then((m) => ({ default: m.Checkout })));
-const StartTrial = lazy(() => import("./Landing").then((m) => ({ default: m.StartTrial })));
+const Landing = lazy(() => import("./Landing").then(arrived).then((m) => ({ default: m.Landing })));
+const Checkout = lazy(() => import("./Landing").then(arrived).then((m) => ({ default: m.Checkout })));
+const StartTrial = lazy(() => import("./Landing").then(arrived).then((m) => ({ default: m.StartTrial })));
 // Not "/inscriptions": that is the app's enrolments page.
 const SIGNUP_PATH = "/creer-un-compte";
 const TRIAL_PATH = "/essai"; // the 15-day free trial (0033)
-const Legal = lazy(() => import("./Legal").then((m) => ({ default: m.Legal })));
+const Legal = lazy(() => import("./Legal").then(arrived).then((m) => ({ default: m.Legal })));
 import Login, { AuthShell, SetPassword } from "./Login";
 import { AppSkeleton } from "./Skeleton";
 // The signed-in app is a separate download: visitors on the landing page never fetch it.
-const AppShell = lazy(() => import("./AppShell"));
+const AppShell = lazy(() => import("./AppShell").then(arrived));
+// The Classtra team's own page. The database decides who is on the team; for anyone else it says so.
+const Team = lazy(() => import("./pages/Team").then(arrived));
+const TEAM_PATH = "/equipe";
 // Someone with a session will need it in a second: fetch it while the membership check runs,
 // instead of after. One round trip less on a slow connection.
 if (Object.keys(localStorage).some((key) => key.startsWith("sb-") && key.endsWith("-auth-token"))) void import("./AppShell");
@@ -87,7 +92,7 @@ function Waiting({ email }: { email: string }) {
 }
 
 // The app's own addresses; anything else typed by hand is a wrong address, not a login page.
-const PAGE_PATHS = new Set(["/", "/etudiants", "/inscriptions", "/formations", "/formateurs", "/groupes", "/planning", "/salles", "/presences", "/paiements", "/statistiques", "/certificats", "/parametres"]);
+const PAGE_PATHS = new Set(["/", "/etudiants", "/inscriptions", "/formations", "/formateurs", "/groupes", "/planning", "/salles", "/presences", "/paiements", "/statistiques", "/certificats", "/reclamations", "/parametres", TEAM_PATH]);
 
 function NotFound() {
   const t = useT().access;
@@ -115,6 +120,7 @@ function Root() {
   // Back from a trial sign-up's confirmation link (or signed in there with no school yet): start it.
   if (auth.status === "noAccess" && window.location.pathname === TRIAL_PATH) return <AuthShell><StartTrial /></AuthShell>;
   if (auth.status === "setPassword") return <SetPassword email={auth.email} />;
+  if ((auth.status === "noAccess" || auth.status === "ready") && window.location.pathname.replace(/\/+$/, "") === TEAM_PATH) return <Team email={auth.email} />;
   if (auth.status === "noAccess") return <Waiting email={auth.email} />;
   if (auth.status === "error") return <Message title={t.loadError} text={t.profileError(auth.message)} action={{ label: t.retry, run: () => window.location.reload() }} />;
   return <AppShell member={auth.member} email={auth.email} userId={auth.userId}

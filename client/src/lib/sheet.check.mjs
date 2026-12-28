@@ -33,4 +33,10 @@ assert.deepEqual(pupils.map((pupil) => [pupil.phone, pupil.parent_phone, pupil.l
 
 // No header: name, phone, email in that order.
 assert.deepEqual(studentsFromSheet([["Nour Saad", "0550000001", "n@x.dz"]], []).students[0].email, "n@x.dz");
+
+// ME-04: an impossible or future date is left empty, with its row number as in Excel (empty rows count).
+const dates = studentsFromSheet([["", ""], ["Nom complet", "Téléphone", "Date de naissance"], ["Amel Un", "0550000011", "31/02/2004"], ["", "", ""], ["Amel Deux", "0550000012", "29/02/2004"], ["Amel Trois", "0550000013", "15/13/2004"], ["Amel Quatre", "0550000014", "01/01/2999"], ["Amel Cinq", "0550000015", ""]], []);
+assert.deepEqual(dates.students.map((student) => student.dob), [null, "2004-02-29", null, null, null]);
+assert.deepEqual(dates.wrongDates, [3, 6, 7]);
+assert.equal(dates.incomplete, 0);
 console.log("sheet ok");

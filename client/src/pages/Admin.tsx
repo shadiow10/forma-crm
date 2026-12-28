@@ -70,7 +70,8 @@ export function Certificates() {
       <p className="formal-copy">{c.copy}</p>
       <h3>{course?.name ?? c.coursePlaceholder}</h3>
       <div className="document-stats">
-        <div><span>{c.duration}</span><strong>{course ? t.v.months(Number(course.duration.split(" ")[0]) || 0) : "—"}</strong></div>
+        {/* A monthly course has no fixed length: nothing rather than "0 months". */}
+        {course?.billing !== "monthly" && <div><span>{c.duration}</span><strong>{course ? t.v.months(Number(course.duration.split(" ")[0]) || 0) : "—"}</strong></div>}
         <div><span>{c.attendance}</span><strong>{rate === null ? "—" : `${rate}%`}</strong></div>
       </div>
       <div className="document-bottom">
@@ -141,8 +142,10 @@ function SchoolSettings() {
     if (!file || blocked()) return;
     if (!["image/png", "image/jpeg"].includes(file.type)) return notify(s.logoBad);
     setUploading(true);
+    const small = await shrinkImage(file, 400, "image/png").catch(() => null); // null: the image is damaged
+    if (!small) { setUploading(false); return notify(s.logoBad); }
     const path = `${school.id}/0/logo-${Date.now()}.png`;
-    const stored = await supabase.storage.from(BUCKET).upload(path, await shrinkImage(file, 400, "image/png"), { contentType: "image/png" });
+    const stored = await supabase.storage.from(BUCKET).upload(path, small, { contentType: "image/png" });
     if (stored.error) { setUploading(false); return notify(s.logoBad); }
     const old = school.logo_path;
     const ok = await save(() => supabase.from("schools").update({ logo_path: path }).eq("id", school.id), s.logoSaved);
@@ -363,7 +366,7 @@ function Subscription() {
 function StudentLimit() {
   const t = useAppT();
   const s = t.settings;
-  const { school, students, money, save, notify } = useData();
+  const { school, students, archivedStudents, money, save, notify } = useData();
   const [pending, setPending] = useState<{ pack: number | null; on_quote: boolean }[]>([]);
   const [choice, setChoice] = useState<string>(String(EXTRA_PACKS[0].students));
   const [busy, setBusy] = useState(false);
@@ -372,14 +375,17 @@ function StudentLimit() {
   useEffect(() => { void load(); }, [school.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (pack: number | null, onQuote: boolean) => onQuote || pack === null ? s.packQuote : `+${pack} · ${money(EXTRA_PACKS.find((item) => item.students === pack)?.price ?? 0)}`;
   const request = async () => {
-    setBusy(true);
     const onQuote = choice === "quote";
+    if (pending.some((item) => item.on_quote === onQuote && (onQuote || item.pack === Number(choice)))) return notify(t.track.packSame, true);
+    setBusy(true);
     if (await save(() => supabase.from("student_packs").insert({ school_id: school.id, pack: onQuote ? null : Number(choice), on_quote: onQuote }), s.packSent)) await load();
     setBusy(false);
   };
-  const near = school.student_limit !== null && students.length >= school.student_limit * 0.9;
+  const count = students.length + archivedStudents.length; // what the database counts (0027): archived ones too
+  const near = school.student_limit !== null && count >= school.student_limit * 0.9;
   return <Panel title={s.students}>
-    <p className={`student-count ${near ? "near" : ""}`}><Icon name="users" size={15} /> {school.student_limit === null ? s.noLimit(students.length) : s.studentsOf(students.length, school.student_limit)}</p>
+    <p className={`student-count ${near ? "near" : ""}`}><Icon name="users" size={15} /> {school.student_limit === null ? s.noLimit(students.length) : s.studentsOf(count, school.student_limit)}</p>
+    {school.student_limit !== null && archivedStudents.length > 0 && <p className="form-hint">{t.track.archivedCount(archivedStudents.length)}</p>}
     {school.student_limit !== null && <>
       <h4 className="pack-title">{s.packTitle}</h4>
       <div className="inline-add">

@@ -31,6 +31,8 @@ insert into school_members (school_id, user_id, role, teacher_id) values
 const as = async (who, sql) => { await db.exec(`reset role; set test.uid = '${U[who]}'; set role authenticated;`); try { return (await db.query(sql)).rows; } finally { await db.exec("reset role"); } };
 const count = async (who, t) => Number((await as(who, `select count(*)::int n from ${t}`))[0].n);
 const fails = async (who, sql) => { try { await as(who, sql); return false; } catch { return true; } };
+// One running enrolment per course (0058): the price checks below enrol the same student again and again.
+const free = (student, course) => db.exec(`reset role; set test.uid = ''; update enrollments set status = 'Abandonné' where student_id = ${student} and course_id = ${course} and status in ('Inscrit', 'En cours')`);
 const tables = ["schools","school_members","teachers","courses","groups","students","enrollments","payments","attendance","enrollment_balances"];
 
 assert.equal(await count("D", "students"), 18);
@@ -142,19 +144,26 @@ assert.ok(await fails("S", "insert into discounts (school_id, name, percent) val
 const half = (await as("D", "insert into discounts (school_id, name, percent) values (1, 'Orphelins', 50) returning id"))[0].id;
 assert.equal(await count("S", "discounts"), 1, "secretary sees the discounts");
 assert.equal(await count("T", "discounts"), 0, "teacher does not");
+await free(6, 1);
 assert.ok(await fails("S", "select create_enrollment(1, 6, 1, null, '2026-09-20', 30000, '', 0, 'Espèces')"), "secretary cannot type her own price");
+await free(6, 1);
 const discounted = (await as("S", `select create_enrollment(1, 6, 1, null, '2026-09-20', 22500, '', 0, 'Espèces', null, null, ${half}) as id`))[0].id;
 assert.equal((await as("S", `select total, discount_id from enrollments where id = ${discounted}`))[0].discount_id, half, "the chosen discount is kept");
+await free(6, 1);
 assert.ok(await fails("S", `select create_enrollment(1, 6, 1, null, '2026-09-20', 10000, '', 0, 'Espèces', null, null, ${half})`), "the discount must match the price");
 assert.ok(await fails("S", `update enrollments set discount_id = null where id = ${discounted}`), "dropping the discount without the full price is refused");
 assert.equal((await as("S", `update enrollments set status = 'En cours' where id = ${discounted} returning id`)).length, 1, "a status change still works");
 assert.equal((await as("S", `update enrollments set discount_id = null, total = 45000 where id = ${discounted} returning id`)).length, 1, "secretary may switch back to the full price");
 await as("D", `update discounts set active = false where id = ${half}`);
+await free(6, 1);
 assert.ok(await fails("S", `select create_enrollment(1, 6, 1, null, '2026-09-20', 22500, '', 0, 'Espèces', null, null, ${half})`), "an inactive discount is no longer offered");
 // 0053: the director, and only the director, may set a price of their own (with no discount).
+await free(6, 1);
 assert.ok(!(await fails("D", "select create_enrollment(1, 6, 1, null, '2026-09-20', 12345, '', 0, 'Espèces')")), "the director may type a price");
 const fixedOff = (await as("D", "insert into discounts (school_id, name, amount) values (1, 'Fratrie', 5000) returning id"))[0].id;
+await free(6, 1);
 assert.ok(await fails("D", `select create_enrollment(1, 6, 1, null, '2026-09-20', 12345, '', 0, 'Espèces', null, null, ${fixedOff})`), "but not with a discount that gives another price");
+await free(6, 1);
 assert.ok(!(await fails("S", `select create_enrollment(1, 6, 1, null, '2026-09-20', 40000, '', 0, 'Espèces', null, null, ${fixedOff})`)), "a fixed amount off gives the course price minus that amount");
 assert.ok(await fails("D", "insert into discounts (school_id, name, percent, amount) values (1, 'Les deux', 10, 1000)"), "a discount is a percentage or an amount, never both");
 const before = await count("D", "enrollments");
@@ -428,10 +437,10 @@ update orders set status = 'payé' where school_name = 'Cours El Nadjah';`);
 assert.equal((await db.query("select kind from schools where name = 'Cours El Nadjah'")).rows[0].kind, "soutien", "a soutien order opens a soutien school");
 assert.equal((await db.query("select kind from schools where name = 'École Annuelle'")).rows[0].kind, "formation");
 
-// 0025: a course decides how many sessions make its month. The dropped Maths pupil above had five
-// counted sessions: two months at 4 per month, one month at 8.
+// 0025 and 0056: a course decides how many sessions make its month, from the day it is changed. The
+// dropped Maths pupil above had five counted sessions: two months at 4, and both stay owed.
 await db.exec(`set test.uid = ''; update courses set sessions_per_month = 8 where id = ${ids.course}`);
-assert.equal((await balanceOf()).months_due, 1, "eight sessions per month: five sessions are still month 1");
+assert.equal((await balanceOf()).months_due, 2, "eight sessions per month from today: the months already started do not change");
 await db.exec(`set test.uid = ''; update courses set sessions_per_month = 4 where id = ${ids.course}`);
 assert.equal((await balanceOf()).months_due, 2);
 
@@ -457,7 +466,9 @@ assert.ok(await fails("S", "insert into student_packs (school_id, pack) values (
 assert.ok(!(await fails("D", "insert into student_packs (school_id, pack) values (1, 500)")), "the director can");
 assert.ok(await fails("D", "update student_packs set status = 'payé'"), "and cannot mark it paid");
 assert.ok(await fails("D", "update schools set student_limit = 99999 where id = 1"), "nor raise the limit by hand");
-await db.exec("set test.uid = ''; update student_packs set status = 'payé' where school_id = 1");
+await db.exec("set test.uid = ''; begin; update student_packs set status = 'payé' where school_id = 1");
+assert.equal((await db.query("select student_limit from schools where id = 1")).rows[0].student_limit, null, "a school without a limit keeps none (0059)");
+await db.exec("rollback; update schools set student_limit = 500 where id = 1; update student_packs set status = 'payé' where school_id = 1");
 assert.equal((await db.query("select student_limit from schools where id = 1")).rows[0].student_limit, 1000, "a paid pack adds 500 to the 500 of the plan");
 
 // 0028: rooms. (The backfill from existing group rooms runs before the seed here, so it has nothing to copy.)
@@ -608,7 +619,7 @@ console.log("field limits: ok");
 {
   const [{ id: courseId, price }] = (await db.query("select id, price from courses where school_id = 1 and billing = 'total' order by id limit 1")).rows;
   const studentId = (await db.query("select min(id) id from students where school_id = 1")).rows[0].id;
-  const enroll = (who, amount) => fails(who, `insert into enrollments (school_id, student_id, course_id, enrolled_on, status, total) values (1, ${studentId}, ${courseId}, current_date, 'Inscrit', ${amount})`);
+  const enroll = async (who, amount) => (await free(studentId, courseId), fails(who, `insert into enrollments (school_id, student_id, course_id, enrolled_on, status, total) values (1, ${studentId}, ${courseId}, current_date, 'Inscrit', ${amount})`));
   assert.ok(!(await enroll("S", price)), "secretaire enrolls at the course price");
   assert.ok(await enroll("S", price - 1000), "secretaire cannot type another price");
   assert.ok(!(await enroll("D", price - 1000)), "the director can (0053)");
@@ -637,7 +648,7 @@ console.log("field limits: ok");
   assert.ok(await pay("S", "Virement", "1/999999/proof-1-x.jpg"), "another student's proof is refused");
   assert.ok(await pay("D", "Virement", null), "the director needs a proof too");
   const course = (await db.query("select id, price from courses where school_id = 1 and billing = 'total' order by id limit 1")).rows[0];
-  const viaForm = (proof) => fails("S", `select public.create_enrollment(1, ${studentId}, ${course.id}, null, current_date, ${course.price}, '', 1000, 'Virement', null, ${proof ? `'${proof}'` : "null"})`);
+  const viaForm = async (proof) => (await free(studentId, course.id), fails("S", `select public.create_enrollment(1, ${studentId}, ${course.id}, null, current_date, ${course.price}, '', 1000, 'Virement', null, ${proof ? `'${proof}'` : "null"})`));
   assert.ok(await viaForm(null), "an enrollment's first transfer needs its proof");
   assert.ok(!(await viaForm(path)), "and is recorded with it");
   console.log("payment proofs: ok");

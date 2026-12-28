@@ -21,7 +21,8 @@ export function Rooms({ openGroup }: { openGroup: (id: number) => void }) {
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60_000); return () => window.clearInterval(timer); }, []);
   const today = DAYS[now.getDay()];
   const time = now.toTimeString().slice(0, 5);
-  const busy = new Map(rooms.map((room) => [room.id, groupInRoomAt(groups.filter((group) => groupRunsOn(group, todayISO())), room.name, today, time)]));
+  const running = groups.filter((group) => groupRunsOn(group, todayISO()));
+  const busy = new Map(rooms.map((room) => [room.id, groupInRoomAt(running, room.name, today, time)]));
   const busyCount = [...busy.values()].filter(Boolean).length;
 
   const remove = async (room: Room) => await ask({ title: r.deleteTitle(room.name), danger: true, confirmLabel: t.common.del, text: r.deleteText })
@@ -50,7 +51,7 @@ export function Rooms({ openGroup }: { openGroup: (id: number) => void }) {
             </span>}
           </div>
           <h3>{room.name}</h3>
-          <p><Icon name="users" size={14} /> {room.capacity ? r.seats(room.capacity) : r.noSeats} · {r.weekly(Math.round(weeklyRoomHours(groups, room.name) * 10) / 10)}</p>
+          <p><Icon name="users" size={14} /> {room.capacity ? r.seats(room.capacity) : r.noSeats} · {r.weekly(Math.round(weeklyRoomHours(running, room.name) * 10) / 10)}</p>
           <StampLine stamp={stamps[`rooms:${room.id}`]} />
           <div className="room-groups">
             <span>{r.groups}</span>

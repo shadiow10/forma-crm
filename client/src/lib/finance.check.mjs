@@ -1,6 +1,6 @@
 // node client/src/lib/finance.check.mjs — checks monthly fees, teacher pay and re-enrollment counting.
 import assert from "node:assert/strict";
-import { courseMonths, monthNumber, monthStatus, monthlyFee, reEnrollmentIds, teacherPay, totalPay } from "./finance.ts";
+import { courseMonths, courseSessions, monthsCovered, paymentCap, usedSessions, monthNumber, monthStatus, monthlyFee, reEnrollmentIds, teacherPay, totalPay } from "./finance.ts";
 
 const course = { id: 1, duration: "6 mois" };
 const enrollment = (id, student_id, enrolled_on, extra = {}) => ({ id, student_id, course_id: 1, group_id: 10, enrolled_on, status: "En cours", total: 85000, ...extra });
@@ -71,4 +71,39 @@ assert.equal(monthStatus(3000, 7000, 3), "partly");
 assert.equal(monthStatus(3000, 7000, 4), "unpaid");
 
 assert.deepEqual([...reEnrollmentIds([enrollment(3, 1, "2026-05-01"), enrollment(2, 2, "2026-01-01"), enrollment(1, 1, "2026-01-01")])], [3]);
+
+// HI-04: a cancelled group still pays for the sessions it held, and nothing in the months it held none.
+const cancelled = { ...data, groups: data.groups.map((group) => ({ ...group, status: "Annulé" })) };
+assert.equal(totalPay(teacherPay("2026-03", cancelled)), 9 * 2 * 2000);
+assert.equal(totalPay(teacherPay("2026-04", cancelled)), 0);
+// HI-05: hours to the minute, only the amount is rounded.
+const timed = (end_time, sessions) => ({ ...data, groups: data.groups.map((group) => ({ ...group, end_time })), groupSessions: data.groupSessions.slice(0, sessions) });
+assert.equal(teacherPay("2026-03", timed("15:30:00", 3)).get(5).hours, 4.5);
+assert.equal(totalPay(teacherPay("2026-03", timed("15:30:00", 3))), 9000);
+assert.equal(totalPay(teacherPay("2026-03", timed("15:15:00", 1))), 2500);
+// A refund (a negative line) is taken off the revenue, and so off a share of the fees.
+assert.equal(teacherPay("2026-03", { ...shareData, payments: [...shareData.payments, pay(-5000, "2026-03-25", "refund")] }).get(5).amount, 6000);
+
+// Task 7: at most what is owed; more only by choosing months ahead.
+const cap = (extra) => paymentCap({ owed: 3000, paid: 0, fee: 3000, ahead: 0, running: true, ...extra });
+assert.equal(cap({}), 3000);
+assert.equal(cap({ ahead: 2 }), 9000);
+assert.equal(cap({ paid: 1000 }), 2000);
+assert.equal(cap({ paid: 4000, ahead: 1 }), 2000, "a month begun ahead only needs its rest");
+assert.equal(cap({ paid: 6000, ahead: 1 }), 3000);
+assert.equal(cap({ ahead: 2, running: false }), 3000, "an ended enrolment never pays ahead");
+assert.equal(cap({ owed: 45000, fee: null, ahead: 3 }), 45000, "nor does a course paid as a whole");
+assert.deepEqual(monthsCovered(0, 9000, 3000), [1, 3]);
+assert.deepEqual(monthsCovered(4000, 2000, 3000), [2, 2]);
+assert.deepEqual(monthsCovered(3000, 500, 3000), [2, 2]);
+
+// Task 8: sessions used = held from the first presence, minus the excused ones, up to ends_on.
+const mark = (day, status, group_id = 10) => ({ student_id: 1, group_id, session_date: `2026-03-${day}`, status });
+const pupil = enrollment(1, 1, "2026-03-01", { monthly_fee: 3000 });
+assert.equal(usedSessions(pupil, data.groupSessions, []), 0);
+assert.equal(usedSessions(pupil, data.groupSessions, [mark("09", "P")]), 7);
+assert.equal(usedSessions(pupil, data.groupSessions, [mark("09", "L"), mark("16", "E"), mark("02", "P", 99)]), 6);
+assert.equal(usedSessions({ ...pupil, ends_on: "2026-03-16" }, data.groupSessions, [mark("09", "P")]), 3);
+assert.deepEqual(courseSessions({ ...data.groups[0], starts_on: "2026-03-01", ends_on: "2026-03-31" }, data.groupSessions.slice(0, 4)), { held: 4, planned: 9 });
+assert.equal(courseSessions({ ...data.groups[0], starts_on: "2026-03-01", ends_on: null }, []), null);
 console.log("finance ok");

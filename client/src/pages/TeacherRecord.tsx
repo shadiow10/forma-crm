@@ -1,10 +1,11 @@
+import { FormModal } from "../appUI";
 import { useEffect, useRef, useState } from "react";
 import { useAppT } from "../appCopy";
 import { friendlyError, useData } from "../data";
 import { teacherPay } from "../lib/finance";
 import type { Teacher, TeacherDocument } from "../lib/queries";
 import { supabase } from "../lib/supabase";
-import { Button, Icon, formatDate, todayISO } from "../ui";
+import { decimal, Button, Icon, formatDate, todayISO } from "../ui";
 
 // The director's view of what a teacher earns in a month and what the school keeps, with the
 // sum written out so it can be checked by hand.
@@ -20,7 +21,7 @@ export function TeacherPaySection({ teacher }: { teacher: Teacher }) {
   const how = mode === "month" ? w.payHowMonth(money(amount))
     : mode === "student" ? w.payHowStudent(row?.students ?? 0, money(teacher.per_student_rate ?? 0), money(amount))
     : mode === "percent" ? w.payHowPercent(teacher.revenue_share ?? 0, money(revenue), money(amount))
-    : w.payHowHour(row?.hours ?? 0, money(teacher.hourly_rate ?? 0), money(amount));
+    : w.payHowHour(decimal(row?.hours ?? 0), money(teacher.hourly_rate ?? 0), money(amount));
   return <div className="drawer-section teacher-pay">
     <div className="teacher-pay-head">
       <h4>{w.payTitle}</h4>
@@ -29,7 +30,7 @@ export function TeacherPaySection({ teacher }: { teacher: Teacher }) {
     {row || mode === "month" ? <>
       <div className="info-grid">
         <div><span>{w.payHeld}</span><strong>{row ? `${row.held}${row.planned ? ` / ${row.planned}` : ""}` : "0"}</strong></div>
-        <div><span>{w.payHours}</span><strong>{row?.hours ?? 0} {w.hourShort}</strong></div>
+        <div><span>{w.payHours}</span><strong>{decimal(row?.hours ?? 0)} {w.hourShort}</strong></div>
         <div><span>{w.payStudents}</span><strong>{row?.students ?? 0}</strong></div>
         <div><span>{w.payRevenue}</span><strong>{money(revenue)}</strong></div>
       </div>
@@ -49,7 +50,8 @@ const TYPES = ["application/pdf", "image/jpeg", "image/png"];
 export function TeacherDocuments({ teacher }: { teacher: Teacher }) {
   const t = useAppT();
   const w = t.teachers;
-  const { school, notify, ask } = useData();
+  const { school, notify, ask, save, blocked } = useData();
+  const [editing, setEditing] = useState<TeacherDocument | null>(null);
   const [docs, setDocs] = useState<TeacherDocument[]>([]);
   const [kind, setKind] = useState<TeacherDocument["kind"]>("cv");
   const [busy, setBusy] = useState(false);
@@ -93,6 +95,7 @@ export function TeacherDocuments({ teacher }: { teacher: Teacher }) {
       <span className="document-icon"><Icon name="file" size={15} /></span>
       <div><strong>{w.docKinds[doc.kind]}</strong><span>{doc.name} · {formatDate(doc.created_at.slice(0, 10))}</span></div>
       <button type="button" className="row-menu" onClick={() => { void open(doc); }} aria-label={w.docOpen} title={w.docOpen}><Icon name="download" size={15} /></button>
+      <button type="button" className="row-menu" onClick={() => { if (!blocked()) setEditing(doc); }} aria-label={t.track.docEdit} title={t.track.docEdit}><Icon name="edit" size={15} /></button>
       <button type="button" className="row-menu" onClick={() => { void remove(doc); }} aria-label={t.common.del} title={t.common.del}><Icon name="trash" size={15} /></button>
     </div>)}</div> : <p className="form-hint">{w.docEmpty}</p>}
     <div className="inline-add">
@@ -102,5 +105,16 @@ export function TeacherDocuments({ teacher }: { teacher: Teacher }) {
       <Button icon="upload" disabled={busy} onClick={() => input.current?.click()}>{busy ? w.docUploading : w.docAdd}</Button>
       <input ref={input} type="file" hidden accept=".pdf,.jpg,.jpeg,.png" onChange={(event) => { void upload(event.target.files?.[0]); }} />
     </div>
+    {editing && <FormModal title={t.track.docEdit} subtitle={teacher.full_name} submitLabel={t.common.save} onClose={() => setEditing(null)}
+      initial={{ kind: editing.kind, name: editing.name }}
+      fields={[
+        { key: "kind", label: w.docKind, type: "select", required: true, options: KINDS.map((item) => ({ value: item, label: w.docKinds[item] })) },
+        { key: "name", label: t.track.docName, required: true, full: true },
+      ]}
+      onSubmit={async (values) => {
+        const ok = await save(() => supabase.from("teacher_documents").update({ kind: values.kind, name: values.name.trim().slice(0, 120) }).eq("id", editing.id), t.track.docEdited);
+        if (ok) await load();
+        return ok;
+      }} />}
   </div>;
 }

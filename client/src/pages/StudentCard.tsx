@@ -1,3 +1,4 @@
+import { useDialog } from "../appUI";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import qrcode from "qrcode-generator";
@@ -110,6 +111,7 @@ function CardFace({ student, photo, logo, onImage, onPickPhoto, pickLabel, busy 
 // same table, same rules); the card just offers it where the photo goes.
 export function StudentCardDialog({ student, onClose, onPickPhoto, busy = false }: { student: Student; onClose: () => void; onPickPhoto?: (file: File | undefined) => void; busy?: boolean }) {
   const t = useAppT();
+  const box = useDialog<HTMLDivElement>();
   const { school } = useData();
   const photo = useSignedUrl(student.photo_path);
   const logo = useSignedUrl(school.logo_path);
@@ -117,7 +119,7 @@ export function StudentCardDialog({ student, onClose, onPickPhoto, busy = false 
   const ready = photo !== undefined && logo !== undefined && loaded >= Number(Boolean(photo)) + Number(Boolean(logo));
   const done = () => setLoaded((count) => count + 1);
   return <>
-    <div className="drawer-layer" onClick={onClose}><div className="form-modal card-dialog" role="dialog" aria-label={t.student.card} onClick={(event) => event.stopPropagation()}>
+    <div className="drawer-layer" onClick={onClose}><div ref={box} className="form-modal card-dialog" role="dialog" aria-modal="true" aria-label={t.student.card} onClick={(event) => event.stopPropagation()}>
       <div className="form-modal-head"><div><span className="eyebrow">{student.full_name}</span><h2>{t.student.card}</h2></div><button className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
       <div className="form-modal-body"><div className="card-preview"><CardFace student={student} photo={photo} logo={logo} onImage={done} onPickPhoto={onPickPhoto} busy={busy} pickLabel={student.photo_path ? t.student.photoChange : t.student.photoAdd} /></div>
         <p className="form-hint">{t.student.cardHint}</p></div>
@@ -135,6 +137,7 @@ export function CardScanner({ onFound, onClose, continuous = false, title, hint 
   const t = useAppT();
   const v = t.student;
   const video = useRef<HTMLVideoElement>(null);
+  const box = useDialog<HTMLDivElement>();
   const [message, setMessage] = useState(hint ?? v.scanHint);
   // The caller's handler changes on every render of its page; the camera must not restart for that.
   const found = useRef(onFound);
@@ -178,7 +181,7 @@ export function CardScanner({ onFound, onClose, continuous = false, title, hint 
     })();
     return () => { live = false; window.clearInterval(timer); stream?.getTracks().forEach((track) => track.stop()); };
   }, [v, continuous]);
-  return <div className="drawer-layer" onClick={onClose}><div className="form-modal scan-dialog" role="dialog" aria-label={title ?? v.scanTitle} onClick={(event) => event.stopPropagation()}>
+  return <div className="drawer-layer" onClick={onClose}><div ref={box} className="form-modal scan-dialog" role="dialog" aria-modal="true" aria-label={title ?? v.scanTitle} onClick={(event) => event.stopPropagation()}>
     <div className="form-modal-head"><div><span className="eyebrow">{v.drawer}</span><h2>{title ?? v.scanTitle}</h2></div><button className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={20} /></button></div>
     <div className="form-modal-body"><video ref={video} className="scan-video" muted playsInline /><p className="form-hint" role="status">{message}</p></div>
     <div className="form-modal-foot"><Button variant="outline" onClick={onClose}>{t.common.close}</Button></div>

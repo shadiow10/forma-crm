@@ -22,11 +22,14 @@ export function useRoster(groupId: number | undefined) {
   const [teacherRoster, setTeacherRoster] = useState<{ id: number; full_name: string }[]>([]);
   useEffect(() => {
     if (canEdit || !groupId) return;
+    let live = true; // false once another group is asked for: its late answer is ignored
     setTeacherRoster([]); // never show the previous group's list while the new one loads
     supabase.rpc("group_roster", { p_group_id: groupId }).then(({ data, error }) => {
+      if (!live) return;
       if (error) notify(friendlyError(error, errors));
       setTeacherRoster(((data ?? []) as { student_id: number; full_name: string }[]).map((row) => ({ id: row.student_id, full_name: row.full_name })));
     });
+    return () => { live = false; };
   }, [canEdit, groupId, notify, errors]);
   if (!groupId) return [];
   if (!canEdit) return teacherRoster;
@@ -78,7 +81,7 @@ export function Groups({ openGroup }: { openGroup: (id: number) => void }) {
 export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClose: () => void; goTo: (page: PageKey, groupId?: number) => void }) {
   const t = useAppT();
   const g = t.groups;
-  const { stamps, groupById, teachers, courses, students, enrollments, groupStudentIds, attendanceRate, canEdit, isDirector, school, save, ask } = useData();
+  const { stamps, groupById, teachers, courses, students, enrollments, groupStudentIds, attendanceRate, canEdit, isDirector, school, save, ask, notify, balanceOf, money, features } = useData();
   const group = groupById.get(groupId);
   const roster = useRoster(groupId);
   const moreRoster = useShowMore(roster);
@@ -100,6 +103,8 @@ export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClo
   const running = (status: string) => status === "Inscrit" || status === "En cours";
   const addStudent = async () => {
     if (!picked) return;
+    const other = course && enrollments.find((enrollment) => enrollment.student_id === picked.id && enrollment.course_id === course.id && enrollment.group_id !== null && running(enrollment.status));
+    if (other) return notify(t.track.alreadyIn(course.name, groupById.get(other.group_id!)?.name ?? "—"), true); // never two at once in one course
     const member = { school_id: school.id, group_id: group.id, student_id: picked.id };
     const loose = course && enrollments.find((enrollment) => enrollment.student_id === picked.id && enrollment.course_id === course.id && enrollment.group_id === null && running(enrollment.status));
     const done = await save(async () => {
@@ -117,7 +122,11 @@ export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClo
     if (done) setAdding("");
   };
   // Leaving the group keeps the enrolment and its payments; it just no longer sits in this group.
-  const removeStudent = async (id: number, name: string) => await ask({ title: g.removeTitle(name), danger: true, confirmLabel: t.common.remove })
+  // Until each month owed is recorded (features.months), leaving the group forgets all of them but
+  // one: the amount that would disappear is said first.
+  const debtLost = (id: number) => features.months ? 0 : enrollments.filter((item) => item.student_id === id && item.group_id === group.id && item.monthly_fee !== null && running(item.status))
+    .reduce((sum, item) => sum + balanceOf(item.id).balance - Math.max(0, item.monthly_fee! - balanceOf(item.id).paid), 0);
+  const removeStudent = async (id: number, name: string) => await ask({ title: g.removeTitle(name), text: debtLost(id) > 0 ? t.track.debtLost(money(debtLost(id))) : undefined, danger: true, confirmLabel: t.common.remove })
     && save(async () => {
       const left = await supabase.from("group_students").delete().eq("group_id", group.id).eq("student_id", id);
       return left.error ? left : supabase.from("enrollments").update({ group_id: null }).eq("group_id", group.id).eq("student_id", id).in("status", ["Inscrit", "En cours"]);

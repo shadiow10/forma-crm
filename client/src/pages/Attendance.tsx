@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppT } from "../appCopy";
 import { friendlyError, useData } from "../data";
 import type { AttendanceStatus } from "../lib/queries";
@@ -21,9 +21,8 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   const t = useAppT();
   const a = t.attendance;
   const LABELS = a.labels as Record<AttendanceStatus, string>;
-  const { groups, school, attendanceRate, notify, reload, blocked, studentById } = useData();
+  const { groups, school, attendanceRate, notify, reload, blocked, studentById, enrollments, canEdit, ask } = useData();
   const [scanning, setScanning] = useState(false);
-  const [loaded, setLoaded] = useState(false);
   const usable = groups.filter((group) => group.status !== "Annulé");
   const [groupId, setGroupId] = useState<number | undefined>(initialGroupId ?? usable[0]?.id);
   const [date, setDate] = useState(todayISO());
@@ -32,14 +31,17 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   const roster = useRoster(groupId);
   const group = groups.find((item) => item.id === groupId);
 
+  // Only the latest request counts: a slow answer for another group or date must not land on this one.
+  const request = useRef(0);
   const loadMarks = useCallback(async () => {
+    const mine = ++request.current;
     if (!groupId) return;
     const { data, error } = await supabase.from("attendance").select("student_id, status").eq("group_id", groupId).eq("session_date", date);
+    if (mine !== request.current) return;
     if (error) return notify(friendlyError(error, t.errors));
     setMarks(Object.fromEntries((data ?? []).map((row) => [row.student_id, row.status as AttendanceStatus])));
-    setLoaded(true);
   }, [groupId, date, notify, t]);
-  useEffect(() => { setMarks({}); setLoaded(false); void loadMarks(); }, [loadMarks]);
+  useEffect(() => { setMarks({}); void loadMarks(); }, [loadMarks]);
 
   // Optimistic: the roll call is the most repeated action, so the choice shows at once (well under
   // the 400 ms Doherty threshold) and is undone only if the server refuses it.
@@ -62,6 +64,21 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
     return true;
   };
 
+  // A mark set by mistake (the office; the database refuses a teacher). A session is "held" as long as
+  // one mark is left, so the last one is asked about first.
+  const erase = async (studentId: number) => {
+    if (!groupId || blocked()) return;
+    if (Object.keys(marks).length === 1 && !(await ask({ title: t.track.eraseLastTitle, text: t.track.eraseLastText, confirmLabel: t.track.erase, danger: true }))) return;
+    const old = marks[studentId];
+    setMarks((prev) => { const next = { ...prev }; delete next[studentId]; return next; });
+    const { error } = await supabase.from("attendance").delete().eq("group_id", groupId).eq("student_id", studentId).eq("session_date", date);
+    if (error) {
+      setMarks((prev) => (prev[studentId] ? prev : { ...prev, [studentId]: old }));
+      return notify(friendlyError(error, t.errors), true);
+    }
+    void reload();
+  };
+
   // A scanned card: present up to LATE_AFTER minutes after the start, late after that. A student
   // already marked keeps their mark (the teacher's choice, or an earlier scan, wins).
   const scan = async (studentId: number) => {
@@ -74,19 +91,27 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
     return status === "L" ? a.scanLate(name, late) : a.scanPresent(name);
   };
 
-  // No scan and no mark: absent, once the session is over (a past day, or today after the end
-  // time) and the roll was taken (at least one mark: a session nobody attended is left alone).
+  // Nobody is set absent by itself: opening an old session must not write anything. "Mark the
+  // other X absent" does it, on a click.
   const isToday = date === todayISO();
-  const ended = !isToday || (group?.end_time ? minutesSince(date, group.end_time) >= 0 : false);
-  const missing = roster.filter((student) => !marks[student.id]);
-  const rollTaken = roster.some((student) => marks[student.id]);
-  const autoKey = loaded && ended && rollTaken && missing.length ? `${groupId}|${date}|${missing.map((student) => student.id).join(",")}` : "";
+  // Who was in the group that day (group_members_on, BACKEND-ISLEM.md). Until the database can say,
+  // the enrolment date tells for whoever may read it; a teacher keeps the whole list.
+  const [members, setMembers] = useState<Set<number> | null>(null);
   useEffect(() => {
-    if (!autoKey) return;
-    const ids = autoKey.split("|")[2].split(",").map(Number);
-    void mark(ids, "A").then((ok) => { if (ok) notify(a.autoAbsent(ids.length)); });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoKey]);
+    setMembers(null);
+    if (!groupId || isToday) return;
+    let live = true;
+    void supabase.rpc("group_members_on", { p_group_id: groupId, p_day: date }).then(({ data, error }) => {
+      if (live && !error && data) setMembers(new Set((data as { student_id: number }[]).map((row) => row.student_id)));
+    });
+    return () => { live = false; };
+  }, [groupId, date, isToday]);
+  const joinedAfter = (studentId: number) => {
+    if (isToday) return false;
+    if (members) return !members.has(studentId);
+    const since = enrollments.filter((item) => item.student_id === studentId && item.group_id === groupId).map((item) => item.enrolled_on).sort()[0];
+    return since !== undefined && since > date;
+  };
 
   const exportSheet = async () => {
     if (!group) return;
@@ -113,6 +138,7 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
   const counts = { P: 0, L: 0, A: 0, E: 0 } as Record<AttendanceStatus, number>;
   for (const student of roster) if (marks[student.id]) counts[marks[student.id]] += 1;
   const unmarked = roster.filter((student) => !marks[student.id]);
+  const missing = unmarked.filter((student) => !joinedAfter(student.id)); // who can be set absent
 
   return <>
     <PageHeader eyebrow={a.eyebrow} title={a.title} description={a.description} actionLabel={a.action} actionIcon="download" onAction={exportSheet} />
@@ -127,9 +153,10 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
         <div><h3>{group?.name}</h3><p>{formatDate(date, "long")} · {t.common.students(roster.length)}{group && !group.days.includes(weekday) ? a.warnDay(t.v.day[weekday]) : ""}</p></div>
         {roster.length > 0 && <Button icon="scan" onClick={() => (isToday ? setScanning(true) : notify(a.scanOnlyToday))}>{a.scanAction}</Button>}
         {unmarked.length > 0 && <Button variant="outline" icon="check" disabled={saving !== null} onClick={() => mark(unmarked.map((student) => student.id), "P")}>{a.markRest(unmarked.length)}</Button>}
-        {unmarked.length > 0 && <Button variant="outline" icon="close" disabled={saving !== null} onClick={() => mark(unmarked.map((student) => student.id), "A")}>{a.markRestAbsent(unmarked.length)}</Button>}
+        {missing.length > 0 && <Button variant="outline" icon="close" disabled={saving !== null} onClick={() => mark(missing.map((student) => student.id), "A")}>{a.markRestAbsent(missing.length)}</Button>}
         {roster.length > 0 && !unmarked.length && <Badge tone="success" dot>{a.complete}</Badge>}
       </div>
+      {unmarked.length > missing.length && <p className="form-hint">{t.track.joinedLater(unmarked.length - missing.length)}</p>}
       {/* One block per student, with the four choices written out in full (validated). */}
       {roster.length ? <div className="roll-list">{roster.map((student) => {
         const rate = attendanceRate(student.id, groupId);
@@ -139,7 +166,8 @@ export function Attendance({ initialGroupId }: { initialGroupId?: number }) {
           <div className="roll-choices" role="group" aria-label={student.full_name}>{(Object.keys(LABELS) as AttendanceStatus[]).map((status) => <button type="button" key={status}
             className={`roll-choice ${CLASSES[status]} ${marks[student.id] === status ? "selected" : ""}`} aria-pressed={marks[student.id] === status}
             aria-label={`${student.full_name} : ${LABELS[status]}`} disabled={saving === "all"}
-            onClick={() => mark([student.id], status)}><span className="roll-symbol" aria-hidden="true">{SYMBOLS[status]}</span>{LABELS[status]}</button>)}</div>
+            onClick={() => mark([student.id], status)}><span className="roll-symbol" aria-hidden="true">{SYMBOLS[status]}</span>{LABELS[status]}</button>)}
+            {canEdit && marks[student.id] && <button type="button" className="text-button roll-erase" disabled={saving !== null} aria-label={t.track.eraseMark(student.full_name)} onClick={() => { void erase(student.id); }}>{t.track.erase}</button>}</div>
         </div>;
       })}</div> : <EmptyState title={a.emptyRoster} text={a.emptyRosterText} />}
     </Panel>

@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { label as labelOf, useAppT } from "../appCopy";
 import { useData } from "../data";
-import { useShowMore } from "../appUI";
+import { useDialog, useShowMore } from "../appUI";
 import { readSheet, studentsFromSheet } from "../lib/sheet";
+import { matches } from "../lib/search";
 import { supabase } from "../lib/supabase";
 import { Badge, Button, COLORS, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, initialsBadge, statusTone } from "../ui";
 import { EnrollmentForm, StudentForm, levelOptions } from "./forms";
 import { CardScanner, StudentCardDialog, useSignedUrl } from "./StudentCard";
+import { useSessionCount, useSessionText } from "./Sessions";
 import type { Student } from "../lib/queries";
 import type { StudentSummary } from "../data";
 
+// "4, 9, 12", cut after twenty rows.
+const listRows = (rows: number[]) => rows.slice(0, 20).join(", ") + (rows.length > 20 ? "…" : "");
+
 // Stored values: the filter compares them, the label is translated when shown.
 const STATUS_FILTERS = ["Tous", "Inscrit", "En cours", "Terminé", "Abandonné", "Sans inscription"];
-const matches = (query: string, ...values: (string | null | undefined)[]) => values.join(" ").toLowerCase().includes(query.trim().toLowerCase());
 
 export function Students({ openStudent }: { openStudent: (id: number) => void }) {
   const t = useAppT();
@@ -34,7 +38,7 @@ export function Students({ openStudent }: { openStudent: (id: number) => void })
     if (!sheet) { notify(s.importUnreadable); return; }
     const found = studentsFromSheet(sheet, students);
     if (!found.students.length) { notify(s.importNothing); return; }
-    if (!(await ask({ title: s.importTitle(found.students.length), text: s.importText(found.incomplete, found.duplicates), confirmLabel: s.importConfirm }))) return;
+    if (!(await ask({ title: s.importTitle(found.students.length), text: [found.incomplete || found.duplicates || !found.wrongDates.length ? s.importText(found.incomplete, found.duplicates) : "", found.wrongDates.length ? t.track.wrongDates(listRows(found.wrongDates), found.wrongDates.length) : ""].filter(Boolean).join(" "), confirmLabel: s.importConfirm }))) return;
     // ponytail: one insert for the whole file; split it into batches if schools import tens of thousands of rows.
     await save(() => supabase.from("students").insert(found.students.map((student) => ({ ...student, school_id: school.id }))), s.imported(found.students.length));
   };
@@ -179,9 +183,14 @@ function StudentPreview({ studentId, onClose, onFull }: { studentId: number; onC
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [onClose]);
+  const latest = summaryOf(studentId).latest;
+  const sessionsOf = useSessionCount(latest ? [latest] : []);
+  const sessionText = useSessionText();
+  const box = useDialog<HTMLDivElement>();
   const student = studentById.get(studentId);
   if (!student) return null;
   const summary = summaryOf(student.id);
+  const sessions = latest && sessionsOf(latest);
   const group = summary.latest?.group_id ? groupById.get(summary.latest.group_id) : undefined;
   const teacher = group ? teachers.find((item) => item.id === group.teacher_id)?.full_name : undefined;
   const rows: [string, string][] = [
@@ -190,11 +199,12 @@ function StudentPreview({ studentId, onClose, onFull }: { studentId: number; onC
     [t.common.group, group?.name ?? t.common.noGroup],
     [t.common.teacher, teacher ?? s.toAssign],
     [s.colAttendance, summary.attendance === null ? "—" : `${summary.attendance}%`],
+    ...(sessions ? [[t.track.sessions, sessionText(sessions)] as [string, string]] : []),
     [t.common.paid, money(summary.paid)],
     [t.common.left, money(summary.balance)],
   ];
   return <div className="drawer-layer confirm-layer" onClick={onClose}>
-    <div className="student-preview" role="dialog" aria-label={student.full_name} onClick={(event) => event.stopPropagation()}>
+    <div ref={box} className="student-preview" role="dialog" aria-modal="true" aria-label={student.full_name} onClick={(event) => event.stopPropagation()}>
       <button type="button" className="close-button" onClick={onClose} aria-label={t.common.close}><Icon name="close" size={18} /></button>
       <div className="student-preview-head"><StudentFace student={student} size="large" /><div><h2>{student.full_name}</h2>
         <div className="student-preview-badges"><Badge tone={statusTone(summary.status)}>{labelOf(t.v.status, summary.status)}</Badge><Badge tone={statusTone(summary.paymentStatus)}>{labelOf(t.v.status, summary.paymentStatus)}</Badge></div></div></div>

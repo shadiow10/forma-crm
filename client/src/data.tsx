@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Member as AuthMember } from "./auth";
 import { supabase } from "./lib/supabase";
@@ -34,19 +34,21 @@ type Store = SchoolData & {
   isDirector: boolean;
   isSoutien: boolean; // école de soutien: subjects billed by the month (migration 0019)
   money: (value: number) => string;
-  reload: () => Promise<void>;
-  notify: (message: string) => void;
+  reload: () => Promise<boolean>; // false: the display could not be refreshed
+  notify: (message: string, warning?: boolean) => void; // warning: refused or not done, so no green tick
   tryColors: (colors: string | null | undefined) => void; // shows colours before they are saved; undefined = stop
   // Asks the question in the app's own dialog; resolves true when the person confirms.
   ask: (question: Question) => Promise<boolean>;
   notice: string;
+  noticeWarning: boolean;
+  noticeRetry: (() => void) | null; // a « Réessayer » button on the notice
   clearNotice: () => void;
   // Runs a write. Shows the error in French and returns false on failure; reloads data and shows `success` otherwise.
   save: (action: () => PromiseLike<{ error: { code?: string; message: string } | null }>, success: string) => Promise<boolean>;
   studentById: Map<number, Student>;
   groupById: Map<number, Group>;
   summaryOf: (studentId: number) => StudentSummary;
-  balanceOf: (enrollmentId: number) => { paid: number; balance: number; monthsDue: number | null };
+  balanceOf: (enrollmentId: number) => { paid: number; balance: number; monthsDue: number | null; monthsPaid: number | null; sessionsUsed: number | null; sessionsPaid: number | null };
   groupStudentIds: (groupId: number) => number[];
   attendanceRate: (studentId: number, groupId?: number) => number | null;
 };
@@ -97,6 +99,9 @@ export function friendlyError(error: { code?: string; message: string }, e: AppC
   if (error.code === "CL015") return e.priceReason; // 0047: a price change needs its reason
   if (error.code === "CL016") return e.priceBelowPaid; // 0047: never below what is already paid
   if (error.code === "CL017") return e.paymentReason; // 0053: a payment edit or deletion needs its reason
+  if (error.code === "CL018") return e.refundTooMuch; // more than what is left of the payment
+  if (error.code === "CL019") return e.hasRefund; // a payment with a refund is not deleted, nor lowered below it
+  if (error.code === "CL020") return e.alreadyEnrolled; // one running enrolment per course
   if (error.code === "CL006") return e.attendanceWindow; // 0037: a teacher's register, today and the 7 days before
   if (/fetch|network/i.test(error.message)) return e.network;
   // Raw Postgres messages name tables, columns and constraints. Dev console only: in production the
@@ -111,22 +116,39 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
   const [syncing, setSyncing] = useState(data !== undefined);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [noticeWarning, setNoticeWarning] = useState(false);
+  const [canRetry, setCanRetry] = useState(false); // the notice says the display is out of date
+  const notify = useCallback((message: string, warning = false) => { setCanRetry(false); setNoticeWarning(warning); setNotice(message); }, []);
+  const notifyStale = useCallback((message: string) => { setCanRetry(true); setNoticeWarning(true); setNotice(message); }, []);
   const [question, setQuestion] = useState<(Question & { answer: (yes: boolean) => void }) | null>(null);
 
+  // Two reloads can overlap: one started earlier never replaces what a later one brought.
+  const asked = useRef(0);
+  const shown = useRef(0);
+  const hasData = useRef(false);
+  hasData.current = data !== undefined;
   const reload = useCallback(async () => {
+    const mine = ++asked.current;
     try {
       const started = performance.now();
       const fresh = await loadSchoolData(supabase, member.school.id);
+      if (mine < shown.current) return true; // something newer is already on screen
+      shown.current = mine;
       setData(fresh);
       setSyncing(false);
       writeSchoolCache(member.school.id, fresh);
       console.info(`Données de l'école chargées en ${Math.round(performance.now() - started)} ms`);
       setError("");
+      return true;
     } catch (caught) {
+      if (mine < shown.current) return true;
       if (import.meta.env.DEV) console.error("Chargement des données :", caught); // exact table and reason, dev only
       setError(friendlyError(caught as { code?: string; message: string }, t.errors));
+      if (hasData.current) notifyStale(t.errors.notRefreshed);
+      return false;
     }
-  }, [member.school.id, t]);
+  }, [member.school.id, notifyStale, t]);
+  const retry = useCallback(() => { setNotice(""); setCanRetry(false); void reload(); }, [reload]);
 
   useEffect(() => { void reload(); }, [reload]);
 
@@ -141,10 +163,10 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
 
   // Notices disappear on their own after a few seconds.
   useEffect(() => {
-    if (!notice) return;
+    if (!notice || canRetry) return; // an out-of-date display is said until it is retried or closed
     const timer = window.setTimeout(() => setNotice(""), 4500);
     return () => window.clearTimeout(timer);
-  }, [notice]);
+  }, [notice, canRetry]);
 
   const store = useMemo<Store | null>(() => {
     if (!data) return null;
@@ -160,7 +182,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
 
     const balanceOf = (enrollmentId: number) => {
       const row = balances.get(enrollmentId);
-      return { paid: row?.paid ?? 0, balance: row?.balance ?? 0, monthsDue: row?.months_due ?? null };
+      return { paid: row?.paid ?? 0, balance: row?.balance ?? 0, monthsDue: row?.months_due ?? null, monthsPaid: row?.months_paid ?? null, sessionsUsed: row?.sessions_used ?? null, sessionsPaid: row?.sessions_paid ?? null };
     };
     const attendanceRate = (studentId: number, groupId?: number) => {
       const stats = (statsByStudent.get(studentId) ?? []).filter((stat) => groupId === undefined || stat.group_id === groupId);
@@ -181,12 +203,13 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
     const subscription = subscriptionOf(data.school.paid_until, data.school.billing);
     // A scheduled deletion (0034) locks the school like an expired one, with its own message.
     const frozen = data.school.is_demo || data.school.delete_after !== null || subscription.state === "frozen";
-    const blocked = () => { if (frozen) setNotice(data.school.is_demo ? t.errors.demo : data.school.delete_after ? t.errors.deleting : t.errors.frozen); return frozen; };
+    const blocked = () => { if (frozen) notify(data.school.is_demo ? t.errors.demo : data.school.delete_after ? t.errors.deleting : t.errors.frozen, true); return frozen; };
     return {
       ...data,
       courseDiscounts: data.courseDiscounts ?? [], // a copy cached before 0039 has none
       paymentCorrections: data.paymentCorrections ?? [],
       archivedStudents: data.archivedStudents ?? [],
+      features: data.features ?? { payments: false, months: false },
       stamps: data.stamps ?? {}, // a copy cached before 0054 has none
       me: member,
       syncing,
@@ -198,17 +221,19 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
       isSoutien: data.school.kind === "soutien",
       money: (value: number) => `⁦${new Intl.NumberFormat("fr-FR").format(value).replace(/[\u202f\u00a0]/g, " ")} ${currency}⁩`,
       reload,
-      notify: setNotice,
+      notify,
       tryColors: setTried,
       ask: (next: Question) => new Promise<boolean>((resolve) => setQuestion({ ...next, answer: (yes) => { setQuestion(null); resolve(yes); } })),
       notice,
+      noticeWarning,
+      noticeRetry: canRetry ? retry : null,
       clearNotice: () => setNotice(""),
       save: async (action, success) => {
         if (blocked()) return false;
         const { error } = await action();
-        if (error) { setNotice(friendlyError(error, t.errors)); return false; }
-        await reload();
-        setNotice(success);
+        if (error) { notify(friendlyError(error, t.errors), true); return false; }
+        // The write is done either way: never let someone think it failed and do it twice.
+        if (await reload()) notify(success); else notifyStale(t.errors.savedNotRefreshed);
         return true;
       },
       studentById: new Map([...data.students, ...(data.archivedStudents ?? [])].map((student) => [student.id, student])),
@@ -218,7 +243,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
       groupStudentIds: (groupId: number) => studentsByGroup.get(groupId) ?? [],
       attendanceRate,
     };
-  }, [data, member, notice, reload, syncing, t]);
+  }, [data, member, notice, noticeWarning, canRetry, retry, notify, notifyStale, reload, syncing, t]);
 
   if (!store) return <>{fallback({ error: error || undefined, retry: reload })}</>;
   return <DataContext.Provider value={store}>
