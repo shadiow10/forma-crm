@@ -12203,8 +12203,21 @@ select.field:disabled { appearance: none; -webkit-appearance: none; background-i
   :root:root .app-shell .student-filter-main .select { flex: none; width: 100%; }
 }
 
-/* A refusal is not a success: the notice's round icon turns saffron, with a warning sign. */
-:root:root .app-shell .toast > .toast-check.toast-warning { background: var(--sun); color: var(--on-sun); }
+/* A refusal is not a success: the whole notice turns red, with a warning sign. */
+:root:root .app-shell .toast.toast-error,
+:root:root[data-theme="dark"] .app-shell .toast.toast-error { background: #a32a1c; color: #fff; border: 0; }
+:root:root .app-shell .toast.toast-error button,
+:root:root[data-theme="dark"] .app-shell .toast.toast-error button { color: #fff; }
+:root:root .app-shell .toast.toast-error > .toast-check.toast-warning { background: #fff; color: #a32a1c; }
+
+/* A cancelled session stays on the timetable, crossed out. */
+:root:root .app-shell .session-cancelled { opacity: 0.65; }
+:root:root .app-shell .session-cancelled strong,
+:root:root .app-shell .session-cancelled h3,
+:root:root .app-shell .session-cancelled b { text-decoration: line-through; }
+:root:root .app-shell .month-sessions-lines { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
+:root:root .app-shell .pay-left { margin-top: 14px; }
+:root:root .app-shell .month-sessions-lines li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
 
 /* The receipt panel, and the payment rows that open it. */
 :root:root .app-shell .payment-row { cursor: pointer; }

@@ -1,19 +1,20 @@
 import { useEffect, useState } from "react";
-import type { PageKey } from "../auth";
+import type { GoTo } from "../auth";
 import { label as labelOf, useAppT } from "../appCopy";
 import { friendlyError, useData } from "../data";
 import { locale } from "../lang";
 import type { Group } from "../lib/queries";
-import { groupRunsOn } from "../lib/queries";
+import type { Occurrence } from "../lib/sessions";
 import { plannedSessions } from "../lib/finance";
 import { supabase } from "../lib/supabase";
 import { Drawer, StampLine, useShowMore } from "../appUI";
 import { Badge, Button, COLORS, DAYS, tint, tintSoft, EmptyState, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, clampPercent, formatTime, initialsBadge, percent, statusTone, todayISO } from "../ui";
 import { GroupForm } from "./forms";
+import { SessionDrawer, SessionForm, useOccurrences } from "./SessionDrawer";
 import { SearchPicker } from "../SearchPicker";
 
 export const groupStatus = (group: Group, count: number) => (group.status === "Annulé" ? "Annulé" : count >= group.capacity ? "Complet" : "Ouvert");
-export const timeRange = (group: Group, fallback: string) => (group.start_time ? `${formatTime(group.start_time)}${group.end_time ? `–${formatTime(group.end_time)}` : ""}` : fallback);
+export const timeRange = (group: Pick<Group, "start_time" | "end_time">, fallback: string) => (group.start_time ? `${formatTime(group.start_time)}${group.end_time ? `–${formatTime(group.end_time)}` : ""}` : fallback);
 
 // Names in a group. The office reads them from loaded data; a teacher gets names only, through group_roster().
 export function useRoster(groupId: number | undefined) {
@@ -26,7 +27,7 @@ export function useRoster(groupId: number | undefined) {
     setTeacherRoster([]); // never show the previous group's list while the new one loads
     supabase.rpc("group_roster", { p_group_id: groupId }).then(({ data, error }) => {
       if (!live) return;
-      if (error) notify(friendlyError(error, errors));
+      if (error) notify(friendlyError(error, errors), true);
       setTeacherRoster(((data ?? []) as { student_id: number; full_name: string }[]).map((row) => ({ id: row.student_id, full_name: row.full_name })));
     });
     return () => { live = false; };
@@ -78,7 +79,7 @@ export function Groups({ openGroup }: { openGroup: (id: number) => void }) {
   </>;
 }
 
-export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClose: () => void; goTo: (page: PageKey, groupId?: number) => void }) {
+export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClose: () => void; goTo: GoTo }) {
   const t = useAppT();
   const g = t.groups;
   const { stamps, groupById, teachers, courses, students, enrollments, groupStudentIds, attendanceRate, canEdit, isDirector, school, save, ask, notify, balanceOf, money, features } = useData();
@@ -103,10 +104,10 @@ export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClo
   const running = (status: string) => status === "Inscrit" || status === "En cours";
   const addStudent = async () => {
     if (!picked) return;
-    const other = course && enrollments.find((enrollment) => enrollment.student_id === picked.id && enrollment.course_id === course.id && enrollment.group_id !== null && running(enrollment.status));
+    const other = course && enrollments.find((enrollment) => enrollment.student_id === picked.id && enrollment.course_id === course.id && enrollment.group_id !== null && groupById.has(enrollment.group_id) && running(enrollment.status));
     if (other) return notify(t.track.alreadyIn(course.name, groupById.get(other.group_id!)?.name ?? "—"), true); // never two at once in one course
     const member = { school_id: school.id, group_id: group.id, student_id: picked.id };
-    const loose = course && enrollments.find((enrollment) => enrollment.student_id === picked.id && enrollment.course_id === course.id && enrollment.group_id === null && running(enrollment.status));
+    const loose = course && enrollments.find((enrollment) => enrollment.student_id === picked.id && enrollment.course_id === course.id && (enrollment.group_id === null || !groupById.has(enrollment.group_id)) && running(enrollment.status));
     const done = await save(async () => {
       if (!course) return supabase.from("group_students").insert(member);
       if (loose) {
@@ -133,7 +134,7 @@ export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClo
     }, g.removed(name));
   const deleteGroup = async () => {
     if (!(await ask({ title: g.deleteTitle(group.name), danger: true, confirmLabel: t.common.del, text: g.deleteText }))) return;
-    if (await save(() => supabase.from("groups").delete().eq("id", group.id), g.deleted)) onClose();
+    if (await save(() => features.sessions ? supabase.rpc("delete_group", { p_group_id: group.id }) : supabase.from("groups").delete().eq("id", group.id), g.deleted)) onClose();
   };
 
   return <>
@@ -183,13 +184,14 @@ export function GroupDrawer({ groupId, onClose, goTo }: { groupId: number; onClo
 const HOUR_PX = 48;
 const MIN_CARD = 40; // px: a name and a time
 const hours = (time: string) => Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60;
-const span = (group: Group) => {
-  const from = hours(group.start_time!);
-  const to = group.end_time && hours(group.end_time) > from ? hours(group.end_time) : from + 2;
+type Timed = Pick<Group, "start_time" | "end_time">;
+const span = (item: Timed) => {
+  const from = hours(item.start_time!);
+  const to = item.end_time && hours(item.end_time) > from ? hours(item.end_time) : from + 2;
   return { from, to, drawnTo: Math.max(to, from + MIN_CARD / HOUR_PX) };
 };
-export const gridHours = (weekGroups: Group[]) => {
-  const spans = weekGroups.map(span);
+const gridHours = (week: Timed[]) => {
+  const spans = week.map(span);
   const first = Math.max(0, Math.min(8, ...spans.map((item) => Math.floor(item.from))));
   const last = Math.min(24, Math.max(20, ...spans.map((item) => Math.ceil(item.drawnTo))));
   return { first, last };
@@ -197,29 +199,32 @@ export const gridHours = (weekGroups: Group[]) => {
 
 // Sessions that overlap share the column side by side instead of covering each other. Each run of
 // overlapping sessions gets as many lanes as it needs; a session takes the first lane free at its start.
-export function layoutDay(dayGroups: Group[]) {
-  const placed: { group: Group; lane: number; lanes: number }[] = [];
+function layoutDay<T extends Timed>(day: T[]) {
+  const placed: { item: T; lane: number; lanes: number }[] = [];
   let run: typeof placed = [];
   let laneEnds: number[] = [];
-  const close = () => { for (const item of run) item.lanes = laneEnds.length; run = []; laneEnds = []; };
-  for (const group of [...dayGroups].sort((a, b) => span(a).from - span(b).from)) {
-    const { from, drawnTo: to } = span(group);
+  const close = () => { for (const one of run) one.lanes = laneEnds.length; run = []; laneEnds = []; };
+  for (const item of [...day].sort((a, b) => span(a).from - span(b).from)) {
+    const { from, drawnTo: to } = span(item);
     if (run.length && from >= Math.max(...laneEnds)) close();
     const free = laneEnds.findIndex((end) => end <= from);
     const lane = free === -1 ? laneEnds.length : free;
     laneEnds[lane] = to;
-    const item = { group, lane, lanes: 1 };
-    run.push(item);
-    placed.push(item);
+    const one = { item, lane, lanes: 1 };
+    run.push(one);
+    placed.push(one);
   }
   close();
   return placed;
 }
 
-export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
+export function Planning({ openGroup, goTo }: { openGroup: (id: number) => void; goTo: GoTo }) {
   const t = useAppT();
   const p = t.planning;
-  const { groups, teachers, canEdit } = useData();
+  const s = t.sessions;
+  const { groups, teachers, canEdit, features } = useData();
+  const occurrences = useOccurrences();
+  const [opened, setOpened] = useState<{ key: string; date: string } | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
   // Day-by-day list first (validated); the week grid stays one click away.
   const [view, setView] = useState<"list" | "grid">("list");
@@ -230,14 +235,17 @@ export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
   const dates = DAYS.map((_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index));
   const todayKey = new Date().toDateString();
   const range = `${dates[0].toLocaleDateString(locale(), { day: "numeric", month: "short" })} – ${dates[6].toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" })}`;
-  const visible = groups.filter((group) => group.status !== "Annulé" && group.start_time);
-  // Only the groups running on that date: none before their first class or after their last (0039).
+  // The real sessions of each date: the timetable's, with what was changed for that day, and the added ones.
   const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-  const onDay = (index: number) => visible.filter((group) => group.days.includes(DAYS[index]) && groupRunsOn(group, iso(dates[index])));
+  const week = dates.map((date) => occurrences(iso(date)).filter((item) => item.start_time));
+  const onDay = (index: number) => week[index];
+  const current = opened && occurrences(opened.date).find((item) => item.key === opened.key);
+  const open = (item: Occurrence) => setOpened({ key: item.key, date: item.date });
+  const teacherName = (id: number | null) => teachers.find((teacher) => teacher.id === id)?.full_name ?? (id ? "—" : t.common.unassigned);
   const unscheduled = groups.filter((group) => group.status !== "Annulé" && (!group.start_time || !group.days.length));
 
   return <>
-    <PageHeader eyebrow={t.groups.eyebrow} title={p.title} description={canEdit ? p.description : p.descriptionTeacher} actionLabel={canEdit ? t.groups.action : undefined} onAction={() => setCreating(true)} />
+    <PageHeader eyebrow={t.groups.eyebrow} title={p.title} description={canEdit ? p.description : p.descriptionTeacher} actionLabel={canEdit && features.sessions && groups.length ? s.add : undefined} onAction={() => setCreating(true)} />
     <Panel title={p.weekly} className="planning-panel" action={<div className="week-switch">
       <button onClick={() => setWeekOffset(weekOffset - 1)} aria-label={p.prev}>‹</button>
       <strong>{range}</strong>
@@ -250,17 +258,18 @@ export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
         const todayIndex = dates.findIndex((date) => date.toDateString() === todayKey);
         const order = DAYS.map((_, index) => index).filter((index) => todayIndex < 0 || index >= todayIndex);
         const tomorrowKey = new Date(Date.now() + 86_400_000).toDateString();
-        const days = order.map((index) => ({ index, items: onDay(index).sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? "")) })).filter((day) => day.items.length);
+        const days = order.map((index) => ({ index, items: onDay(index) })).filter((day) => day.items.length);
         return days.length ? <div className="day-list">{days.map(({ index, items }) => {
           const date = dates[index];
           const name = date.toDateString() === todayKey ? t.simple.today : date.toDateString() === tomorrowKey ? t.simple.tomorrow : date.toLocaleDateString(locale(), { weekday: "long" });
           return <section className="day-block" key={index} aria-label={name}>
             <h3><span>{name}</span><small>{date.toLocaleDateString(locale(), { day: "numeric", month: "long" })}</small></h3>
-            <RecordList label={name}>{items.map((group) => <RecordCard key={group.id} title={timeRange(group, t.common.noTime)} onOpen={() => openGroup(group.id)} openLabel={t.simple.open}
-              avatar={<span className="day-dot" style={{ background: tint(group.color) }} aria-hidden="true" />}
-              lines={[<b key="name">{group.name}</b>, [group.room || t.common.noRoom, teachers.find((teacher) => teacher.id === group.teacher_id)?.full_name ?? t.common.unassigned].join(" · ")]} />)}</RecordList>
+            <RecordList label={name}>{items.map((item) => <div key={item.key} className={item.cancelled ? "session-cancelled" : undefined}><RecordCard title={timeRange(item, t.common.noTime)} onOpen={() => open(item)} openLabel={t.simple.open}
+              avatar={<span className="day-dot" style={{ background: tint(item.group.color) }} aria-hidden="true" />}
+              status={item.cancelled ? <Badge tone="danger">{s.cancelled}</Badge> : item.slot ? <Badge tone="info">{s.extra}</Badge> : undefined}
+              lines={[<b key="name">{item.group.name}</b>, [item.room || t.common.noRoom, teacherName(item.teacher_id)].join(" · ")]} /></div>)}</RecordList>
           </section>;
-        })}</div> : <EmptyState title={t.groups.empty} text="" />;
+        })}</div> : <EmptyState title={s.empty} text="" />;
       })() : (() => {
         const { first, last } = gridHours(DAYS.flatMap((_, index) => onDay(index)));
         const hourList = Array.from({ length: last - first }, (_, index) => first + index);
@@ -271,12 +280,13 @@ export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
             <div className="day-head">{t.v.day[day]}<small>{dates[index].getDate()}</small></div>
             <div className="day-slots" style={{ height: (last - first) * HOUR_PX }}>
               {hourList.map((hour) => <div className="calendar-slot" key={hour} />)}
-              {layoutDay(onDay(index)).map(({ group, lane, lanes }) => {
-                const { from, drawnTo } = span(group);
-                const time = timeRange(group, t.common.noTime);
-                return <div className="calendar-event" key={group.id} style={{ top: (from - first) * HOUR_PX, height: (drawnTo - from) * HOUR_PX - 2, insetInlineStart: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)`, background: tintSoft(group.color, 12), borderInlineStartColor: tint(group.color) }}
-                  onClick={() => openGroup(group.id)} title={[group.name, time, group.room].filter(Boolean).join(" · ")}>
-                  <strong>{group.name.split(" — ")[0]}</strong><span>{time}</span>{group.room && <span>{group.room}</span>}
+              {layoutDay(onDay(index)).map(({ item, lane, lanes }) => {
+                const { group } = item;
+                const { from, drawnTo } = span(item);
+                const time = timeRange(item, t.common.noTime);
+                return <div className={`calendar-event ${item.cancelled ? "session-cancelled" : ""}`} key={item.key} style={{ top: (from - first) * HOUR_PX, height: (drawnTo - from) * HOUR_PX - 2, insetInlineStart: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)`, background: tintSoft(group.color, 12), borderInlineStartColor: tint(group.color) }}
+                  role="button" tabIndex={0} onKeyDown={(event) => event.key === "Enter" && open(item)} onClick={() => open(item)} title={[group.name, time, item.room, item.cancelled && s.cancelled].filter(Boolean).join(" · ")}>
+                  <strong>{group.name.split(" — ")[0]}</strong><span>{time}</span>{item.room && <span>{item.room}</span>}
                 </div>;
               })}
             </div>
@@ -285,6 +295,7 @@ export function Planning({ openGroup }: { openGroup: (id: number) => void }) {
       })()}
       {unscheduled.length > 0 && <p className="muted-copy">{p.unscheduled(unscheduled.map((group) => group.name).join(", "))}</p>}
     </Panel>
-    {creating && <GroupForm onClose={() => setCreating(false)} />}
+    {creating && <SessionForm onClose={() => setCreating(false)} />}
+    {current && <SessionDrawer key={current.key} item={current} onClose={() => setOpened(null)} openGroup={openGroup} goTo={goTo} />}
   </>;
 }

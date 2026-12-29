@@ -1,4 +1,4 @@
-// The audit's rules (0056-0060): months owed, payment limits, refunds, double enrolments, the Classtra
+// The audit's rules (0056-0060) and the owner's list (0061): months owed, payment limits, refunds, double enrolments, the Classtra
 // team, members by invitation. Starts from a database of 0055 with awkward data, to check that the
 // upgrade itself changes no balance.
 // Run: node supabase/tests/audit.test.mjs
@@ -435,10 +435,123 @@ section("classtra team");
 }
 section("small points");
 
+// ---------------------------------------------------------------- Sessions (0061)
+await db.exec("update schools set delete_after = null where id = 2");
+const addSession = (who, group, day, extra = "") => one(who, `insert into sessions (school_id, group_id, session_date, extra, start_time, end_time${extra ? ", " + extra.split("=")[0] : ""}) values (1, ${group}, private.today() + (${day}), true, '18:00', '19:30'${extra ? ", " + extra.split("=")[1] : ""}) returning id`).then((row) => Number(row.id));
+const markSlot = (who, group, day, studentId, slot) => `insert into attendance (school_id, group_id, student_id, session_date, status, slot) values (1, ${group}, ${studentId}, private.today() + (${day}), 'P', ${slot})`;
+const held = async (group) => (await as("D", `select count(*)::int n from group_sessions where group_id = ${group}`))[0].n;
+{ // Cancelled: nobody uses it up, the teacher is not paid for it; restored: everything is back.
+  const [s, g] = [await student(), await newGroup()];
+  const id = await enrol(s, { group: g, days: 20 });
+  for (const d of [-10, -8, -6, -4, -2]) await session(g, d, s);
+  assert.equal((await bal(id)).total, 6000);
+  const cancel = Number((await one("S", `insert into sessions (school_id, group_id, session_date, cancelled, reason) values (1, ${g}, private.today() - 2, true, 'Prof malade') returning id`)).id);
+  assert.deepEqual([(await bal(id)).total, (await bal(id)).sessions_used, await held(g)], [3000, 4, 4]);
+  assert.equal((await as("D", `select sessions from attendance_stats where student_id = ${s}`))[0].sessions, 4);
+  assert.equal(await code("S", `update attendance set status = 'A' where group_id = ${g} and session_date = private.today() - 2`), "CL021");
+  assert.equal(await code("S", `update sessions set session_date = private.today() where id = ${cancel}`), "23514", "the timetable's own session keeps its date");
+  await as("S", `update sessions set cancelled = false where id = ${cancel}`);
+  assert.deepEqual([(await bal(id)).total, await held(g)], [6000, 5], "restored with its marks");
+  // Two sessions in one day are two.
+  const extra = await addSession("S", g, -2);
+  assert.equal(await code("S", markSlot("S", g, -2, s, extra)), null);
+  assert.deepEqual([(await bal(id)).sessions_used, await held(g)], [6, 6]);
+  assert.equal(await code("S", markSlot("S", g, -1, s, extra)), "CL023", "not on another day");
+  await as("S", `update sessions set session_date = private.today() - 1 where id = ${extra}`);
+  assert.equal((await sql(`select session_date = private.today() - 1 ok from attendance where slot = ${extra}`))[0].ok, true, "the marks follow");
+  await as("S", `delete from sessions where id = ${extra}`);
+  assert.deepEqual([(await bal(id)).sessions_used, await held(g)], [5, 5], "deleted with its marks");
+  // Who may.
+  for (const who of ["T", "D2", "V"]) assert.equal(await code(who, `insert into sessions (school_id, group_id, session_date, cancelled) values (1, ${g}, private.today(), true)`), "42501", who);
+  assert.equal(await code("D2", `insert into sessions (school_id, group_id, session_date, cancelled) values (2, ${g}, private.today(), true)`), "23503", "another school's group");
+}
+{ // A stand-in marks the session they give, not the group's others.
+  const [s, g] = [await student(), await newGroup(1, 1)];
+  await enrol(s, { group: g, days: 5 });
+  assert.equal(await code("T2", markSlot("T2", g, 0, s, 0)), "42501");
+  const extra = await addSession("S", g, 0, "teacher_id=2");
+  assert.equal((await as("T2", `select id from groups where id = ${g}`)).length, 1);
+  assert.equal((await as("T2", `select * from group_roster(${g})`)).length, 1);
+  assert.equal(await code("T2", markSlot("T2", g, 0, s, 0)), "42501", "the group's own session is not theirs");
+  assert.equal(await code("T2", markSlot("T2", g, 0, s, extra)), null);
+  assert.equal((await as("T", "select id from sessions where id = " + extra)).length, 1, "the group's teacher sees it");
+  await sql(`update sessions set session_date = private.today() - 9 where id = ${extra}`);
+  assert.equal((await as("T2", `select id from groups where id = ${g}`)).length, 0, "and no longer after a week");
+}
+section("sessions");
+
+// ---------------------------------------------------------------- Deletions (0061)
+{
+  const income = async () => Number((await sql("select sum(amount) n from payments where status <> 'deleted' and school_id = 1"))[0].n);
+  const [s, g] = [await student(), await newGroup()];
+  const id = await enrol(s, { group: g, days: 20 });
+  await session(g, -3, s);
+  assert.equal(await code("D", `select delete_student(${s})`), "CL022", "still owes");
+  await as("S", `update enrollments set status = 'Abandonné' where id = ${id}`);
+  assert.equal(await code("D", `select delete_student(${s})`), "CL022", "dropping out does not erase the debt");
+  await as("S", pay("S", id, 3000));
+  for (const who of ["S", "T", "D2", "V"]) assert.equal(await code(who, `select delete_student(${s})`), "42501", who);
+  assert.equal(await code("anon", `select delete_student(${s})`), "42501");
+  await as("S", `insert into student_notes (school_id, student_id, body) values (1, ${s}, 'privé')`);
+  const before = await income();
+  assert.equal((await one("D", `select delete_student(${s}) r`)).r, "hidden");
+  assert.equal(await income(), before, "the income stays");
+  const row = (await sql(`select full_name, phone, deleted_at from students where id = ${s}`))[0];
+  assert.deepEqual([row.full_name, row.phone, row.deleted_at !== null], ["Élève Nouveau", null, true], "the name stays for the receipts, nothing else");
+  assert.equal((await sql(`select count(*)::int n from student_notes where student_id = ${s}`))[0].n, 0);
+  assert.equal(await code("S", `select create_enrollment(1, ${s}, 1, null, private.today(), 0, '', 0, 'Espèces', 3000)`), "CL023");
+  assert.equal(await code("D", `select delete_student(${s})`), "42501", "only once");
+  const empty = await student();
+  assert.equal((await one("D", `select delete_student(${empty}) r`)).r, "deleted");
+  assert.equal(await code("D", `update students set deleted_at = now() where id = 1`), "42501", "no direct way");
+}
+{ // A group.
+  const [s, g] = [await student(), await newGroup()];
+  const id = await enrol(s, { group: g, days: 20 });
+  for (const d of [-9, -7, -5]) await session(g, d, s);
+  const owed = await bal(id);
+  assert.equal(await code("S", `select delete_group(${g})`), "42501");
+  assert.equal(await code("D2", `select delete_group(${g})`), "42501");
+  assert.equal((await one("D", `select delete_group(${g}) r`)).r, "hidden");
+  assert.deepEqual([await bal(id), await held(g)], [owed, 3], "debts and sessions given do not move");
+  const other = await student();
+  assert.equal(await code("S", `select create_enrollment(1, ${other}, 1, ${g}, private.today(), 0, '', 0, 'Espèces', 3000)`), "CL023");
+  assert.equal(await code("S", `insert into sessions (school_id, group_id, session_date, cancelled) values (1, ${g}, private.today(), true)`), "CL023");
+  assert.equal(await code("S", markSlot("S", g, 0, s, 0)), "CL023");
+  assert.equal((await one("D", `select delete_group(${await newGroup()}) r`)).r, "deleted");
+}
+{ // An enrolment.
+  const [s, g] = [await student(), await newGroup()];
+  const id = await enrol(s, { group: g, days: 5, first: 1000 });
+  assert.equal(await code("S", `select delete_enrollment(${id})`), "42501");
+  assert.equal(await code("D", `select delete_enrollment(${id})`), "CL024", "the money first");
+  const paid = (await sql(`select id from payments where enrollment_id = ${id}`))[0].id;
+  await db.exec(`update payments set status = 'deleted' where id = ${paid}`);
+  assert.equal((await one("D", `select delete_enrollment(${id}) r`)).r, "hidden", "its payments stay in the history");
+  assert.equal((await sql(`select count(*)::int n from group_students where student_id = ${s}`))[0].n, 0, "the seat is free");
+  const again = await enrol(s, { group: g });
+  assert.equal((await one("D", `select delete_enrollment(${again}) r`)).r, "deleted");
+}
+section("deletions");
+
+// ---------------------------------------------------------------- Teachers' payments (0061)
+{
+  const paid = (who, amount = 5000, on = "private.today()", school = 1) => `insert into teacher_payments (school_id, teacher_id, month, amount, paid_on, method, note) values (${school}, 1, '2026-12', ${amount}, ${on}, 'Espèces', 'avance') returning id`;
+  assert.equal(await code("D", paid("D")), null);
+  for (const who of ["S", "T", "D2", "V"]) assert.equal(await code(who, paid(who)), "42501", who);
+  assert.equal((await as("S", "select * from teacher_payments")).length + (await as("T", "select * from teacher_payments")).length + (await as("D2", "select * from teacher_payments")).length, 0, "the director only");
+  assert.equal(await code("D", paid("D", 0)), "23514"); assert.equal(await code("D", paid("D", 1, "private.today() + 1")), "23514");
+  assert.equal(await code("D2", paid("D2", 1, "private.today()", 2)), "23503", "another school's teacher");
+  assert.equal(await code("D", "update teacher_payments set amount = 6000"), null);
+  assert.equal(await code("D", "delete from teachers where id = 1"), "CL025");
+  assert.equal((await as("D", "select changed from activity_log where table_name = 'teacher_payments' and action = 'UPDATE'")).length, 1);
+}
+section("teacher payments");
+
 // ---------------------------------------------------------------- A school goes whole
 await db.exec("update schools set delete_after = private.today() where id = 1");
 await sql("select * from purge_school(1)");
-for (const table of ["public.enrollment_months", "private.enrollment_periods", "private.enrollment_fees", "private.course_sessions", "private.group_periods", "public.payments"]) {
+for (const table of ["public.enrollment_months", "private.enrollment_periods", "private.enrollment_fees", "private.course_sessions", "private.group_periods", "public.payments", "public.sessions", "public.teacher_payments"]) {
   const left = (await sql(`select count(*)::int n from ${table} ${table.endsWith("course_sessions") ? "where course_id <> 5" : ""}`))[0].n;
   assert.equal(left, 0, `${table} is emptied with the school`);
 }

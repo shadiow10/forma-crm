@@ -3,11 +3,12 @@ import { label, useAppT } from "../appCopy";
 import { useData } from "../data";
 import { locale } from "../lang";
 import type { IconName } from "../ui";
-import { groupRunsOn } from "../lib/queries";
-import { Badge, Button, COLORS, tint, DAYS, EmptyState, Icon, MetricCard, Panel, formatDate, formatTime, initialsBadge, todayISO } from "../ui";
+import { timeRange } from "./Groups";
+import { useOccurrences } from "./SessionDrawer";
+import { Badge, Button, COLORS, tint, DAYS, EmptyState, Icon, MetricCard, Panel, formatDate, initialsBadge, todayISO } from "../ui";
 
 export function Dashboard({ goTo, openStudent }: { goTo: (page: PageKey) => void; openStudent: (id: number) => void }) {
-  const { students, enrollments, groups, payments, attendanceStats, courses, teachers, studentById, groupStudentIds, summaryOf, balanceOf, money, canEdit, isSoutien } = useData();
+  const { students, enrollments, allEnrollments, groups, payments, attendanceStats, courses, teachers, studentById, groupStudentIds, summaryOf, balanceOf, money, canEdit, isSoutien } = useData();
   const t = useAppT();
   const d = t.dash;
   const today = new Date();
@@ -15,8 +16,7 @@ export function Dashboard({ goTo, openStudent }: { goTo: (page: PageKey) => void
   const monthPrefix = todayISO().slice(0, 7);
 
   const activeEnrollments = enrollments.filter((enrollment) => enrollment.status === "Inscrit" || enrollment.status === "En cours");
-  const openGroups = groups.filter((group) => group.status !== "Annulé");
-  const todayGroups = openGroups.filter((group) => group.days.includes(todayName) && groupRunsOn(group, todayISO())).sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? ""));
+  const todaySessions = useOccurrences()(todayISO()).filter((item) => !item.cancelled);
   const sessions = attendanceStats.reduce((sum, stat) => sum + stat.sessions - (stat.excused ?? 0), 0);
   const presentRate = sessions ? Math.round((attendanceStats.reduce((sum, stat) => sum + stat.present + stat.late, 0) / sessions) * 100) : null;
   const owing = activeEnrollments.filter((enrollment) => balanceOf(enrollment.id).balance > 0);
@@ -60,7 +60,7 @@ export function Dashboard({ goTo, openStudent }: { goTo: (page: PageKey) => void
     <div className="metrics-grid home-metrics">
       <MetricCard label={d.collected} value={money(collectedThisMonth)} note={d.withBalance(owing.length)} icon="wallet" highlight />
       <MetricCard label={d.avgAttendance} value={presentRate === null ? "—" : `${presentRate}%`} note={d.overSessions(sessions)} icon="checkCircle" />
-      <MetricCard label={d.todayCourses} value={String(todayGroups.length)} note={d.scheduledOn(t.v.day[todayName])} icon="calendar" />
+      <MetricCard label={d.todayCourses} value={String(todaySessions.length)} note={d.scheduledOn(t.v.day[todayName])} icon="calendar" />
     </div>
     {canEdit && !enrollments.length && <Panel title={d.setup} className="setup-panel">
       <p className="setup-intro">{d.setupIntro}</p>
@@ -72,9 +72,9 @@ export function Dashboard({ goTo, openStudent }: { goTo: (page: PageKey) => void
     </Panel>}
     <div className="home-today">
       <Panel title={d.todayCourses} action={<Button variant="ghost" icon="arrow" onClick={() => goTo("planning")}>{d.seePlanning}</Button>}>
-        {todayGroups.length ? <div className="activity-list">{todayGroups.map((group) => <div className="activity-row" key={group.id}>
+        {todaySessions.length ? <div className="activity-list">{todaySessions.map(({ group, ...item }) => <div className="activity-row" key={item.key}>
           <span className="activity-icon" style={{ color: tint(group.color) }}><Icon name="calendar" size={15} /></span>
-          <div><strong>{group.name}</strong><span>{formatTime(group.start_time)}–{formatTime(group.end_time)} · {group.room || t.common.noRoom}</span></div>
+          <div><strong>{group.name}</strong><span>{timeRange(item, t.common.noTime)} · {item.room || t.common.noRoom}</span></div>
           <Badge tone="info">{groupStudentIds(group.id).length}/{group.capacity}</Badge>
         </div>)}</div> : <EmptyState title={d.emptyToday} text={d.emptyTodayText} />}
       </Panel>
@@ -97,7 +97,7 @@ export function Dashboard({ goTo, openStudent }: { goTo: (page: PageKey) => void
       </Panel>}
       <Panel title={d.recentPayments} action={<Button variant="ghost" icon="arrow" onClick={() => goTo("payments")}>{d.seePayments}</Button>}>
         {payments.length ? <div className="activity-list">{[...payments].reverse().slice(0, 5).map((payment) => {
-          const enrollment = enrollments.find((item) => item.id === payment.enrollment_id);
+          const enrollment = allEnrollments.find((item) => item.id === payment.enrollment_id);
           return <div className="activity-row" key={payment.id}>
             <span className="activity-icon" style={{ background: "var(--warn-bg)", color: COLORS.yellow }}><Icon name="wallet" size={15} /></span>
             <div><strong>{enrollment ? studentById.get(enrollment.student_id)?.full_name : "—"}</strong><span>{money(payment.amount)} · {formatDate(payment.paid_on)}</span></div>

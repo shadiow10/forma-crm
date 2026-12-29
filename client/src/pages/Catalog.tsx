@@ -225,7 +225,7 @@ function TeacherDrawer({ teacherId, onClose, onEdit }: { teacherId: number; onCl
   const own = groups.filter((group) => group.teacher_id === teacher.id);
   const account = members.find((member) => member.teacher_id === teacher.id);
   const remove = async () => {
-    if (account) return notify(w.hasAccount);
+    if (account) return notify(w.hasAccount, true);
     if (!(await ask({ title: w.deleteTitle(teacher.full_name), danger: true, confirmLabel: t.common.del, text: w.deleteText }))) return;
     // Their hiring documents go with them: rows by cascade, files here (director only can list them).
     const files = isDirector ? (await supabase.from("teacher_documents").select("file_path").eq("teacher_id", teacher.id)).data ?? [] : [];

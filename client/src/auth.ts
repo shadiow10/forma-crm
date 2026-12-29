@@ -6,6 +6,8 @@ import { clearSchoolCache } from "./lib/schoolCache";
 export type Role = "director" | "secretaire" | "teacher";
 export type PageKey = "dashboard" | "students" | "enrollments" | "formations" | "teachers" | "groups" | "planning" | "attendance" | "payments" | "rooms" | "analytics" | "certificates" | "complaints" | "settings";
 
+export type GoTo = (page: PageKey, groupId?: number, at?: { date: string; slot: number }) => void; // at: which session's attendance
+
 export type Member = {
   role: Role;
   full_name: string | null;

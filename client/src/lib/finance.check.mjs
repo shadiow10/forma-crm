@@ -107,3 +107,22 @@ assert.equal(usedSessions({ ...pupil, ends_on: "2026-03-16" }, data.groupSession
 assert.deepEqual(courseSessions({ ...data.groups[0], starts_on: "2026-03-01", ends_on: "2026-03-31" }, data.groupSessions.slice(0, 4)), { held: 4, planned: 9 });
 assert.equal(courseSessions({ ...data.groups[0], starts_on: "2026-03-01", ends_on: null }, []), null);
 console.log("finance ok");
+
+// One session with its own hours and teacher (0061).
+{
+  const two = { ...data, teachers: [{ id: 5, hourly_rate: 2000 }, { id: 6, hourly_rate: 1000 }], enrollments: [enrollment(1, 1, "2026-03-10", { group_id: 10 })],
+    groupSessions: [...data.groupSessions, { group_id: 10, session_date: "2026-03-30", slot: 77 }],
+    sessions: [{ id: 77, group_id: 10, session_date: "2026-03-30", extra: true, start_time: "18:00:00", end_time: "19:30:00", teacher_id: 6 }, { id: 78, group_id: 10, session_date: "2026-03-02", extra: false, start_time: "14:00:00", end_time: "15:00:00", teacher_id: null }] };
+  const pay = teacherPay("2026-03", two);
+  assert.equal(pay.get(5).amount, (8 * 2 + 1) * 2000, "eight full sessions and a shorter one");
+  assert.equal(pay.get(6).amount, 1500, "the stand-in is paid for the session given");
+  assert.equal(pay.get(6).revenue, 0);
+  const share = teacherPay("2026-03", { ...two, teachers: [{ id: 5, pay_mode: "student", per_student_rate: 1000 }, { id: 6, pay_mode: "student", per_student_rate: 1000 }] });
+  assert.equal(totalPay(share), 1000, "ten sessions given by two: one full pay between them");
+  const gone = { ...data, groups: [{ ...data.groups[0], deleted_at: "2026-03-31T10:00:00Z" }] };
+  assert.equal(totalPay(teacherPay("2026-03", gone)), 9 * 2 * 2000, "deleting the group keeps what was earned");
+  assert.equal(teacherPay("2026-04", gone).size, 0, "and nothing after");
+  const dated = { id: 10, days: ["Lun"], starts_on: "2026-03-01", ends_on: "2026-03-31" }; // five Mondays
+  assert.deepEqual(courseSessions(dated, [], [{ id: 1, group_id: 10, session_date: "2026-03-02", extra: false, cancelled: true }, { id: 2, group_id: 10, session_date: "2026-03-03", extra: true, cancelled: false }, { id: 3, group_id: 10, session_date: "2026-03-04", extra: true, cancelled: false }]), { held: 0, planned: 6 });
+}
+console.log("sessions of their own: ok");

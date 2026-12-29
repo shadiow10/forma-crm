@@ -6,9 +6,10 @@ import { readSheet, studentsFromSheet } from "../lib/sheet";
 import { matches } from "../lib/search";
 import { supabase } from "../lib/supabase";
 import { Badge, Button, COLORS, Icon, MetricCard, PageHeader, Panel, RecordCard, RecordList, downloadCSV, formatDate, initialsBadge, statusTone } from "../ui";
-import { EnrollmentForm, StudentForm, levelOptions } from "./forms";
+import { EnrollmentForm, PaymentForm, StudentForm, levelOptions } from "./forms";
 import { CardScanner, StudentCardDialog, useSignedUrl } from "./StudentCard";
-import { useSessionCount, useSessionText } from "./Sessions";
+import { useMonthSessions, useSessionCount, useSessionText } from "./Sessions";
+import { useEnrollmentActions } from "./enrollmentActions";
 import type { Student } from "../lib/queries";
 import type { StudentSummary } from "../data";
 
@@ -35,9 +36,9 @@ export function Students({ openStudent }: { openStudent: (id: number) => void })
   const importFile = async (file: File | undefined) => {
     if (!file || blocked()) return;
     const sheet = await readSheet(file).catch(() => null);
-    if (!sheet) { notify(s.importUnreadable); return; }
+    if (!sheet) { notify(s.importUnreadable, true); return; }
     const found = studentsFromSheet(sheet, students);
-    if (!found.students.length) { notify(s.importNothing); return; }
+    if (!found.students.length) { notify(s.importNothing, true); return; }
     if (!(await ask({ title: s.importTitle(found.students.length), text: [found.incomplete || found.duplicates || !found.wrongDates.length ? s.importText(found.incomplete, found.duplicates) : "", found.wrongDates.length ? t.track.wrongDates(listRows(found.wrongDates), found.wrongDates.length) : ""].filter(Boolean).join(" "), confirmLabel: s.importConfirm }))) return;
     // ponytail: one insert for the whole file; split it into batches if schools import tens of thousands of rows.
     await save(() => supabase.from("students").insert(found.students.map((student) => ({ ...student, school_id: school.id }))), s.imported(found.students.length));
@@ -74,7 +75,7 @@ export function Students({ openStudent }: { openStudent: (id: number) => void })
     {scanning && <CardScanner onClose={() => setScanning(false)} onFound={(id) => {
       setScanning(false);
       // A card from this school whose student was deleted since: say so rather than open nothing.
-      if ([...students, ...archivedStudents].some((student) => student.id === id)) openStudent(id); else notify(t.student.scanUnknown);
+      if ([...students, ...archivedStudents].some((student) => student.id === id)) openStudent(id); else notify(t.student.scanUnknown, true);
     }} />}
     <div className="metrics-grid metrics-grid-4">
       <MetricCard label={s.total} value={String(students.length)} note={s.inDirectory} icon="users" accent={COLORS.teal} />
@@ -108,13 +109,18 @@ export function Students({ openStudent }: { openStudent: (id: number) => void })
 export function Enrollments({ openStudent }: { openStudent: (id: number) => void }) {
   const t = useAppT();
   const e = t.enrollments;
-  const { enrollments, studentById, courses, groupById, balanceOf, money } = useData();
+  const { enrollments, studentById, groupById, balanceOf, money, isDirector } = useData();
+  const { dropOut, setStatus: changeStatus, remove, courseName } = useEnrollmentActions();
+  const [paying, setPaying] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("Tous");
   const [creating, setCreating] = useState(false);
-  const courseName = (id: number) => courses.find((course) => course.id === id)?.name ?? "—";
   const rows = [...enrollments].reverse().map((enrollment) => ({ enrollment, student: studentById.get(enrollment.student_id), ...balanceOf(enrollment.id) }));
-  const filtered = rows.filter(({ enrollment, student }) => matches(query, student?.full_name, courseName(enrollment.course_id)) && (status === "Tous" || enrollment.status === status));
+  // Whoever dropped out is only in their own list, the largest debts first: what is left is still owed.
+  const dropped = status === "Abandonné";
+  const droppedRows = rows.filter(({ enrollment }) => enrollment.status === "Abandonné");
+  const filtered = rows.filter(({ enrollment, student }) => matches(query, student?.full_name, courseName(enrollment.course_id)) && (status === "Tous" ? enrollment.status !== "Abandonné" : enrollment.status === status));
+  if (dropped) filtered.sort((a, b) => b.balance - a.balance);
   const more = useShowMore(filtered);
   const active = enrollments.filter((enrollment) => enrollment.status === "Inscrit" || enrollment.status === "En cours");
 
@@ -129,8 +135,10 @@ export function Enrollments({ openStudent }: { openStudent: (id: number) => void
     <Panel className="table-panel" title={e.panel}>
       <div className="toolbar">
         <div className="search-box"><Icon name="search" size={16} /><input aria-label={t.common.search} placeholder={t.common.search} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
-        <div className="tabs choice-row" role="group" aria-label={t.common.status}>{["Tous", "Inscrit", "En cours", "Terminé", "Abandonné"].map((item) => <button type="button" key={item} className={status === item ? "active" : ""} aria-pressed={status === item} onClick={() => setStatus(item)}>{item === "Tous" ? t.common.all : labelOf(t.v.status, item)}</button>)}</div>
+        <div className="tabs choice-row" role="group" aria-label={t.common.status}>{["Tous", "Inscrit", "En cours", "Terminé"].map((item) => <button type="button" key={item} className={status === item ? "active" : ""} aria-pressed={status === item} onClick={() => setStatus(item)}>{item === "Tous" ? t.common.all : labelOf(t.v.status, item)}</button>)}
+          <button type="button" className={dropped ? "active" : ""} aria-pressed={dropped} onClick={() => setStatus("Abandonné")}>{e.droppedTab} <span className="count-chip">{droppedRows.length}</span></button></div>
       </div>
+      {dropped && droppedRows.length > 0 && <p className="muted-copy table-note">{e.droppedNote(droppedRows.length, money(droppedRows.reduce((sum, row) => sum + row.balance, 0)))}</p>}
       <RecordList label={e.panel}>{more.visible.map(({ enrollment, student, balance }) => <RecordCard key={enrollment.id} avatar={initialsBadge(student?.full_name ?? "?")} title={student?.full_name ?? "—"}
         onOpen={() => openStudent(enrollment.student_id)} openLabel={t.simple.open}
         lines={[
@@ -138,12 +146,19 @@ export function Enrollments({ openStudent }: { openStudent: (id: number) => void
           `${formatDate(enrollment.enrolled_on)} · ${t.common.total} : ${money(enrollment.total)}`,
         ]}
         status={<Badge tone={statusTone(enrollment.status)}>{labelOf(t.v.status, enrollment.status)}</Badge>}
-        extra={<span className="record-amount"><small>{t.common.left}</small><strong className={balance ? "money-danger" : "money-ok"}>{money(balance)}</strong></span>} />)}</RecordList>
+        extra={<span className="record-amount"><small>{t.common.left}</small><strong className={balance ? "money-danger" : "money-ok"}>{money(balance)}</strong></span>}
+        actions={<>
+          {balance > 0 && <Button variant="outline" icon="wallet" onClick={() => setPaying(enrollment.id)}>{t.payments.collect}</Button>}
+          {dropped ? <Button variant="outline" icon="check" onClick={() => { void changeStatus(enrollment, "En cours"); }}>{e.reopen}</Button>
+            : enrollment.status !== "Terminé" && <Button variant="outline" icon="close" onClick={() => { void dropOut(enrollment); }}>{t.student.dropOut}</Button>}
+          {isDirector && <Button variant="danger" icon="trash" onClick={() => { void remove(enrollment, () => openStudent(enrollment.student_id)); }}>{t.common.del}</Button>}
+        </>} />)}</RecordList>
       {more.button}
-      {!filtered.length && <p className="table-empty">{e.empty}</p>}
+      {!filtered.length && <p className="table-empty">{dropped ? e.droppedEmpty : e.empty}</p>}
       <div className="table-footer"><span>{e.shown(more.visible.length, filtered.length)}</span></div>
     </Panel>
     {creating && <EnrollmentForm onClose={() => setCreating(false)} />}
+    {paying !== null && <PaymentForm enrollmentId={paying} onClose={() => setPaying(null)} />}
   </>;
 }
 
@@ -186,6 +201,7 @@ function StudentPreview({ studentId, onClose, onFull }: { studentId: number; onC
   const latest = summaryOf(studentId).latest;
   const sessionsOf = useSessionCount(latest ? [latest] : []);
   const sessionText = useSessionText();
+  const month = useMonthSessions(studentId);
   const box = useDialog<HTMLDivElement>();
   const student = studentById.get(studentId);
   if (!student) return null;
@@ -198,7 +214,7 @@ function StudentPreview({ studentId, onClose, onFull }: { studentId: number; onC
     [t.common.course, courses.find((item) => item.id === summary.latest?.course_id)?.name ?? "—"],
     [t.common.group, group?.name ?? t.common.noGroup],
     [t.common.teacher, teacher ?? s.toAssign],
-    [s.colAttendance, summary.attendance === null ? "—" : `${summary.attendance}%`],
+    [t.sessions.month, month?.held ? `\u2066${month.attended} / ${month.held}\u2069` : "—"],
     ...(sessions ? [[t.track.sessions, sessionText(sessions)] as [string, string]] : []),
     [t.common.paid, money(summary.paid)],
     [t.common.left, money(summary.balance)],

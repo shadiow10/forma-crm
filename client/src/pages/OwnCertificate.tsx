@@ -69,7 +69,7 @@ export function useOwnCertificate() {
   const put = async (blob: Blob, layout: Layout, done: string) => {
     const path = `${folder}/${fileName(layout)}`;
     const { error } = await store().upload(path, blob, { contentType: "image/jpeg" });
-    if (error) { notify(c.ownBad); return false; }
+    if (error) { notify(c.ownBad, true); return false; }
     if (design) await store().remove([design.path]);
     setDesign({ path, blob, url: URL.createObjectURL(blob), layout });
     notify(done);
@@ -78,20 +78,20 @@ export function useOwnCertificate() {
   const run = async (work: () => Promise<boolean>) => {
     if (blocked()) return false;
     setBusy(true);
-    try { return await work(); } catch { notify(c.ownBad); return false; } finally { setBusy(false); }
+    try { return await work(); } catch { notify(c.ownBad, true); return false; } finally { setBusy(false); }
   };
   return {
     design, busy,
     // 2400 px on the long side: sharp on an A4 sheet, well under the bucket's 5 MB.
     upload: (file: File) => run(async () => {
-      if (!["image/png", "image/jpeg"].includes(file.type)) { notify(c.ownBad); return false; }
+      if (!["image/png", "image/jpeg"].includes(file.type)) { notify(c.ownBad, true); return false; }
       return put(await shrinkImage(file, 2400, "image/jpeg"), design?.layout ?? DEFAULT, c.ownSaved);
     }),
     saveLayout: (layout: Layout) => run(async () => (design ? put(design.blob, layout, c.ownPlaced) : false)),
     remove: () => run(async () => {
       if (!design) return false;
       const { error } = await store().remove([design.path]);
-      if (error) { notify(c.ownBad); return false; }
+      if (error) { notify(c.ownBad, true); return false; }
       setDesign(null);
       notify(c.ownRemoved);
       return true;
