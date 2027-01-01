@@ -3,11 +3,12 @@ import { useAppT } from "../appCopy";
 import { useData } from "../data";
 import type { Room } from "../lib/queries";
 import { groupRunsOn } from "../lib/queries";
-import { groupInRoomAt, sameRoom, weeklyRoomHours } from "../lib/rooms";
+import { sameRoom, weeklyRoomHours } from "../lib/rooms";
 import { supabase } from "../lib/supabase";
 import { FormModal, StampLine, useShowMore } from "../appUI";
-import { Badge, COLORS, DAYS, tint, EmptyState, Icon, MetricCard, PageHeader, Panel, todayISO } from "../ui";
+import { Badge, COLORS, DAYS, tint, EmptyState, Icon, MetricCard, PageHeader, Panel, formatTime, todayISO } from "../ui";
 import { timeRange } from "./Groups";
+import { useOccurrences } from "./SessionDrawer";
 
 // The school's rooms (0028): who studies where, and which rooms are in use right now.
 // The director adds, renames and removes rooms; the office reads this page.
@@ -19,10 +20,11 @@ export function Rooms({ openGroup }: { openGroup: (id: number) => void }) {
   // "Right now" moves on by itself: re-read the clock every minute.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60_000); return () => window.clearInterval(timer); }, []);
-  const today = DAYS[now.getDay()];
   const time = now.toTimeString().slice(0, 5);
   const running = groups.filter((group) => groupRunsOn(group, todayISO()));
-  const busy = new Map(rooms.map((room) => [room.id, groupInRoomAt(running, room.name, today, time)]));
+  // Today's real sessions: a cancelled one frees its room, an added one takes it.
+  const inUse = useOccurrences()(todayISO()).filter((item) => !item.cancelled && formatTime(item.start_time) <= time && time < formatTime(item.end_time));
+  const busy = new Map(rooms.map((room) => [room.id, inUse.find((item) => sameRoom(item.room, room.name))?.group]));
   const busyCount = [...busy.values()].filter(Boolean).length;
 
   const remove = async (room: Room) => await ask({ title: r.deleteTitle(room.name), danger: true, confirmLabel: t.common.del, text: r.deleteText })

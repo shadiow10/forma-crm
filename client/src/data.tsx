@@ -102,6 +102,11 @@ export function friendlyError(error: { code?: string; message: string }, e: AppC
   if (error.code === "CL018") return e.refundTooMuch; // more than what is left of the payment
   if (error.code === "CL019") return e.hasRefund; // a payment with a refund is not deleted, nor lowered below it
   if (error.code === "CL020") return e.alreadyEnrolled; // one running enrolment per course
+  if (error.code === "CL021") return e.sessionCancelled; // 0061
+  if (error.code === "CL022") return e.studentOwes;
+  if (error.code === "CL023") return e.recordGone;
+  if (error.code === "CL024") return e.enrollmentPaid;
+  if (error.code === "CL025") return e.teacherPaid;
   if (error.code === "CL006") return e.attendanceWindow; // 0037: a teacher's register, today and the 7 days before
   if (/fetch|network/i.test(error.message)) return e.network;
   // Raw Postgres messages name tables, columns and constraints. Dev console only: in production the
@@ -191,8 +196,8 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
     };
     const summaryOf = (studentId: number): StudentSummary => {
       const enrollments = enrollmentsByStudent.get(studentId) ?? [];
-      const latest = enrollments[enrollments.length - 1]; // loaded in enrolled_on order
       const billable = enrollments.filter((enrollment) => enrollment.status !== "Abandonné");
+      const latest = billable[billable.length - 1] ?? enrollments[enrollments.length - 1]; // loaded in enrolled_on order; a dropped one only when there is nothing else
       const total = billable.reduce((sum, enrollment) => sum + enrollment.total, 0);
       const paid = billable.reduce((sum, enrollment) => sum + balanceOf(enrollment.id).paid, 0);
       const balance = billable.reduce((sum, enrollment) => sum + balanceOf(enrollment.id).balance, 0);
@@ -209,7 +214,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
       courseDiscounts: data.courseDiscounts ?? [], // a copy cached before 0039 has none
       paymentCorrections: data.paymentCorrections ?? [],
       archivedStudents: data.archivedStudents ?? [],
-      features: data.features ?? { payments: false, months: false },
+      features: data.features ?? { payments: false, months: false, sessions: false },
       stamps: data.stamps ?? {}, // a copy cached before 0054 has none
       me: member,
       syncing,
@@ -236,7 +241,7 @@ export function DataProvider({ member, children, fallback }: { member: AuthMembe
         if (await reload()) notify(success); else notifyStale(t.errors.savedNotRefreshed);
         return true;
       },
-      studentById: new Map([...data.students, ...(data.archivedStudents ?? [])].map((student) => [student.id, student])),
+      studentById: new Map([...data.students, ...(data.archivedStudents ?? []), ...data.hiddenStudents].map((student) => [student.id, student])),
       groupById: new Map(data.groups.map((group) => [group.id, group])),
       summaryOf,
       balanceOf,

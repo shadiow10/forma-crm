@@ -1,4 +1,4 @@
-import type { Course, Enrollment, Group, GroupSession, GroupStudent, PayMode, Payment, Teacher } from "./queries";
+import type { Course, Enrollment, Group, GroupSession, GroupStudent, PayMode, Payment, Session, Teacher } from "./queries";
 
 // Money worked out from what the school already records: course durations, enrollment prices,
 // the weekly timetable and each teacher's hourly rate. Months are "YYYY-MM" strings.
@@ -41,12 +41,8 @@ export function plannedSessions(group: Group, course: Course | undefined, school
 }
 
 const hours = (time: string) => Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60;
-export const sessionHours = (group: Group) => (group.start_time && group.end_time ? Math.max(0, hours(group.end_time) - hours(group.start_time)) : 0);
+export const sessionHours = (group: Pick<Group, "start_time" | "end_time">) => (group.start_time && group.end_time ? Math.max(0, hours(group.end_time) - hours(group.start_time)) : 0);
 export const weeklyHours = (group: Group) => sessionHours(group) * group.days.length;
-
-// Days this group actually met in "YYYY-MM", from the registers taken.
-export const sessionsInMonth = (sessions: GroupSession[], groupId: number, month: string) =>
-  sessions.filter((session) => session.group_id === groupId && session.session_date.slice(0, 7) === month).length;
 
 // What each teacher earns in a month, for every group of theirs that has students running the course
 // that month, by their pay mode (0030): the hours held × the hourly rate; or the students running
@@ -64,8 +60,10 @@ export const sessionsInMonth = (sessions: GroupSession[], groupId: number, month
 // out); a teacher on a share of the fees (0038) gets revenue_share % of it, and the school keeps
 // revenue − amount whatever the mode.
 // ponytail: group_students has no dates, so a past month counts today's members; dated membership if that matters.
+// One session can have its own hours, or its own teacher (0061): the hours go to whoever gave it, and
+// so does its share of a per-student pay. The fees stay with the group's teacher.
 export type PayRow = { minutes: number; hours: number; students: number; held: number; planned: number; studentPay: number; revenue: number; amount: number; groups: Group[]; mode: PayMode };
-export function teacherPay(month: string, data: { groups: Group[]; teachers: Teacher[]; enrollments: Enrollment[]; courses: Course[]; groupSessions: GroupSession[]; groupStudents?: GroupStudent[]; schoolSessions?: number; payments?: Payment[] }) {
+export function teacherPay(month: string, data: { groups: Group[]; teachers: Teacher[]; enrollments: Enrollment[]; courses: Course[]; groupSessions: GroupSession[]; groupStudents?: GroupStudent[]; schoolSessions?: number; payments?: Payment[]; sessions?: Session[] }) {
   const courseById = new Map(data.courses.map((course) => [course.id, course]));
   const pay = new Map<number, PayRow>();
   const groupOfEnrollment = new Map(data.enrollments.map((enrollment) => [enrollment.id, enrollment.group_id]));
@@ -75,30 +73,47 @@ export function teacherPay(month: string, data: { groups: Group[]; teachers: Tea
     if (groupId == null || payment.status === "deleted" || !payment.paid_on.startsWith(month)) continue;
     groupRevenue.set(groupId, (groupRevenue.get(groupId) ?? 0) + payment.amount);
   }
+  const changed = new Map((data.sessions ?? []).map((session) => [`${session.group_id}|${session.session_date}|${session.extra ? session.id : 0}`, session]));
+  const teacherById = new Map(data.teachers.map((teacher) => [teacher.id, teacher]));
   const amountOf = (teacher: Teacher, row: PayRow) => row.mode === "month" ? teacher.monthly_salary ?? 0
     : row.mode === "student" ? Math.round(row.studentPay)
     : row.mode === "percent" ? Math.round(row.revenue * (teacher.revenue_share ?? 0) / 100)
     : Math.round(row.minutes * (teacher.hourly_rate ?? 0) / 60);
   for (const group of data.groups) {
-    const teacher = data.teachers.find((item) => item.id === group.teacher_id);
-    if (!teacher) continue;
+    // The sessions held that month, by the teacher who gave them.
+    const given = new Map<number, { held: number; minutes: number }>(group.teacher_id === null ? [] : [[group.teacher_id, { held: 0, minutes: 0 }]]);
+    let held = 0;
+    for (const session of data.groupSessions) {
+      if (session.group_id !== group.id || session.session_date.slice(0, 7) !== month) continue;
+      held++;
+      const own = changed.get(`${group.id}|${session.session_date}|${session.slot ?? 0}`);
+      const by = own?.teacher_id ?? group.teacher_id;
+      if (by === null) continue;
+      const row = given.get(by) ?? { held: 0, minutes: 0 };
+      given.set(by, { held: row.held + 1, minutes: row.minutes + Math.round(sessionHours(own?.start_time ? own : group) * 60) });
+    }
     // A dropped monthly enrollment still ran until its ends_on; a dropped formation never counts.
     const here = data.enrollments.filter((enrollment) => enrollment.group_id === group.id);
     const runningIds = new Set(here.filter((enrollment) => (enrollment.monthly_fee != null || enrollment.status !== "Abandonné") && runsIn(enrollment, courseById.get(enrollment.course_id), month)).map((enrollment) => enrollment.student_id));
-    const held = sessionsInMonth(data.groupSessions, group.id, month);
     if (group.status === "Annulé" && !held) continue; // cancelled: only the months it really met
     const revenue = groupRevenue.get(group.id) ?? 0;
     if (!runningIds.size && !held && !revenue) continue;
+    if (group.deleted_at && group.deleted_at.slice(0, 7) < month && !held && !revenue) continue; // deleted before
     const stopped = new Set(here.map((enrollment) => enrollment.student_id).filter((id) => !runningIds.has(id)));
     const members = (data.groupStudents ?? []).filter((member) => member.group_id === group.id && !stopped.has(member.student_id)).map((member) => member.student_id);
     const running = new Set([...runningIds, ...members]).size;
-    const minutes = Math.round(held * sessionHours(group) * 60);
     const planned = plannedSessions(group, courseById.get(group.course_id ?? -1), data.schoolSessions ?? 8, month);
-    const share = planned > 0 ? Math.min(1, held / planned) : 1; // no timetable to compare with: paid in full
+    for (const [teacherId, part] of given) {
+    const teacher = teacherById.get(teacherId);
+    if (!teacher) continue;
+    const main = teacherId === group.teacher_id;
+    const all = Math.max(planned, held);
+    const share = all > 0 ? part.held / all : 1; // no timetable to compare with: paid in full
     const row = pay.get(teacher.id) ?? { minutes: 0, hours: 0, students: 0, held: 0, planned: 0, studentPay: 0, revenue: 0, amount: 0, groups: [], mode: teacher.pay_mode ?? "hour" };
-    const next = { ...row, minutes: row.minutes + minutes, hours: Math.round((row.minutes + minutes) / 0.6) / 100, students: row.students + running, held: row.held + held, planned: row.planned + planned,
-      studentPay: row.studentPay + running * (teacher.per_student_rate ?? 0) * share, revenue: row.revenue + revenue, groups: [...row.groups, group] };
+    const next = { ...row, minutes: row.minutes + part.minutes, hours: Math.round((row.minutes + part.minutes) / 0.6) / 100, students: row.students + running, held: row.held + part.held, planned: row.planned + (main ? planned : part.held),
+      studentPay: row.studentPay + running * (teacher.per_student_rate ?? 0) * share, revenue: row.revenue + (main ? revenue : 0), groups: [...row.groups, group] };
     pay.set(teacher.id, { ...next, amount: amountOf(teacher, next) });
+    }
   }
   return pay;
 }
@@ -148,11 +163,15 @@ export function usedSessions(enrollment: Enrollment, groupSessions: GroupSession
 
 // A course paid as a whole: sessions held, out of the timetable days between its first and last class.
 // null without both dates: there is no total to compare with.
-export function courseSessions(group: Group, groupSessions: GroupSession[]) {
+// A cancelled session is no longer planned, an added one is.
+export function courseSessions(group: Group, groupSessions: GroupSession[], sessions: Session[] = []) {
   if (!group.starts_on || !group.ends_on || !group.days.length) return null;
   const held = groupSessions.filter((session) => session.group_id === group.id).length;
   let planned = 0;
   const end = new Date(`${group.ends_on}T00:00:00`);
   for (let day = new Date(`${group.starts_on}T00:00:00`); day <= end; day.setDate(day.getDate() + 1)) if (group.days.includes(WEEK[day.getDay()])) planned++;
+  const mine = sessions.filter((session) => session.group_id === group.id && session.session_date >= group.starts_on! && session.session_date <= group.ends_on!);
+  planned += mine.filter((session) => session.extra && !session.cancelled).length
+    - mine.filter((session) => !session.extra && session.cancelled && group.days.includes(WEEK[new Date(`${session.session_date}T00:00:00`).getDay()])).length;
   return { held, planned: Math.max(planned, held) };
 }

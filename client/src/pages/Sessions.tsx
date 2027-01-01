@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useAppT } from "../appCopy";
 import { useData } from "../data";
-import { courseSessions, usedSessions } from "../lib/finance";
+import { addMonths, courseSessions, usedSessions } from "../lib/finance";
 import type { SessionMark } from "../lib/finance";
 import { fetchAll } from "../lib/queries";
 import type { Enrollment } from "../lib/queries";
 import { supabase } from "../lib/supabase";
+import { todayISO } from "../ui";
 
 // "How many sessions do I have left?" (Task 8). Counted here from the group's sessions and the
 // student's own marks; once the database gives sessions_used and sessions_paid, those are shown.
@@ -25,7 +26,7 @@ export type SessionCount = { used: number; paid: number; monthsPaid: number | nu
 // Returns the count of an enrolment, or null when it is not known (still loading, not readable, or
 // a course without dates): better nothing than a wrong number.
 export function useSessionCount(enrollments: Enrollment[]) {
-  const { courses, groupById, groupSessions, school, balanceOf } = useData();
+  const { courses, groupById, groupSessions, sessions, school, balanceOf } = useData();
   const [, redraw] = useState(0);
   const toRead = [...new Set(enrollments.filter((item) => item.monthly_fee && balanceOf(item.id).sessionsUsed === null).map((item) => item.student_id))].sort((a, b) => a - b).join(",");
   useEffect(() => {
@@ -37,7 +38,7 @@ export function useSessionCount(enrollments: Enrollment[]) {
   return (enrollment: Enrollment): SessionCount | null => {
     const group = enrollment.group_id ? groupById.get(enrollment.group_id) : undefined;
     if (enrollment.monthly_fee === null) {
-      const whole = group && courseSessions(group, groupSessions);
+      const whole = group && courseSessions(group, groupSessions, sessions);
       return whole ? { used: whole.held, paid: whole.planned, monthsPaid: null } : null;
     }
     if (!enrollment.monthly_fee) return null; // free: nothing is paid by the month
@@ -56,4 +57,31 @@ export function useSessionText() {
   const m = useAppT().track;
   return (count: SessionCount) => count.monthsPaid === null ? m.held(count.used, count.paid)
     : [`\u2066${count.used}/${count.paid}\u2069`, count.monthsPaid > 0 ? m.paidUpTo(count.monthsPaid) : "", count.used > count.paid ? m.sessionsOwed(count.used - count.paid) : m.sessionsLeft(count.paid - count.used)].filter(Boolean).join(" · ");
+}
+
+// This month's sessions of a student: attended out of held, one line per group. An excused session is
+// told apart and a cancelled one does not count. null until read.
+export type MonthSessions = { attended: number; held: number; groups: { id: number; name: string; attended: number; held: number; absent: number; excused: number }[] };
+export function useMonthSessions(studentId: number): MonthSessions | null {
+  const { sessions, allGroups, groupSessions, features } = useData();
+  const [marks, setMarks] = useState<{ group_id: number; session_date: string; status: string; slot?: number }[] | null>(null);
+  const month = todayISO().slice(0, 7);
+  useEffect(() => {
+    let live = true;
+    supabase.from("attendance").select(features.sessions ? "group_id, session_date, status, slot" : "group_id, session_date, status").eq("student_id", studentId).gte("session_date", `${month}-01`).lt("session_date", `${addMonths(month, 1)}-01`)
+      .then(({ data }) => { if (live && data) setMarks(data as unknown as typeof marks); });
+    return () => { live = false; };
+  }, [studentId, month, groupSessions, features.sessions]); // groupSessions: read again after every refresh
+  if (!marks) return null;
+  const cancelled = new Set(sessions.filter((session) => session.cancelled).map((session) => `${session.group_id}|${session.session_date}|${session.extra ? session.id : 0}`));
+  const groups = new Map<number, MonthSessions["groups"][number]>();
+  for (const mark of marks) {
+    if (cancelled.has(`${mark.group_id}|${mark.session_date}|${mark.slot ?? 0}`)) continue;
+    const row = groups.get(mark.group_id) ?? { id: mark.group_id, name: allGroups.find((group) => group.id === mark.group_id)?.name ?? "—", attended: 0, held: 0, absent: 0, excused: 0 };
+    if (mark.status === "E") row.excused++;
+    else { row.held++; if (mark.status === "A") row.absent++; else row.attended++; }
+    groups.set(mark.group_id, row);
+  }
+  const list = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return { groups: list, attended: list.reduce((sum, row) => sum + row.attended, 0), held: list.reduce((sum, row) => sum + row.held, 0) };
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Complaints } from "./pages/Complaints";
 import { rolePages } from "./auth";
-import type { Member, PageKey } from "./auth";
+import type { Member, GoTo, PageKey } from "./auth";
 import { useAppT } from "./appCopy";
 import { friendlyError, useData } from "./data";
 import { usePage } from "./i18n";
@@ -108,7 +108,7 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
   const allowed = rolePages[member.role].filter((key) => !(isSoutien && key === "certificates"));
   const resolve = (key: PageKey | undefined) => (key && allowed.includes(key) ? key : allowed[0]);
   const [page, setPage] = useState<PageKey>(() => resolve(pageAt(window.location.pathname)));
-  const [attendanceGroup, setAttendanceGroup] = useState<number>();
+  const [attendance, setAttendance] = useState<{ group?: number; at?: { date: string; slot: number } }>({});
   // A student card's QR code opens /etudiants?eleve=<id>: straight to that student's profile.
   const [studentId, setStudentId] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get("eleve")) || null);
   const [groupId, setGroupId] = useState<number | null>(null);
@@ -127,9 +127,9 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
   }, []);
   useEffect(() => { document.title = `${t.nav[page]} · ${school.name}`; }, [page, school.name, t]);
 
-  const goTo = (key: PageKey, forGroup?: number) => {
+  const goTo: GoTo = (key, forGroup, at) => {
     if (!allowed.includes(key)) return;
-    if (key === "attendance") setAttendanceGroup(forGroup);
+    if (key === "attendance") setAttendance({ group: forGroup, at });
     if (key !== page) window.history.pushState(null, "", pathOf(key));
     setPage(key);
     setSidebarOpen(false);
@@ -152,8 +152,8 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
       case "formations": return <Courses />;
       case "teachers": return <Teachers />;
       case "groups": return <Groups openGroup={setGroupId} />;
-      case "planning": return <Planning openGroup={setGroupId} />;
-      case "attendance": return <Attendance key={attendanceGroup ?? "default"} initialGroupId={attendanceGroup} />;
+      case "planning": return <Planning openGroup={setGroupId} goTo={goTo} />;
+      case "attendance": return <Attendance key={JSON.stringify(attendance)} initialGroupId={attendance.group} at={attendance.at} />;
       case "payments": return <Payments openStudent={setStudentId} />;
       case "rooms": return <Rooms openGroup={setGroupId} />;
       case "analytics": return <Analytics />;
@@ -216,6 +216,6 @@ export default function App({ member, email, userId, onSignOut }: { member: Memb
     </nav>
     {studentId !== null && <StudentDrawer key={studentId} studentId={studentId} onClose={() => setStudentId(null)} />}
     {groupId !== null && <GroupDrawer key={groupId} groupId={groupId} onClose={() => setGroupId(null)} goTo={goTo} />}
-    {notice && <div key={notice} className="toast" role={noticeWarning ? "alert" : "status"}><span className={noticeWarning ? "toast-check toast-warning" : "toast-check"}><Icon name={noticeWarning ? "warning" : "check"} size={14} /></span><span>{notice}</span>{noticeRetry && <button className="toast-retry" onClick={noticeRetry}>{t.errors.retry}</button>}<button onClick={clearNotice} aria-label={t.common.close}><Icon name="close" size={14} /></button></div>}
+    {notice && <div key={notice} className={noticeWarning ? "toast toast-error" : "toast"} role={noticeWarning ? "alert" : "status"}><span className={noticeWarning ? "toast-check toast-warning" : "toast-check"}><Icon name={noticeWarning ? "warning" : "check"} size={14} /></span><span>{notice}</span>{noticeRetry && <button className="toast-retry" onClick={noticeRetry}>{t.errors.retry}</button>}<button onClick={clearNotice} aria-label={t.common.close}><Icon name="close" size={14} /></button></div>}
   </div>;
 }

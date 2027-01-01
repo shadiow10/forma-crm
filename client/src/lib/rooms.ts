@@ -18,11 +18,6 @@ export function roomClashes(groups: Group[], room: string, days: string[], start
     && hhmm(group.start_time) < end && start < hhmm(group.end_time));
 }
 
-// The group in this room right now (day name as stored: "Dim"… and "HH:MM"), if any.
-export const groupInRoomAt = (groups: Group[], room: string, day: string, time: string) =>
-  groups.find((group) => group.status !== "Annulé" && sameRoom(group.room, room) && group.days.includes(day)
-    && hhmm(group.start_time) <= time && time < hhmm(group.end_time));
-
 // Hours of classes per week in this room.
 export const weeklyRoomHours = (groups: Group[], room: string) => groups
   .filter((group) => group.status !== "Annulé" && sameRoom(group.room, room) && group.start_time && group.end_time)

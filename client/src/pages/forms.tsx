@@ -14,7 +14,7 @@ import { Button, DAYS, EmptyState, PALETTE, formatDate, formatDateTime, formatTi
 
 // Stored values; their labels are translated where they are shown.
 // Enrolment and group dates (testing, error 3); a date of birth or a payment is never in the future.
-const DATE_RANGE = { minDate: "2000-01-01", maxDate: "2100-12-31" };
+export const DATE_RANGE = { minDate: "2000-01-01", maxDate: "2100-12-31" };
 const oddTime = (time: string | undefined) => Boolean(time) && (time! < "06:00" || time! > "23:00");
 
 export const METHODS = ["Espèces", "Virement", "Chèque"];
@@ -43,15 +43,13 @@ export const levelOptions = (none: string) => [{ value: "", label: none }, ...LE
 export function StudentForm({ student, onClose, onSaved }: { student?: Student; onClose: () => void; onSaved?: (id: number) => void }) {
   const t = useAppT();
   const f = t.student;
-  const { school, save, isSoutien, members, students, me } = useData();
-  // Who follows the student: the team, as far as this person may see it, and the names already in use.
-  const team = [...new Set([...members.map((member) => member.full_name || member.email), me.full_name, ...students.map((item) => item.staff), student?.staff].filter((name): name is string => Boolean(name)))].sort();
+  const { school, save, isSoutien } = useData();
   return <FormModal
     title={student ? f.formEdit : f.formNew} subtitle={f.formSubject} submitLabel={student ? t.common.save : f.submitNew} onClose={onClose}
     initial={{
       // Saved before names were split: the old full name goes in "Nom", to be divided by hand.
       last_name: student?.last_name ?? (student?.first_name ? "" : student?.full_name ?? ""), first_name: student?.first_name ?? "", phone: student?.phone ?? "", email: student?.email ?? "", dob: student?.dob ?? "",
-      level: student?.level ?? "", filiere: student?.filiere ?? "", parent_name: student?.parent_name ?? "", parent_phone: student?.parent_phone ?? "", staff: student?.staff ?? "",
+      level: student?.level ?? "", filiere: student?.filiere ?? "", parent_name: student?.parent_name ?? "", parent_phone: student?.parent_phone ?? "",
     }}
     fields={(values) => [
       { key: "last_name", label: f.fLast, required: true, name: true, placeholder: f.fLastPlaceholder },
@@ -65,13 +63,12 @@ export function StudentForm({ student, onClose, onSaved }: { student?: Student; 
       ] : []),
       { key: "email", label: t.common.email, type: "email", placeholder: f.fEmailPlaceholder },
       { key: "dob", label: f.fDob, type: "date", minDate: "1900-01-01", maxDate: todayISO() },
-      { key: "staff", label: t.track.staff, type: "select", options: [{ value: "", label: t.track.staffNone }, ...team.map((name) => ({ value: name, label: name }))] },
     ]}
     onSubmit={async (values) => {
       const row = {
         // full_name stays what the app searches and sorts on: "NOM Prénom", as on an Algerian card.
         last_name: values.last_name.trim(), first_name: values.first_name.trim(), full_name: `${values.last_name.trim()} ${values.first_name.trim()}`, phone: values.phone.trim(), email: text(values.email), dob: values.dob || null,
-        parent_name: text(values.parent_name), parent_phone: text(values.parent_phone), staff: values.staff || null,
+        parent_name: text(values.parent_name), parent_phone: text(values.parent_phone),
         ...(isSoutien ? { level: values.level || null, filiere: values.level.endsWith("AS") ? values.filiere || null : null } : {}),
       };
       let id = student?.id;
@@ -349,7 +346,9 @@ export function GroupForm({ group, onClose }: { group?: Group; onClose: () => vo
         ? { key: "room", label: t.rooms.pickFree, type: "select" as const, options: roomOptions(values) }
         : { key: "room", label: g.fRoom, placeholder: g.fRoomPlaceholder },
       { key: "capacity", label: g.fCapacity, type: "number", required: true, min: 1 },
-      { key: "status", label: t.common.status, type: "select", options: ["Ouvert", "Annulé"].map((value) => ({ value, label: labelOf(t.v.status, value) })) },
+      // A group is no longer cancelled as a whole: one session is, from the timetable, or the group is
+      // deleted. Those cancelled before can be opened again.
+      ...(group?.status === "Annulé" ? [{ key: "status", label: t.common.status, type: "select" as const, options: ["Ouvert", "Annulé"].map((value) => ({ value, label: labelOf(t.v.status, value) })) }] : []),
     ]}
     validate={(values) => {
       const open = values.status !== "Annulé" && values.start_time < values.end_time;
@@ -391,7 +390,7 @@ export function ProofDialog({ payment, studentId, onClose }: { payment: Payment;
     void supabase.from("payment_proof_changes").select("id, old_path, reason, changed_by_name, changed_at").eq("payment_id", payment.id).order("changed_at", { ascending: false })
       .then(({ data }) => setHistory((data as ProofChange[] | null) ?? []));
   }, [payment.id]);
-  const open = async (path: string) => { if (!(await openFile(path))) notify(t.student.docMissing); };
+  const open = async (path: string) => { if (!(await openFile(path))) notify(t.student.docMissing, true); };
   return <FormModal title={payment.proof_path ? p.changeProof : p.addProof} subtitle={p.proofTitle} submitLabel={t.common.save} onClose={onClose}
     initial={{ proof: "", reason: "" }}
     fields={[
@@ -472,8 +471,8 @@ export function EnrollmentEditForm({ enrollment, onClose }: { enrollment: Enroll
 export function PaymentEditForm({ payment, onClose }: { payment: Payment; onClose: () => void }) {
   const t = useAppT();
   const p = t.payments;
-  const { school, enrollments, balanceOf, money, save, features } = useData();
-  const enrollment = enrollments.find((item) => item.id === payment.enrollment_id);
+  const { school, allEnrollments, balanceOf, money, save, features } = useData();
+  const enrollment = allEnrollments.find((item) => item.id === payment.enrollment_id);
   // The same maximum as a new payment, with this one left out: what is owed, plus the months ahead.
   const fee = enrollment?.monthly_fee ?? null;
   const maxFor = (ahead: number) => paymentCap({ owed: enrollment?.total ?? 0, paid: balanceOf(payment.enrollment_id).paid - payment.amount, fee, ahead, running: isRunning(enrollment) });

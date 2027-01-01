@@ -3,6 +3,7 @@ import { useAppT } from "../appCopy";
 import { useData } from "../data";
 import { locale } from "../lang";
 import { reEnrollmentIds, teacherPay, totalPay } from "../lib/finance";
+import { usePayData } from "./TeacherRecord";
 import { COLORS, MetricCard, PageHeader, Panel, percent, todayISO } from "../ui";
 
 // One bar per month, zero line in the middle when there are losses. The value is in the hover title and in the table.
@@ -30,14 +31,14 @@ function BarChart({ bars, label }: { bars: { key: string; label: string; value: 
 export function Analytics() {
   const t = useAppT();
   const a = t.analytics;
-  const { payments, enrollments, groups, teachers, courses, groupSessions, groupStudents, school, money } = useData();
+  const { payments, allEnrollments: enrollments, money } = useData();
   const thisMonth = todayISO().slice(0, 7);
   const years = [...new Set([thisMonth.slice(0, 4), ...payments.map((payment) => payment.paid_on.slice(0, 4)), ...enrollments.map((enrollment) => enrollment.enrolled_on.slice(0, 4))])].sort().reverse();
   const [year, setYear] = useState(years[0]);
   const [table, setTable] = useState(false);
 
   const again = reEnrollmentIds(enrollments);
-  const payData = { groups, teachers, enrollments, courses, groupSessions, groupStudents, schoolSessions: school.sessions_per_month, payments };
+  const payData = usePayData();
   // Months not reached yet stay empty rather than showing a zero.
   const monthStats = (month: string) => {
     if (month > thisMonth) return null;

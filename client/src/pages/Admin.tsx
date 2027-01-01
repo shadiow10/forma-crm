@@ -140,13 +140,13 @@ function SchoolSettings() {
   // <school>/0/logo-….png: a new file each time, the old one removed once the school points to the new one.
   const uploadLogo = async (file: File | undefined) => {
     if (!file || blocked()) return;
-    if (!["image/png", "image/jpeg"].includes(file.type)) return notify(s.logoBad);
+    if (!["image/png", "image/jpeg"].includes(file.type)) return notify(s.logoBad, true);
     setUploading(true);
     const small = await shrinkImage(file, 400, "image/png").catch(() => null); // null: the image is damaged
-    if (!small) { setUploading(false); return notify(s.logoBad); }
+    if (!small) { setUploading(false); return notify(s.logoBad, true); }
     const path = `${school.id}/0/logo-${Date.now()}.png`;
     const stored = await supabase.storage.from(BUCKET).upload(path, small, { contentType: "image/png" });
-    if (stored.error) { setUploading(false); return notify(s.logoBad); }
+    if (stored.error) { setUploading(false); return notify(s.logoBad, true); }
     const old = school.logo_path;
     const ok = await save(() => supabase.from("schools").update({ logo_path: path }).eq("id", school.id), s.logoSaved);
     await supabase.storage.from(BUCKET).remove([ok ? old : path].filter((item): item is string => Boolean(item)));
@@ -324,7 +324,7 @@ function Subscription() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const load = () => supabase.rpc("pending_renewal", { p_school_id: school.id })
-    .then(({ data, error: failed }) => { if (failed) notify(friendlyError(failed, t.errors)); else setPending((data as { billing: PlanId; created_at: string }[] | null)?.[0] ?? null); });
+    .then(({ data, error: failed }) => { if (failed) notify(friendlyError(failed, t.errors), true); else setPending((data as { billing: PlanId; created_at: string }[] | null)?.[0] ?? null); });
   useEffect(() => { if (isDirector) void load(); }, [school.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Only when a plan has to be chosen: a free trial, or a subscription that has ended (grace days,
   // then read-only). A school with a running plan sees nothing, unless a request is still pending.
@@ -337,7 +337,7 @@ function Subscription() {
     setBusy(true);
     const { error: failed } = await supabase.rpc("request_renewal", { p_school_id: school.id, p_billing: plan, p_phone: mobile(phone) });
     setBusy(false);
-    if (failed) return notify(friendlyError(failed, t.errors));
+    if (failed) return notify(friendlyError(failed, t.errors), true);
     notify(s.planSent);
     setEditing(false);
     await load();
@@ -371,7 +371,7 @@ function StudentLimit() {
   const [choice, setChoice] = useState<string>(String(EXTRA_PACKS[0].students));
   const [busy, setBusy] = useState(false);
   const load = () => supabase.from("student_packs").select("pack, on_quote").eq("school_id", school.id).eq("status", "nouveau")
-    .then(({ data, error }) => { if (error) notify(friendlyError(error, t.errors)); else setPending(data ?? []); });
+    .then(({ data, error }) => { if (error) notify(friendlyError(error, t.errors), true); else setPending(data ?? []); });
   useEffect(() => { void load(); }, [school.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (pack: number | null, onQuote: boolean) => onQuote || pack === null ? s.packQuote : `+${pack} · ${money(EXTRA_PACKS.find((item) => item.students === pack)?.price ?? 0)}`;
   const request = async () => {
@@ -467,7 +467,7 @@ function UserSettings({ userId }: { userId: string }) {
           school_id: school.id, email: values.email.trim(), full_name: values.full_name.trim(), role: values.role,
           teacher_id: values.role === "teacher" ? Number(values.teacher) : null,
         } });
-        if (error) { notify(await invokeError(error, s.inviteFailed, s.inviteUnavailable)); return false; }
+        if (error) { notify(await invokeError(error, s.inviteFailed, s.inviteUnavailable), true); return false; }
         await reload();
         // A login whose access was removed keeps its password: no new email is sent.
         notify(data?.reactivated ? s.reactivated(values.email.trim()) : s.invited(values.email.trim()));
@@ -492,15 +492,16 @@ function UserSettings({ userId }: { userId: string }) {
 type LogRow = { id: number; at: string; actor: string | null; actor_name: string | null; table_name: string; action: "INSERT" | "UPDATE" | "DELETE"; old_row: Record<string, any> | null; new_row: Record<string, any> | null; changed: string[] | null };
 // The log keeps no personal details, only the names of the fields that changed (see migration 0012),
 // so names are resolved against the live data and fall back once the record is gone.
-const LOG_KINDS = ["", "payments", "enrollments", "students", "school_members", "courses", "discounts", "teachers", "groups", "group_students", "attendance", "rooms", "student_documents", "student_notes", "complaints"];
-const LOG_ICONS: Record<string, IconName> = { payments: "wallet", enrollments: "enrol", students: "graduation", school_members: "lock", courses: "book", course_discounts: "wallet", discounts: "wallet", teachers: "teacher", groups: "users", group_students: "users", attendance: "check", rooms: "door", student_documents: "file", student_notes: "edit", complaints: "warning" };
+const LOG_KINDS = ["", "payments", "enrollments", "students", "school_members", "courses", "discounts", "teachers", "groups", "group_students", "sessions", "attendance", "teacher_payments", "rooms", "student_documents", "student_notes", "complaints"];
+const LOG_ICONS: Record<string, IconName> = { sessions: "calendar", teacher_payments: "wallet", payments: "wallet", enrollments: "enrol", students: "graduation", school_members: "lock", courses: "book", course_discounts: "wallet", discounts: "wallet", teachers: "teacher", groups: "users", group_students: "users", attendance: "check", rooms: "door", student_documents: "file", student_notes: "edit", complaints: "warning" };
 
 const STAMP_FIELDS = ["created_by_name", "updated_at", "updated_by_name"];
 
 function ActivityLog() {
   const t = useAppT();
   const s = t.settings;
-  const { studentById, enrollments, courses, teachers, groupById, members, money, notify } = useData();
+  const { studentById, allEnrollments: enrollments, courses, teachers, allGroups, members, money, notify } = useData();
+  const groupName = (id: number) => allGroups.find((group) => group.id === id)?.name ?? "";
   // The "added by / changed by" stamps (0054) move with every change: not worth naming.
   const changedFields = (changed: string[] | null) => {
     const fields = (changed ?? []).filter((field) => !STAMP_FIELDS.includes(field));
@@ -513,7 +514,7 @@ function ActivityLog() {
     let query = supabase.from("activity_log").select("id, at, actor, actor_name, table_name, action, old_row, new_row, changed").order("at", { ascending: false }).limit(200);
     if (kind) query = query.eq("table_name", kind);
     query.then(({ data, error }) => {
-      if (error) notify(friendlyError(error, t.errors));
+      if (error) notify(friendlyError(error, t.errors), true);
       setRows((data ?? []) as LogRow[]);
     });
   }, [kind, notify, t]);
@@ -526,7 +527,11 @@ function ActivityLog() {
     const member = members.find((item) => item.user_id === userId);
     return member?.full_name || member?.email || s.someUser;
   };
-  const describe = ({ table_name, action, old_row: old, new_row: row, changed }: LogRow) => {
+  // Hidden with its history (0061): to whoever reads the journal, deleted.
+  const actionOf = ({ action, old_row, new_row }: LogRow) => (action === "UPDATE" && !old_row?.deleted_at && new_row?.deleted_at ? "DELETE" : action);
+  const describe = (line: LogRow) => {
+    const { table_name, old_row: old, new_row: row, changed } = line;
+    const action = actionOf(line);
     const data = (row ?? old)!;
     if (table_name === "payments") {
       const method = labelOf(t.v.method, data.method);
@@ -553,8 +558,10 @@ function ActivityLog() {
       const name = table_name === "courses" || table_name === "groups" || table_name === "rooms" || table_name === "discounts" ? data.name
         : table_name === "course_discounts" ? `« ${data.label} » (${courses.find((course) => course.id === data.course_id)?.name ?? s.someCourse})`
         : table_name === "teachers" ? teachers.find((teacher) => teacher.id === data.id)?.full_name ?? ""
-        : table_name === "group_students" ? `${studentName(data.student_id)} · ${groupById.get(data.group_id)?.name ?? ""}`
+        : table_name === "group_students" ? `${studentName(data.student_id)} · ${groupName(data.group_id)}`
         : table_name === "complaints" ? `#${data.id}${data.status ? ` (${t.complaints.statuses[data.status] ?? data.status})` : ""}${data.student_id ? ` · ${studentName(data.student_id)}` : ""}`
+        : table_name === "sessions" ? `${groupName(data.group_id)} · ${formatDate(data.session_date)}${data.cancelled ? ` (${t.sessions.cancelled})` : ""}`
+        : table_name === "teacher_payments" ? `${teachers.find((teacher) => teacher.id === data.teacher_id)?.full_name ?? ""} · ${money(data.amount)} · ${data.month}`
         : table_name === "attendance" ? `${studentName(data.student_id)} · ${data.session_date ? formatDate(data.session_date) : ""}${data.status ? ` (${t.attendance.labels[data.status] ?? data.status})` : ""}`
         : studentName(data.student_id);
       return s.logGeneric(action, s.logThing[table_name] ?? table_name, name ?? "", action === "UPDATE" ? changedFields(changed) : "");
@@ -569,7 +576,7 @@ function ActivityLog() {
 
   return <Panel title={s.log} action={<select className="select" aria-label={s.logKind} value={kind} onChange={(event) => setKind(event.target.value)}>{LOG_KINDS.map((value) => <option key={value} value={value}>{s.logKinds[value]}</option>)}</select>}>
     {!rows ? <p className="muted-copy">{t.common.loading}</p> : rows.length ? <ShowMore items={rows}>{(list) => <div className="activity-log">{list.map((row) => <div className="activity-log-row" key={row.id}>
-      <span className="activity-icon" style={{ background: row.action === "DELETE" ? "var(--bad-bg)" : COLORS.tealLight, color: row.action === "DELETE" ? COLORS.red : COLORS.teal }}><Icon name={LOG_ICONS[row.table_name] ?? "file"} size={14} /></span>
+      <span className="activity-icon" style={{ background: actionOf(row) === "DELETE" ? "var(--bad-bg)" : COLORS.tealLight, color: actionOf(row) === "DELETE" ? COLORS.red : COLORS.teal }}><Icon name={LOG_ICONS[row.table_name] ?? "file"} size={14} /></span>
       <p><strong>{row.actor_name || (row.actor ? s.someone : s.system)}</strong> {describe(row)}</p>
       <time dateTime={row.at}>{time(row.at)}</time>
     </div>)}</div>}</ShowMore> : <EmptyState title={s.emptyLog} text={s.emptyLogText} />}

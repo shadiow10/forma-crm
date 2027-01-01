@@ -209,6 +209,8 @@ assert.equal(studentLog.new_row.stage, "encours", "non-identifying columns keep 
 
 // A student with payments is archived, not deleted (0044): clear the payments first.
 await db.query("delete from payments where enrollment_id in (select id from enrollments where student_id = 1)"); // only the platform erases payments (0048)
+await assert.rejects(as("D", "delete from students where id = 1"), { code: "CL022" }, "nor while something is owed (0061)");
+await db.query("delete from enrollments where student_id = 1");
 await as("D", "delete from students where id = 1");
 const deletedLog = (await as("D", "select old_row, changed from activity_log where table_name = 'students' and action = 'DELETE' order by id desc limit 1"))[0];
 assert.equal(deletedLog.old_row.full_name, undefined, "a deleted student leaves no name behind");
@@ -264,8 +266,8 @@ assert.ok(await fails("D", "update students set id = 999 where id = 1"), "ids ar
 assert.ok(await fails("S", "update enrollments set total = 0 where id = 3"), "secretaire cannot lower what a student owes");
 assert.equal((await as("S", "update enrollments set status = 'En cours' where id = 3 returning id")).length, 1, "secretaire still updates status");
 assert.equal((await as("D", "update enrollments set total = total + 1 where id = 3 returning id")).length, 1, "the director may set a price of their own (0053)");
-assert.ok(!(await fails("T", `insert into attendance values (1, 5, 7, current_date, 'L') on conflict (group_id, student_id, session_date)
-  do update set school_id = excluded.school_id, group_id = excluded.group_id, student_id = excluded.student_id, session_date = excluded.session_date, status = excluded.status`)), "attendance upsert (as the app sends it) still works");
+assert.ok(!(await fails("T", `insert into attendance (school_id, group_id, student_id, session_date, status, slot) values (1, 5, 7, current_date, 'L', 0) on conflict (group_id, student_id, session_date, slot)
+  do update set school_id = excluded.school_id, group_id = excluded.group_id, student_id = excluded.student_id, session_date = excluded.session_date, status = excluded.status, slot = excluded.slot`)), "attendance upsert (as the app sends it) still works");
 // A school keeps at least one director; swapping directors within one transaction is allowed.
 assert.ok(await fails("D", `delete from school_members where user_id = '${U.D}'`), "the last director cannot be removed");
 assert.ok(await fails("D", `update school_members set role = 'secretaire' where user_id = '${U.D}'`), "the last director cannot be demoted");

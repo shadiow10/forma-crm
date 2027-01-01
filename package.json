@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "format": "prettier --write .",
-    "test:lib": "node client/src/lib/colors.check.mjs && node client/src/lib/finance.check.mjs && node client/src/lib/proofs.check.mjs && node client/src/lib/sheet.check.mjs && node client/src/lib/validate.check.mjs && node client/src/lib/zip.check.mjs",
+    "test:lib": "node client/src/lib/colors.check.mjs && node client/src/lib/finance.check.mjs && node client/src/lib/proofs.check.mjs && node client/src/lib/sessions.check.mjs && node client/src/lib/sheet.check.mjs && node client/src/lib/validate.check.mjs && node client/src/lib/zip.check.mjs",
     "test:db": "node supabase/tests/rls.test.mjs && node supabase/tests/old_rows.test.mjs && node supabase/tests/audit.test.mjs"
   },
   "dependencies": {

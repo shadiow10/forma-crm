@@ -41,4 +41,10 @@ union all select '0058: one running enrolment per course',
 union all select '0059: team list closed to the app',
        case when has_table_privilege('authenticated','private.classtra_team','select') or has_table_privilege('authenticated','private.classtra_team','insert') then 'FAIL' else 'OK' end
 union all select '0060: members only by invitation',
-       case when has_table_privilege('authenticated','public.school_members','insert') then 'FAIL' else 'OK' end;
+       case when has_table_privilege('authenticated','public.school_members','insert') then 'FAIL' else 'OK' end
+union all select '0061: sessions and teacher payments protected',
+       case when (select bool_and(relrowsecurity) from pg_class where oid in ('public.sessions'::regclass, 'public.teacher_payments'::regclass))
+             and not has_table_privilege('anon','public.sessions','select') and not has_table_privilege('anon','public.teacher_payments','select') then 'OK' else 'FAIL' end
+union all select '0061: deletions only through their functions',
+       case when has_column_privilege('authenticated','students','deleted_at','update') or has_column_privilege('authenticated','groups','deleted_at','update')
+              or has_column_privilege('authenticated','enrollments','deleted_at','update') or has_function_privilege('anon','public.delete_student(bigint)','execute') then 'FAIL' else 'OK' end;
